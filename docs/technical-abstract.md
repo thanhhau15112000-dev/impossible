@@ -1,11 +1,23 @@
 # Tóm tắt kỹ thuật
 
-Khi khách trả một món trong đơn có nhiều sản phẩm, website phải xác định khoản thực trả cho riêng món đó, xem chính sách có yêu cầu kiểm hàng hay không và biết giao dịch hoàn đã đi đến đâu. Dự án đưa ba việc này vào một hồ sơ hoàn tiền trên website bán đồ công nghệ. Một dịch vụ agent viết bằng Python đọc yêu cầu, tra dữ liệu qua MCP và gửi đề xuất về hồ sơ để nhân viên xử lý.
+## Vấn đề
 
-Website tạo hồ sơ gắn với từng món khách muốn trả. Từ mã hồ sơ, agent tra đơn, lịch sử thanh toán và điều khoản đổi trả. Đề xuất ghi số tiền dự kiến khi đủ dữ liệu và nêu rõ việc cần xác nhận tiếp theo. Nếu nhân viên sửa hồ sơ trong lúc agent đang tra cứu, website kiểm tra phiên bản trước khi ghi đề xuất để tránh dùng dữ liệu cũ. Sau khi người có quyền hoặc quy tắc doanh nghiệp chấp thuận phương án, backend tính và kiểm tra lại số tiền có thể hoàn rồi mới gửi yêu cầu chi.
+Khi khách trả một món trong đơn có nhiều sản phẩm, website phải xác định giá thực trả của riêng món đó, biết chính sách có yêu cầu kiểm hàng hay không và theo dõi khoản hoàn đã đi đến bước nào. Tuy nhiên, website hiện tại chỉ lưu yêu cầu trả hàng ở cấp đơn và chưa ghi nhận bằng chứng chi tiền. Do đó, nhân viên không có một nơi duy nhất để biết món nào được hoàn, hoàn bao nhiêu và tiền đã đến tay khách hay chưa.
 
-Trạng thái “Đã duyệt” cho biết phương án được chấp thuận. Trạng thái “Đã hoàn tiền” cần kết quả từ cổng thanh toán hoặc chứng từ chi được xác nhận. Ví dụ, nếu cổng không phản hồi sau khi website gửi yêu cầu, hồ sơ giữ mã thao tác để đối soát. Chỉ sau khi tra được kết quả, hệ thống mới xác định có cần thực hiện bước tiếp theo hay không. Cách này giúp tránh gửi thêm một khoản chi khi giao dịch trước có thể đã được tiếp nhận.
+## Giải pháp
 
-Ca trình diễn dùng đơn có laptop và chuột đã thanh toán. Theo chính sách mô phỏng, chuột lỗi được hoàn theo giá thực trả là 400.000 đồng nếu cửa hàng xác nhận đủ điều kiện và ca này không thu phí. Bộ kiểm thử đối chiếu số tiền, số khoản đã tạo và trạng thái khách nhìn thấy. Để đo phần việc agent có thể giảm, chạy cùng tập hồ sơ với biểu mẫu thường và với agent, rồi so thời gian nhân viên xử lý và số đề xuất cần sửa. Code Mode được đánh giá riêng trên các ca cần nhiều lượt tra cứu.
+Dự án đưa ba thông tin trên vào một hồ sơ hoàn tiền gắn với từng món khách muốn trả. Một dịch vụ agent viết bằng Python nhận mã hồ sơ, tra đơn hàng, lịch sử thanh toán và điều khoản đổi trả qua MCP. Agent trả về đề xuất gồm số tiền dự kiến khi đủ dữ liệu và việc cần xác nhận tiếp theo.
 
-Ca kiểm thử dùng dữ liệu và kết quả thanh toán giả lập. Cách chi hoàn trong demo sẽ được chọn khi triển khai. Nếu nối với SePay để chi thật, cần xác nhận quyền duyệt, quyền hoàn của tài khoản merchant và nguồn dùng để xác nhận khoản tiền đã chi. [Công nghệ sử dụng](tech-stack.md) · [Tích hợp website và agent](integration.md) · [Nghiệm thu và demo](acceptance-and-demo.md)
+Website kiểm tra phiên bản hồ sơ trước khi ghi đề xuất. Nhờ đó, đề xuất lập trên dữ liệu cũ bị loại khi nhân viên đã sửa hồ sơ trong lúc agent đang tra cứu. Sau khi người có quyền hoặc quy tắc duyệt tự động chấp thuận phương án, backend tính và kiểm tra lại số tiền rồi mới gửi yêu cầu chi.
+
+## Kiểm soát trạng thái chi tiền
+
+Trạng thái “Đã duyệt” chỉ cho biết phương án được chấp thuận. Trạng thái “Đã hoàn tiền” đòi hỏi kết quả từ cổng thanh toán hoặc chứng từ chi đã được xác nhận. Nếu cổng thanh toán không phản hồi sau khi nhận yêu cầu, hồ sơ giữ mã thao tác để đối soát và chỉ quyết định bước tiếp theo khi đã tra được kết quả, nhằm tránh chi trùng một khoản.
+
+## Kiểm chứng
+
+Ca demo dùng đơn laptop và chuột đã thanh toán; chuột lỗi được hoàn 400.000 đồng theo giá thực trả, không thu phí. Bộ kiểm thử đối chiếu số tiền, số khoản chi đã tạo và trạng thái khách nhìn thấy. Đóng góp của agent được đo bằng cách so thời gian xử lý và số đề xuất phải sửa giữa biểu mẫu thông thường và agent; Code Mode được đánh giá riêng trên các ca cần nhiều lượt tra cứu.
+
+Toàn bộ ca kiểm thử dùng dữ liệu và kết quả thanh toán giả lập. Cách chi hoàn thật, kể cả qua SePay, được chốt khi triển khai sau khi xác minh quyền hoàn tiền của tài khoản người bán.
+
+[Quy trình hoàn tiền](refund-workflow.md) · [Tích hợp website và agent](integration.md) · [Công nghệ sử dụng](tech-stack.md) · [Nghiệm thu và demo](acceptance-and-demo.md)
