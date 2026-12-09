@@ -1,5 +1,7 @@
 # Retail Refund Agent
 
+Nhóm **Impossible**
+
 ## Khách muốn trả hàng để được hoàn tiền
 
 Khách đã nhận hàng và muốn trả một món để được hoàn số tiền đã trả cho món đó. Để tiếp nhận yêu cầu, cửa hàng cần biết khách muốn trả món nào, số lượng bao nhiêu và vì sao muốn trả. Chẳng hạn, hàng bị hỏng thì cần xem tình trạng sản phẩm, còn giao sai hàng thì cần đối chiếu món khách nhận với món trên đơn.
