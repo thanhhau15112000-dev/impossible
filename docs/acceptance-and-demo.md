@@ -2,7 +2,7 @@
 
 ## Ca trình diễn chính
 
-Tạo một đơn giả lập thanh toán thành công gồm laptop và một chuột. Chọn tài khoản khách sở hữu đơn và tài khoản nhân viên có quyền duyệt.
+Khách đã trả tiền cho một đơn gồm laptop và chuột. Sau khi nhận hàng, khách phát hiện chuột bị lỗi và chỉ muốn trả món đó. Để chạy demo, tạo đơn theo bảng dưới đây rồi chuẩn bị tài khoản của khách và tài khoản nhân viên có quyền duyệt.
 
 | Dữ liệu giả lập | Giá trị |
 | --- | --- |
@@ -12,11 +12,11 @@ Tạo một đơn giả lập thanh toán thành công gồm laptop và một ch
 | Đã hoàn trước đó | 0 đồng |
 | Chính sách mô phỏng | Chuột lỗi đủ điều kiện trả sau khi cửa hàng xác nhận. Hoàn theo giá thực trả và áp dụng 0 đồng phí cho ca này. |
 
-1. Khách mở đơn, chọn chuột và gửi yêu cầu với lý do sản phẩm lỗi.
-2. Agent nhận ra yêu cầu chỉ liên quan đến chuột, tra đơn và chính sách rồi hiển thị đề xuất 400.000 đồng có điều kiện. Hồ sơ vẫn chờ cửa hàng xác nhận.
-3. Nhân viên xác nhận đã nhận đúng chuột và người có quyền duyệt phương án. Website ghi nhận số tiền, người duyệt và thời điểm duyệt.
-4. Dịch vụ thanh toán giả lập trả kết quả đang xử lý. Khách thấy trạng thái đang chờ, và hồ sơ giữ mã thao tác.
-5. Dịch vụ giả lập xác nhận thành công. Kiểm tra chỉ có một khoản hoàn 400.000 đồng và khách thấy giao dịch đã hoàn. Bản ghi ghi rõ đây là thanh toán giả lập.
+1. Đăng nhập bằng tài khoản khách, mở đơn và gửi yêu cầu trả chuột vì sản phẩm lỗi. Kiểm tra hồ sơ chỉ chứa món chuột.
+2. Mở hồ sơ từ màn hình nhân viên. Agent đề xuất hoàn 400.000 đồng theo chính sách giả lập, với điều kiện cửa hàng xác nhận đúng món đã nhận.
+3. Ghi nhận đã nhận và kiểm tra chuột. Sau đó đăng nhập bằng tài khoản có quyền duyệt và duyệt khoản hoàn. Hồ sơ hiển thị số tiền, người duyệt và thời điểm duyệt.
+4. Cho dịch vụ thanh toán giả lập trả kết quả đang xử lý. Mở lại đơn bằng tài khoản khách để kiểm tra trạng thái đang chờ. Trên hồ sơ, kiểm tra mã thao tác đã được lưu.
+5. Cho dịch vụ giả lập xác nhận thành công. Kiểm tra có đúng một khoản hoàn 400.000 đồng, bản ghi ghi rõ kết quả giả lập và khách thấy trạng thái đã hoàn.
 
 ## Ca nghiệm thu bổ sung
 
@@ -33,6 +33,6 @@ Tạo một đơn giả lập thanh toán thành công gồm laptop và một ch
 
 ## Đánh giá phần đóng góp của agent
 
-Cho cùng tập hồ sơ đi qua hai cách xử lý. Cách thứ nhất dùng biểu mẫu và quy tắc cố định. Cách thứ hai cho agent phân tích yêu cầu và chuẩn bị đề xuất, với cùng chính sách và quyền phê duyệt. Đo thời gian nhân viên trực tiếp xử lý, tỷ lệ đề xuất cần sửa và số lần hồ sơ phải chuyển tay. Kiểm tra thêm số khoản hoàn, số tiền và trạng thái thực tế của từng hồ sơ. Giữ thời gian chờ kiểm hàng và chờ cổng thanh toán thành chỉ số riêng để thấy phần nào agent có thể tác động.
+Chạy cùng một tập hồ sơ hai lần, một lần dùng biểu mẫu và quy tắc cố định, một lần cho agent chuẩn bị đề xuất. Dùng cùng chính sách và quyền duyệt ở cả hai lần. Với mỗi hồ sơ, ghi thời gian nhân viên trực tiếp xử lý, số lần chuyển sang người khác và chỗ phải sửa trong đề xuất. Cuối ca, mở hồ sơ và đối chiếu số khoản đã hoàn, số tiền và trạng thái. Ghi riêng thời gian chờ cửa hàng hoặc cổng thanh toán để biết phần nào agent có thể rút ngắn.
 
 Nếu thử Code Mode, dùng cùng model và dữ liệu để so với gọi công cụ MCP trực tiếp. Ghi độ đúng, thời gian xử lý, chi phí mỗi hồ sơ và số lần gọi công cụ. Ưu tiên các ca có nhiều nguồn dữ liệu hoặc lịch sử giao dịch phức tạp để xem lợi ích xuất hiện ở đâu.

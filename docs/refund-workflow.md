@@ -1,14 +1,24 @@
 # Quy trình hoàn tiền
 
-Một hồ sơ hoàn tiền gắn với đơn gốc, các món khách yêu cầu trả, chính sách áp dụng và bằng chứng xử lý. Hồ sơ cần cho biết ai đang giữ việc và bước tiếp theo là gì. Quy trình dưới đây áp dụng cho đơn bán trực tiếp trên website.
+Khi khách chọn trả một món trong đơn mua trên website, hệ thống mở hồ sơ gắn với đúng món đó. Từ lúc tiếp nhận đến lúc hoàn tiền, nhân viên có thể mở hồ sơ để xem cửa hàng đã nhận hàng chưa, ai đã duyệt khoản hoàn và đang chờ bên nào xử lý.
 
 ## Từ lúc tiếp nhận đến khi hoàn tất
 
-1. **Tiếp nhận.** Khách đăng nhập, mở đơn và chọn món, số lượng, lý do cần trả. Khách có thể bổ sung ảnh hoặc mô tả. Website kiểm tra quyền truy cập đơn, cấp mã hồ sơ và cho khách xem những yêu cầu đã mở.
-2. **Xác minh.** Agent đọc yêu cầu, tra từng dòng hàng, số tiền thực thu, lịch sử hoàn và chính sách áp dụng. Nếu thiếu dữ liệu, hồ sơ ghi rõ ai cần cung cấp. Với ca phải thu hồi hàng, cửa hàng hoặc kho xác nhận số lượng và tình trạng thực nhận.
-3. **Tính và duyệt.** Backend tính khoản có thể hoàn dựa trên dòng hàng đủ điều kiện, số lượng đã xác nhận, giá thực trả sau giảm giá, khoản hoàn trước và các khoản phí theo chính sách. Khi cần nhân viên duyệt, hồ sơ phải hiển thị căn cứ, số tiền và phương thức hoàn. Nếu dữ liệu dùng để duyệt thay đổi trước khi chi, kiểm tra lại và yêu cầu duyệt lại khi phương án đổi.
-4. **Thực hiện.** Backend kiểm tra lại quyền, số tiền còn có thể hoàn và hồ sơ đang xử lý trên cùng giao dịch. Hệ thống ghi mã thao tác trước khi gửi yêu cầu hoặc giao việc chi tiền cho bộ phận được phân quyền. Phê duyệt áp dụng cho đúng đơn, giao dịch, số tiền, tiền tệ và phương thức đã duyệt.
-5. **Theo dõi kết quả.** Website hiển thị tiến độ dựa trên hệ thống xử lý thanh toán hoặc chứng từ chi được người có quyền xác nhận. Sau khi có kết quả, hệ thống cập nhật hồ sơ và phản hồi khách. Nếu kết quả chưa rõ, hồ sơ chuyển sang chờ đối soát và giữ mã thao tác gốc.
+### Khách mở yêu cầu
+
+Khách đăng nhập, mở đơn rồi chọn món, số lượng và lý do trả. Khách có thể gửi kèm ảnh hoặc mô tả. Website kiểm tra khách có quyền xem đơn, sau đó cấp mã hồ sơ và hiển thị các yêu cầu đã mở cho đơn đó.
+
+### Cửa hàng xác nhận hàng, nhân viên duyệt tiền
+
+Sau khi nhận yêu cầu, agent tra số tiền đã thu, các lần hoàn trước và chính sách áp dụng cho món khách chọn. Nếu cần kiểm hàng, hồ sơ chờ cửa hàng hoặc kho ghi số lượng và tình trạng thực nhận. Nếu còn thiếu ảnh hay thông tin khác, agent ghi rõ cần ai bổ sung và bổ sung gì.
+
+Khi đã đủ dữ liệu, backend tính số tiền được hoàn theo số lượng đủ điều kiện, giá khách thực trả sau giảm giá, khoản đã hoàn và phí áp dụng. Người duyệt xem số tiền, căn cứ tính và cách chi. Quyết định duyệt gắn với đúng đơn, giao dịch, số tiền, tiền tệ và phương thức đã xem. Nếu dữ liệu thay đổi trước khi chi, backend tính và kiểm tra lại. Phương án thay đổi phải được duyệt lại.
+
+### Gửi khoản hoàn và chờ xác nhận
+
+Trước khi chi, backend kiểm tra lại quyền, phần tiền còn được hoàn và khoản đang xử lý trên cùng giao dịch. Sau đó hệ thống lưu mã thao tác rồi mới gửi yêu cầu qua cổng hoặc chuyển việc chi tiền cho người có quyền.
+
+Nếu cổng báo đang xử lý, khách vẫn thấy đơn đang chờ tiền. Khi có xác nhận từ cổng hoặc chứng từ được người có quyền xác nhận, website ghi kết quả vào hồ sơ và cập nhật cho khách. Nếu cổng không trả kết quả, hồ sơ giữ mã thao tác cũ để tra cứu và chuyển sang chờ đối soát.
 
 ## Trạng thái hiển thị
 
@@ -19,7 +29,7 @@ Một hồ sơ hoàn tiền gắn với đơn gốc, các món khách yêu cầu
 | Đã giao việc chi hoặc đã gửi qua cổng | Đang xử lý hoặc chưa rõ kết quả |
 | Hoàn tất hoặc cần người xử lý tiếp | Thành công, thất bại hoặc chờ đối soát |
 
-Khách có thể thấy “đã duyệt hoàn tiền” trong khi khoản chi vẫn đang xử lý. Bản ghi xác nhận từ cổng thanh toán hoặc chứng từ chi là căn cứ để hiển thị “đã hoàn tiền”.
+Ở bước đã duyệt, website có thể cho khách biết số tiền dự kiến và cách sẽ nhận. Nhãn “Đã hoàn tiền” chỉ xuất hiện khi có kết quả chi đã được xác nhận.
 
 ## Tình huống cần xử lý
 
