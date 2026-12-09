@@ -21,11 +21,9 @@ Ba công cụ tra cứu dự kiến là `get_refund_case` để xem yêu cầu, 
 
 Nội dung khách nhập, ảnh đính kèm và văn bản từ hệ thống khác là dữ liệu để agent đọc. Dịch vụ xác định quyền từ người gọi đã xác thực. Nhật ký giữ các mã cần cho việc truy vết. Thông tin nhận tiền được xử lý trong luồng chi của website.
 
-## Python, MCP và Code Mode
+## Kết nối công cụ MCP
 
-Repo `impossible` dự kiến dùng Python 3.12, `uv`, một package trong `src/` và bộ kiểm thử với pytest. Phiên bản SDK được chốt sau khi kiểm tra khả năng kết nối giữa client và server. Khi phát triển local có thể dùng MCP qua `stdio`. Nếu cần triển khai MCP thành dịch vụ dùng chung, đánh giá Streamable HTTP cùng cơ chế xác thực của hệ thống. [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) · [MCP Transports](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports) · [uv — Cấu trúc dự án](https://docs.astral.sh/uv/concepts/projects/layout/)
-
-Một hồ sơ có nhiều lần thanh toán hoặc nhiều khoản hoàn có thể cần vài lượt tra cứu mới đủ thông tin. Với Code Mode, agent sinh mã để gom các lượt đó và chỉ trả về phần cần dùng. Mã chạy trong môi trường cô lập, được giới hạn thời gian, số lượt gọi và kích thước kết quả, đồng thời chỉ dùng các công cụ đọc đã cấp. Backend giữ thông tin xác thực và quyền chi tiền. Có thể dùng nhóm hồ sơ này để so Code Mode với gọi MCP trực tiếp. [Anthropic — Code execution with MCP](https://www.anthropic.com/research/code-execution-with-mcp)
+Khi chạy thử trên cùng máy, agent gọi các công cụ giả lập qua `stdio`. Nếu công cụ chạy ở một máy chủ dùng chung, lớp kết nối phải xác thực người gọi và kiểm tra quyền đối với từng hồ sơ. Cách chọn giao thức kết nối, SDK và phạm vi thử Code Mode được trình bày trong [Công nghệ sử dụng](tech-stack.md).
 
 ## Kiểm tra trên website trước khi triển khai
 

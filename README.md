@@ -20,5 +20,7 @@ Trong ca giả lập của dự án, khách đã trả 400.000 đồng cho con c
 2. [Quy trình hoàn tiền](docs/refund-workflow.md) — Ai nhận hàng, ai duyệt tiền và xử lý thế nào khi chưa có kết quả chi.
 3. [Tích hợp website và agent](docs/integration.md) — Website và agent trao đổi dữ liệu gì, dùng MCP ở đâu và cấp quyền thế nào.
 4. [Nghiệm thu và demo](docs/acceptance-and-demo.md) — Dữ liệu giả lập, các bước chạy thử và kết quả cần kiểm tra.
+5. [Tóm tắt kỹ thuật](docs/technical-abstract.md) — Một hồ sơ đi từ website qua agent đến lúc xác nhận đã hoàn tiền.
+6. [Công nghệ sử dụng](docs/tech-stack.md) — Stack đề xuất, lý do chọn và những gì cần kiểm tra trên website cũ.
 
 Trước khi tích hợp, cần kiểm tra website hiện có lưu giá thực trả theo từng món ở đâu, đã có quyền duyệt hoàn tiền chưa và lấy kết quả giao dịch từ hệ thống nào.
