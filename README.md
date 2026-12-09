@@ -2,13 +2,10 @@
 
 **Retail Refund Agent:** Agent hỗ trợ xử lý hoàn tiền khi khách trả hàng trên website bán lẻ công nghệ.
 
-![team: impossible](https://img.shields.io/badge/team-impossible-111827?style=flat-square)
-![status: design & spec](https://img.shields.io/badge/status-design%20%26%20spec-2563eb?style=flat-square)
-![stack: Python 3.12 · MCP](https://img.shields.io/badge/stack-Python%203.12%20%C2%B7%20MCP-0f766e?style=flat-square)
-![target: Góc Setup · SePay](https://img.shields.io/badge/target-G%C3%B3c%20Setup%20%C2%B7%20SePay-4b5563?style=flat-square)
-
-> [!NOTE]
-> Repo hiện đang ở giai đoạn thiết kế và đặc tả nghiệp vụ: chưa có mã nguồn triển khai, toàn bộ kịch bản kiểm thử hiện dùng dữ liệu giả lập.
+![status: design & spec](https://img.shields.io/badge/status-design%20%26%20spec-2f81f7?style=flat&labelColor=21262d)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-30363d?style=flat&logo=python&logoColor=white&labelColor=21262d)
+![protocol: MCP](https://img.shields.io/badge/protocol-MCP-30363d?style=flat&labelColor=21262d)
+![payment: SePay](https://img.shields.io/badge/payment-SePay-30363d?style=flat&labelColor=21262d)
 
 ## Vấn đề và hướng giải quyết
 
