@@ -13,7 +13,7 @@ Khi người có quyền hoặc quy tắc doanh nghiệp chấp thuận phương
 | Dữ liệu | Trường cần có |
 | --- | --- |
 | Hồ sơ | Mã hồ sơ, phiên bản hồ sơ, mã đơn, món và số lượng yêu cầu trả, lý do, tham chiếu bằng chứng, trạng thái và việc đang chờ |
-| Đơn và thanh toán | Mã từng dòng hàng, số lượng mua, đơn giá thực trả sau giảm giá, số tiền thực thu và tiền tệ, mã giao dịch, lịch sử hoàn và số tiền đang xử lý |
+| Đơn và thanh toán | Mã từng dòng hàng, số lượng mua, giá thực trả theo dòng, mã giảm đã dùng và phần giảm theo mã của từng dòng đủ điều kiện, số tiền thực thu và tiền tệ, mã giao dịch, lịch sử hoàn và số tiền đang xử lý |
 | Đề xuất | Hướng xử lý, các dòng hàng liên quan, số tiền dự kiến nếu tính được, phiên bản và điều khoản chính sách, tham chiếu dữ liệu, thông tin còn thiếu, bản nháp phản hồi |
 | Phê duyệt và thực hiện | Người hoặc quy tắc duyệt, thời điểm, dữ liệu đã duyệt, mã thao tác, phương thức hoàn, trạng thái và tham chiếu bằng chứng kết quả |
 
@@ -29,5 +29,5 @@ Khi chạy thử trên cùng máy, agent gọi các công cụ giả lập qua `
 
 - Xác định nơi lưu từng dòng hàng, giá sau khuyến mãi, tiền đã thu và trạng thái thanh toán. Kiểm tra một đơn đã thanh toán và một đơn thu tiền khi giao hàng nếu website hỗ trợ.
 - Xác định vai trò nào tra đơn, kiểm hàng, duyệt số tiền và xác nhận đã chi. Kiểm tra website đã có vai trò tương ứng hay cần bổ sung.
-- Xác định cổng thanh toán hiện tại và khả năng tra cứu giao dịch. Nếu website phục vụ đồ án bằng thanh toán giả lập, ghi rõ kết quả giả lập trong cả màn hình vận hành và kịch bản demo.
+- DoanJS nhận thông báo `ORDER_PAID` qua `/api/sepay/ipn` và lưu mã giao dịch thu cùng đơn. Trước khi nối phần chi hoàn, đối chiếu mã này với API hoàn tiền v2 và xác minh quyền trên tài khoản merchant. Nếu demo dùng dịch vụ giả lập, ghi rõ kết quả giả lập trên màn hình vận hành và trong kịch bản. [Thanh toán và hoàn tiền qua SePay](tech-stack.md#thanh-toán-và-hoàn-tiền-qua-sepay)
 - Xác định cách lưu hồ sơ, lịch sử và phiên bản chính sách. Chốt đường dẫn API và ánh xạ trạng thái sau khi đọc source của website.

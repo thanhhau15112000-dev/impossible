@@ -1,8 +1,8 @@
 # Nghiệm thu và demo
 
-## Ca trình diễn chính
+## Ca kiểm thử giả lập
 
-Khách đã trả tiền cho một đơn gồm laptop và chuột. Sau khi nhận hàng, khách phát hiện chuột bị lỗi và chỉ muốn trả món đó. Để chạy demo, tạo đơn theo bảng dưới đây rồi chuẩn bị tài khoản của khách và tài khoản nhân viên có quyền duyệt.
+Khách đã trả tiền cho một đơn gồm laptop và chuột. Sau khi nhận hàng, khách phát hiện chuột bị lỗi và chỉ muốn trả món đó. Để kiểm thử luồng này, tạo đơn theo bảng dưới đây rồi chuẩn bị tài khoản của khách và tài khoản nhân viên có quyền duyệt. Cách chi hoàn trong buổi demo sẽ được chọn khi triển khai.
 
 | Dữ liệu giả lập | Giá trị |
 | --- | --- |

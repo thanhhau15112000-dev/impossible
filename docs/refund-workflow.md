@@ -12,7 +12,11 @@ Khách đăng nhập, mở đơn rồi chọn món, số lượng và lý do tr�
 
 Sau khi nhận yêu cầu, agent tra số tiền đã thu, các lần hoàn trước và chính sách áp dụng cho món khách chọn. Nếu cần kiểm hàng, hồ sơ chờ cửa hàng hoặc kho ghi số lượng và tình trạng thực nhận. Nếu còn thiếu ảnh hay thông tin khác, agent ghi rõ cần ai bổ sung và bổ sung gì.
 
-Khi đã đủ dữ liệu, backend tính số tiền được hoàn theo số lượng đủ điều kiện, giá khách thực trả sau giảm giá, khoản đã hoàn và phí áp dụng. Người duyệt xem số tiền, căn cứ tính và cách chi. Quyết định duyệt gắn với đúng đơn, giao dịch, số tiền, tiền tệ và phương thức đã xem. Nếu dữ liệu thay đổi trước khi chi, backend tính và kiểm tra lại. Phương án thay đổi phải được duyệt lại.
+Backend đối chiếu với số tiền thực thu trên hóa đơn cuối sau khi áp dụng giảm giá. Tổng các khoản đã hoàn, đang xử lý và sắp gửi không được vượt số tiền thực thu.
+
+Khi khách trả một món, backend dùng giá thực trả của món đó và số lượng đủ điều kiện. Nếu hóa đơn có mã giảm giá chung, phần giảm theo mã chỉ được tính vào các món đã hưởng mã lúc mua. Khi hóa đơn đã lưu phần giảm của từng món, dùng số đã lưu. Khi gặp hóa đơn cũ chỉ có tổng giảm, kiểm tra dữ liệu của đơn đó để xác định có đủ căn cứ tính tự động hay cần nhân viên xem lại.
+
+Người duyệt xem số tiền, căn cứ tính và cách chi. Quyết định duyệt gắn với đúng đơn, giao dịch, số tiền, tiền tệ và phương thức đã xem. Nếu dữ liệu thay đổi trước khi chi, backend tính và kiểm tra lại. Phương án thay đổi phải được duyệt lại.
 
 ### Gửi khoản hoàn và chờ xác nhận
 
