@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Impossible">
+  <defs>
+    <linearGradient id="enamel">
+      <stop stop-color="#B8B6B2"/>
+      <stop offset=".08" stop-color="#EEEAE4"/>
+      <stop offset=".24" stop-color="#FFFCF4"/>
+      <stop offset=".71" stop-color="#F2EEE8"/>
+      <stop offset=".83" stop-color="#D7E0E7"/>
+      <stop offset=".86" stop-color="#BAC6CF"/>
+      <stop offset=".97" stop-color="#A3A6A5"/>
+      <stop offset="1" stop-color="#AAA9A7"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#enamel)" d="M88.63,6.20L88.63,72.69L88.75,73.10L89.10,73.47L89.67,73.80L90.41,74.05L91.26,74.20L92.18,74.26L163.53,74.26L164.45,74.20L165.31,74.05L166.05,73.80L166.61,73.47L166.97,73.10L167.09,72.69L167.09,6.20Z"/>
+  <path fill="url(#enamel)" d="M88.63,94.59L88.63,246.23L88.75,247.16L89.10,248.02L89.67,248.76L90.41,249.32L91.26,249.68L92.18,249.80L163.53,249.80L164.45,249.68L165.31,249.32L166.05,248.76L166.61,248.02L166.97,247.16L167.09,246.23L167.09,94.59Z"/>
+</svg>
