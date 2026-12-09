@@ -1,6 +1,6 @@
 # Quy trình hoàn tiền
 
-Khi khách chọn trả một món trong đơn mua trên website, hệ thống mở hồ sơ gắn với đúng món đó. Từ lúc tiếp nhận đến lúc hoàn tiền, nhân viên có thể mở hồ sơ để xem cửa hàng đã nhận hàng chưa, ai đã duyệt khoản hoàn và đang chờ bên nào xử lý.
+Quy trình dưới đây mô tả trường hợp khách đã nhận hàng và muốn trả một món mua trên website. Hồ sơ gắn với đúng món cần trả để nhân viên theo dõi việc nhận hàng, duyệt và chi tiền. Với yêu cầu hủy đơn trước khi giao, bước xác minh là kiểm tra trạng thái hủy và khoản đã thu. Với câu hỏi về khoản hoàn đã gửi, nhân viên mở hồ sơ có sẵn và tra kết quả giao dịch. Xem [các tình huống trong README](../README.md).
 
 ## Từ lúc tiếp nhận đến khi hoàn tất
 

@@ -2,13 +2,25 @@
 
 ## Vì sao cần hồ sơ hoàn tiền?
 
-Trong quy trình đổi trả của FPT Shop, nhân viên kiểm tra sản phẩm trước khi đưa ra phương án xử lý. Nếu khách đồng ý với phương án trả hàng, FPT Shop có thể hoàn tiền tại quầy, qua chuyển khoản hoặc về nguồn thanh toán ban đầu theo chính sách. Vì khoản hoàn được thực hiện sau khi kiểm hàng và thống nhất phương án, việc cửa hàng đã nhận hàng chưa cho biết khách đã nhận tiền hay chưa. [Quy trình đổi trả của FPT Shop](https://fptshop.com.vn/ho-tro/chinh-sach-doi-san-pham) · [Phương thức hoàn tiền của FPT Shop](https://fptshop.com.vn/ho-tro/chinh-sach-thanh-toan)
+Khi khách nhắn “tôi muốn lấy lại tiền”, nhân viên cần biết khách muốn mở yêu cầu mới hay đang hỏi về khoản hoàn đã có. Với yêu cầu mới, đơn hàng cho biết đã thu bao nhiêu tiền, còn lý do yêu cầu quyết định cần xác minh gì. Với khoản đã gửi, nhân viên phải tra giao dịch hoàn để biết tiền đang được xử lý hay đã chi.
 
-Dự án dùng một hồ sơ để lưu kết quả kiểm hàng và kết quả chi, cùng với đơn gốc và số tiền đã duyệt. Khi khách hỏi tiến độ, nhân viên có thể mở hồ sơ để xem ai đang xử lý yêu cầu.
+Hồ sơ liên kết yêu cầu với đơn gốc, khoản đã thu, điều kiện đang chờ xác nhận và kết quả xử lý. Nhờ đó, khi khách liên hệ lại, nhân viên có thể tiếp tục từ bước đang dở. Nếu hệ thống thanh toán chưa trả kết quả, mã thao tác đã lưu cũng giúp đối soát trước khi quyết định có gửi lại hay không.
 
 ## Yêu cầu hoàn tiền được xử lý thế nào?
 
-Khách chọn món cần trả ngay trên đơn. Agent tra giá khách đã trả cho món đó và kiểm tra điều kiện đổi trả để đề xuất số tiền. Nếu chính sách yêu cầu kiểm hàng, cửa hàng phải ghi kết quả trước khi người có quyền duyệt khoản hoàn. Website cập nhật trạng thái theo kết quả chi đã xác nhận.
+Agent đọc yêu cầu, tìm đúng đơn và tra xem đã có khoản hoàn liên quan chưa. Từ đó, nó đề xuất bước tiếp theo dựa trên lý do khách liên hệ và dữ liệu đã xác minh.
+
+| Tình huống | Cần xác nhận gì để xử lý tiếp? |
+| --- | --- |
+| Khách hủy đơn trước khi giao | Kiểm tra đơn đã được hủy và có khoản nào đã thu. Nếu đã thu tiền, xác định số tiền cần hoàn. Nếu chưa thu, xử lý hủy đơn theo chính sách. |
+| Khách trả hàng sau khi nhận | Xác định món cần trả và giá thực trả. Nếu chính sách yêu cầu kiểm hàng, chờ cửa hàng hoặc kho xác nhận trước khi duyệt khoản hoàn. |
+| Khách hỏi về khoản hoàn đã gửi | Tra kết quả theo mã giao dịch hoàn. Nếu kết quả chưa rõ, chuyển hồ sơ sang đối soát. |
+
+Khi có đề xuất hoàn mới, backend kiểm tra quyền và số tiền trước khi thực hiện. Website ghi “Đã hoàn tiền” khi có kết quả chi được xác nhận.
+
+### Ví dụ: Trả hàng tại FPT Shop
+
+Trong quy trình đổi trả FPT Shop công bố, nhân viên kiểm tra sản phẩm và trao đổi phương án với khách trước khi hoàn tất. Đây là một trường hợp thuộc luồng trả hàng sau khi nhận. Nếu phương án là trả hàng và hoàn tiền, khách nhận khoản hoàn theo phương thức được quy định trong chính sách thanh toán. [Quy trình đổi trả của FPT Shop](https://fptshop.com.vn/ho-tro/chinh-sach-doi-san-pham) · [Phương thức hoàn tiền của FPT Shop](https://fptshop.com.vn/ho-tro/chinh-sach-thanh-toan)
 
 ### Ví dụ: Trả chuột trong đơn mua laptop
 
