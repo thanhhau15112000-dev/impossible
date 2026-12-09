@@ -36,7 +36,7 @@ Kịch bản chạy thử và các ca nghiệm thu được mô tả trong [Nghi
 ```text
 impossible/
 ├── docs/      # Tài liệu thiết kế, quy trình nghiệp vụ, tích hợp và nghiệm thu
-├── report/    # Thư mục lưu báo cáo (hiện để trống)
+├── report/    # Slide thuyết trình (Refund_Agent.pptx)
 └── README.md
 ```
 
