@@ -6,7 +6,7 @@ Quy trình dưới đây mô tả trường hợp khách đã nhận hàng và m
 
 ### Khách mở yêu cầu
 
-Khách đăng nhập, mở đơn rồi chọn món, số lượng và lý do trả. Khách có thể gửi kèm ảnh hoặc mô tả. Website kiểm tra khách có quyền xem đơn, sau đó cấp mã hồ sơ và hiển thị các yêu cầu đã mở cho đơn đó.
+Khách đăng nhập, mở đơn và chọn **Trả hàng**. Sau khi chọn món và số lượng, khách chọn lý do phù hợp với tình trạng đã gặp. DoanJS hiện có bốn lựa chọn gồm **Sản phẩm bị hỏng**, **Nhận sai sản phẩm**, **Sản phẩm không như mô tả** và **Lý do khác**. Khách có thể bổ sung mô tả hoặc ảnh nếu cần. Website kiểm tra khách có quyền xem đơn, sau đó cấp mã hồ sơ và hiển thị các yêu cầu đã mở cho đơn đó. [Danh sách lý do trên form DoanJS](https://github.com/thanhhau15112000-dev/GocSetUp/blob/5a378b44544a0c1ea407f2d561b6019a764de862/src/client/components/account-page.js#L180-L187)
 
 ### Cửa hàng xác nhận hàng, nhân viên duyệt tiền
 

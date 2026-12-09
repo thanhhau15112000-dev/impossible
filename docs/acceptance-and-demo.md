@@ -12,7 +12,7 @@ Khách đã trả tiền cho một đơn gồm laptop và chuột. Sau khi nhậ
 | Đã hoàn trước đó | 0 đồng |
 | Chính sách mô phỏng | Chuột lỗi đủ điều kiện trả sau khi cửa hàng xác nhận. Hoàn theo giá thực trả và áp dụng 0 đồng phí cho ca này. |
 
-1. Đăng nhập bằng tài khoản khách, mở đơn và gửi yêu cầu trả chuột vì sản phẩm lỗi. Kiểm tra hồ sơ chỉ chứa món chuột.
+1. Đăng nhập bằng tài khoản khách, mở đơn, chọn trả một con chuột và chọn lý do **Sản phẩm bị hỏng**. Gửi yêu cầu rồi kiểm tra hồ sơ lưu đúng món, số lượng và lý do.
 2. Mở hồ sơ từ màn hình nhân viên. Agent đề xuất hoàn 400.000 đồng theo chính sách giả lập, với điều kiện cửa hàng xác nhận đúng món đã nhận.
 3. Ghi nhận đã nhận và kiểm tra chuột. Sau đó đăng nhập bằng tài khoản có quyền duyệt và duyệt khoản hoàn. Hồ sơ hiển thị số tiền, người duyệt và thời điểm duyệt.
 4. Cho dịch vụ thanh toán giả lập trả kết quả đang xử lý. Mở lại đơn bằng tài khoản khách để kiểm tra trạng thái đang chờ. Trên hồ sơ, kiểm tra mã thao tác đã được lưu.

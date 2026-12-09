@@ -1,22 +1,23 @@
 # Retail Refund Agent
 
-## Vì sao cần hồ sơ hoàn tiền?
+## Khách muốn trả hàng để được hoàn tiền
 
-Khi khách nhắn “tôi muốn lấy lại tiền”, nhân viên cần biết khách muốn mở yêu cầu mới hay đang hỏi về khoản hoàn đã có. Với yêu cầu mới, đơn hàng cho biết đã thu bao nhiêu tiền, còn lý do yêu cầu quyết định cần xác minh gì. Với khoản đã gửi, nhân viên phải tra giao dịch hoàn để biết tiền đang được xử lý hay đã chi.
+Khách đã nhận hàng và muốn trả một món để được hoàn số tiền đã trả cho món đó. Để tiếp nhận yêu cầu, cửa hàng cần biết khách muốn trả món nào, số lượng bao nhiêu và vì sao muốn trả. Chẳng hạn, hàng bị hỏng thì cần xem tình trạng sản phẩm, còn giao sai hàng thì cần đối chiếu món khách nhận với món trên đơn.
 
-Hồ sơ liên kết yêu cầu với đơn gốc, khoản đã thu, điều kiện đang chờ xác nhận và kết quả xử lý. Nhờ đó, khi khách liên hệ lại, nhân viên có thể tiếp tục từ bước đang dở. Nếu hệ thống thanh toán chưa trả kết quả, mã thao tác đã lưu cũng giúp đối soát trước khi quyết định có gửi lại hay không.
+Website lưu món cần trả và lý do khách chọn cùng với đơn gốc. Cửa hàng dùng hồ sơ này để ghi kết quả kiểm tra, người duyệt dùng giá thực trả để xác nhận khoản hoàn và khách có thể quay lại xem tiến độ.
 
-## Yêu cầu hoàn tiền được xử lý thế nào?
+## Khách gửi yêu cầu trả hàng thế nào?
 
-Agent đọc yêu cầu, tìm đúng đơn và tra xem đã có khoản hoàn liên quan chưa. Từ đó, nó đề xuất bước tiếp theo dựa trên lý do khách liên hệ và dữ liệu đã xác minh.
+Từ trang đơn hàng, khách chọn **Trả hàng**, chọn món và số lượng, rồi chọn một lý do trên form. Các lựa chọn dưới đây có sẵn trong DoanJS.
 
-| Tình huống | Cần xác nhận gì để xử lý tiếp? |
+| Lý do khách chọn | Thông tin cần kiểm tra |
 | --- | --- |
-| Khách hủy đơn trước khi giao | Kiểm tra đơn đã được hủy và có khoản nào đã thu. Nếu đã thu tiền, xác định số tiền cần hoàn. Nếu chưa thu, xử lý hủy đơn theo chính sách. |
-| Khách trả hàng sau khi nhận | Xác định món cần trả và giá thực trả. Nếu chính sách yêu cầu kiểm hàng, chờ cửa hàng hoặc kho xác nhận trước khi duyệt khoản hoàn. |
-| Khách hỏi về khoản hoàn đã gửi | Tra kết quả theo mã giao dịch hoàn. Nếu kết quả chưa rõ, chuyển hồ sơ sang đối soát. |
+| Sản phẩm bị hỏng | Món nào bị hỏng và tình trạng khách mô tả. |
+| Nhận sai sản phẩm | Món khách đã nhận và món ghi trên đơn. |
+| Sản phẩm không như mô tả | Chi tiết nào của món đã nhận khác với thông tin khi đặt mua. |
+| Lý do khác | Khách bổ sung mô tả để cửa hàng xác định cần kiểm tra gì. |
 
-Khi có đề xuất hoàn mới, backend kiểm tra quyền và số tiền trước khi thực hiện. Website ghi “Đã hoàn tiền” khi có kết quả chi được xác nhận.
+Sau khi khách gửi yêu cầu, agent tra đơn và chính sách theo lý do đã chọn. Nếu hồ sơ đủ dữ liệu, agent đề xuất số tiền dựa trên giá thực trả. Nếu cần kiểm hàng hoặc bổ sung thông tin, agent ghi rõ hồ sơ đang chờ gì. Người có quyền duyệt khoản hoàn trước khi chi. Website ghi “Đã hoàn tiền” khi đã xác nhận khoản chi thành công.
 
 ### Ví dụ: Trả hàng tại FPT Shop
 
@@ -24,7 +25,7 @@ Trong quy trình đổi trả FPT Shop công bố, nhân viên kiểm tra sản 
 
 ### Ví dụ: Trả chuột trong đơn mua laptop
 
-Trong ca giả lập của dự án, khách đã trả 400.000 đồng cho con chuột sau giảm giá. Theo chính sách mô phỏng, chuột bị lỗi được hoàn theo giá thực trả nếu cửa hàng xác nhận đủ điều kiện, và ca này không thu phí. Vì vậy, agent đề xuất hoàn 400.000 đồng và ghi rõ cần chờ cửa hàng kiểm tra. Sau khi cửa hàng xác nhận và nhân viên duyệt, website đưa khoản hoàn sang bước thanh toán. Khi dịch vụ thanh toán giả lập xác nhận thành công, khách mới thấy “Đã hoàn tiền” trên đơn.
+Trong ca giả lập, khách mở đơn laptop, chọn trả một con chuột và chọn lý do **Sản phẩm bị hỏng**. Đơn ghi giá thực trả của chuột là 400.000 đồng sau giảm giá. Chính sách giả lập hoàn theo giá thực trả khi cửa hàng xác nhận hàng đủ điều kiện và không thu phí cho ca này. Agent đề xuất 400.000 đồng và ghi hồ sơ đang chờ kiểm hàng. Sau khi cửa hàng xác nhận, nhân viên duyệt và dịch vụ thanh toán giả lập báo thành công, website hiển thị “Đã hoàn tiền”.
 
 ## Tài liệu dự án
 
