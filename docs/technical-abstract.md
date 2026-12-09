@@ -2,22 +2,24 @@
 
 ## Vấn đề
 
-Khi khách trả một món trong đơn có nhiều sản phẩm, website phải xác định giá thực trả của riêng món đó, biết chính sách có yêu cầu kiểm hàng hay không và theo dõi khoản hoàn đã đi đến bước nào. Tuy nhiên, website hiện tại chỉ lưu yêu cầu trả hàng ở cấp đơn và chưa ghi nhận bằng chứng chi tiền. Do đó, nhân viên không có một nơi duy nhất để biết món nào được hoàn, hoàn bao nhiêu và tiền đã đến tay khách hay chưa.
+Khi khách trả một sản phẩm trong đơn có nhiều món, website cần xác định ba thông tin: giá thực trả của riêng món đó sau giảm giá, yêu cầu kiểm hàng theo chính sách đổi trả, và trạng thái xử lý của khoản chi hoàn. Website hiện tại mới lưu yêu cầu trả hàng ở cấp độ cả đơn và chưa ghi nhận bằng chứng chi tiền, nên nhân viên không có một đầu mối chung để biết món nào được hoàn bao nhiêu và tiền đã tới tay khách hay chưa.
 
 ## Giải pháp
 
-Dự án đưa ba thông tin trên vào một hồ sơ hoàn tiền gắn với từng món khách muốn trả. Một dịch vụ agent viết bằng Python nhận mã hồ sơ, tra đơn hàng, lịch sử thanh toán và điều khoản đổi trả qua MCP. Agent trả về đề xuất gồm số tiền dự kiến khi đủ dữ liệu và việc cần xác nhận tiếp theo.
+Dự án gom ba nhóm thông tin trên vào một hồ sơ hoàn tiền gắn trực tiếp với từng dòng sản phẩm khách muốn trả. Một dịch vụ agent viết bằng Python nhận mã hồ sơ, sau đó tra cứu đơn hàng, lịch sử thanh toán và điều khoản đổi trả thông qua các công cụ MCP để trả về số tiền dự kiến (khi đủ dữ liệu) cùng các bước cần xác nhận tiếp theo.
 
-Website kiểm tra phiên bản hồ sơ trước khi ghi đề xuất. Nhờ đó, đề xuất lập trên dữ liệu cũ bị loại khi nhân viên đã sửa hồ sơ trong lúc agent đang tra cứu. Sau khi người có quyền hoặc quy tắc duyệt tự động chấp thuận phương án, backend tính và kiểm tra lại số tiền rồi mới gửi yêu cầu chi.
+Trước khi ghi đề xuất vào hệ thống, website kiểm tra version của hồ sơ. Nếu nhân viên đã sửa hồ sơ trong lúc agent đang tra cứu, đề xuất lập trên version cũ sẽ bị từ chối để tránh ghi đè dữ liệu mới. Sau khi người có quyền hoặc quy tắc duyệt tự động chấp thuận phương án, backend tự tính và kiểm tra lại số tiền trước khi gửi lệnh chi.
 
 ## Kiểm soát trạng thái chi tiền
 
-Trạng thái “Đã duyệt” chỉ cho biết phương án được chấp thuận. Trạng thái “Đã hoàn tiền” đòi hỏi kết quả từ cổng thanh toán hoặc chứng từ chi đã được xác nhận. Nếu cổng thanh toán không phản hồi sau khi nhận yêu cầu, hồ sơ giữ mã thao tác để đối soát và chỉ quyết định bước tiếp theo khi đã tra được kết quả, nhằm tránh chi trùng một khoản.
+Trạng thái "Đã duyệt" chỉ ghi nhận phương án đã được chấp thuận. Trạng thái "Đã hoàn tiền" chỉ được cập nhật khi có kết quả xác nhận từ cổng thanh toán hoặc chứng từ chi từ kế toán. Nếu cổng thanh toán hết thời gian chờ sau khi đã nhận yêu cầu, hồ sơ giữ lại mã chống gửi trùng (idempotency key) để đối soát kết quả trước khi quyết định bước tiếp theo, tránh chi trùng một khoản.
 
 ## Kiểm chứng
 
-Ca demo dùng đơn laptop và chuột đã thanh toán; chuột lỗi được hoàn 400.000 đồng theo giá thực trả, không thu phí. Bộ kiểm thử đối chiếu số tiền, số khoản chi đã tạo và trạng thái khách nhìn thấy. Đóng góp của agent được đo bằng cách so thời gian xử lý và số đề xuất phải sửa giữa biểu mẫu thông thường và agent; Code Mode được đánh giá riêng trên các ca cần nhiều lượt tra cứu.
+Kịch bản demo sử dụng một đơn hàng gồm laptop và chuột đã thanh toán; khi chuột bị lỗi, hệ thống hoàn 400.000 đồng theo giá thực trả và không thu phí. Bộ kiểm thử đối chiếu số tiền hoàn, số khoản chi được tạo và trạng thái hiển thị phía khách hàng.
 
-Toàn bộ ca kiểm thử dùng dữ liệu và kết quả thanh toán giả lập. Cách chi hoàn thật, kể cả qua SePay, được chốt khi triển khai sau khi xác minh quyền hoàn tiền của tài khoản người bán.
+Đóng góp của agent được đánh giá bằng cách so sánh thời gian xử lý và số đề xuất nhân viên phải sửa lại so với biểu mẫu nhập tay. Với các ca cần nhiều lượt tra cứu, tài liệu cũng đánh giá riêng `Code Mode` (cách agent tự viết một đoạn mã gom nhiều lượt đọc dữ liệu thay vì gọi từng công cụ MCP riêng lẻ).
+
+Toàn bộ ca kiểm thử hiện tại dùng dữ liệu và kết quả thanh toán giả lập. Phương thức chi hoàn thực tế, bao gồm phương án qua SePay, sẽ được chốt khi triển khai sau khi xác minh quyền hoàn tiền trên tài khoản người bán.
 
 [Quy trình hoàn tiền](refund-workflow.md) · [Tích hợp website và agent](integration.md) · [Công nghệ sử dụng](tech-stack.md) · [Nghiệm thu và demo](acceptance-and-demo.md)

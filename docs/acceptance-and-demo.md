@@ -2,7 +2,7 @@
 
 ## Dữ liệu giả lập
 
-Khách đã thanh toán một đơn gồm laptop và chuột. Sau khi nhận hàng, khách phát hiện chuột bị lỗi và chỉ muốn trả món này. Để chạy thử, cần tạo đơn theo bảng dưới đây, cùng một tài khoản khách và một tài khoản nhân viên có quyền duyệt.
+Kịch bản chạy thử dùng một đơn hàng đã thanh toán gồm laptop và chuột. Sau khi nhận hàng, khách báo chuột bị lỗi và yêu cầu trả riêng con chuột. Để tái hiện luồng, cần tạo sẵn đơn hàng theo bảng dưới đây cùng một tài khoản khách hàng và một tài khoản nhân viên có quyền duyệt.
 
 | Dữ liệu | Giá trị |
 | --- | --- |
@@ -10,39 +10,39 @@ Khách đã thanh toán một đơn gồm laptop và chuột. Sau khi nhận hà
 | Chuột | 400.000 đồng sau giảm giá |
 | Số tiền thực thu | 15.400.000 đồng |
 | Đã hoàn trước đó | 0 đồng |
-| Chính sách mô phỏng | Chuột lỗi đủ điều kiện trả sau khi cửa hàng xác nhận. Hoàn theo giá thực trả, phí 0 đồng. |
-| Cách chi hoàn | Dịch vụ thanh toán giả lập; cách chi thật được chốt khi triển khai. |
+| Chính sách mô phỏng | Chuột lỗi đủ điều kiện trả sau khi cửa hàng xác nhận; hoàn theo giá thực trả, phí 0 đồng. |
+| Cách chi hoàn | Dịch vụ thanh toán giả lập; phương án chi thật sẽ chốt khi triển khai. |
 
 ## Kịch bản demo
 
-1. **Gửi yêu cầu:** Đăng nhập bằng tài khoản khách, mở đơn, chọn trả một con chuột với lý do **Sản phẩm bị hỏng**. Kiểm tra hồ sơ lưu đúng món, số lượng và lý do.
-2. **Nhận đề xuất:** Mở hồ sơ từ màn hình nhân viên. Agent đề xuất hoàn 400.000 đồng theo chính sách giả lập, với điều kiện cửa hàng xác nhận đúng món đã nhận.
-3. **Kiểm hàng và duyệt:** Ghi nhận đã nhận và kiểm tra chuột, sau đó đăng nhập bằng tài khoản có quyền duyệt để duyệt khoản hoàn. Hồ sơ hiển thị số tiền, người duyệt và thời điểm duyệt.
-4. **Chờ kết quả chi:** Cho dịch vụ thanh toán giả lập trả kết quả đang xử lý. Mở lại đơn bằng tài khoản khách để kiểm tra trạng thái đang chờ nhận tiền; trên hồ sơ, kiểm tra mã thao tác đã được lưu.
-5. **Xác nhận hoàn tiền:** Cho dịch vụ giả lập xác nhận thành công. Kiểm tra có đúng một khoản hoàn 400.000 đồng, bản ghi ghi rõ đây là kết quả giả lập và khách thấy trạng thái “Đã hoàn tiền”.
+1. **Gửi yêu cầu:** Đăng nhập tài khoản khách, mở đơn hàng và chọn trả 1 con chuột với lý do **Sản phẩm bị hỏng**. Kiểm tra hồ sơ vừa tạo có lưu đúng sản phẩm, số lượng và lý do.
+2. **Nhận đề xuất:** Mở hồ sơ trên màn hình nhân viên. Agent trả về đề xuất hoàn 400.000 đồng theo chính sách mô phỏng, kèm điều kiện chờ cửa hàng xác nhận hàng thực nhận.
+3. **Kiểm hàng và duyệt:** Cập nhật kết quả cửa hàng đã nhận và kiểm tra chuột, sau đó dùng tài khoản có thẩm quyền để duyệt khoản hoàn. Hồ sơ phải hiển thị số tiền, người duyệt và thời điểm duyệt.
+4. **Chờ kết quả chi:** Cho dịch vụ thanh toán giả lập trả trạng thái đang xử lý. Kiểm tra lại ở tài khoản khách thấy trạng thái đang chờ nhận tiền; trên hồ sơ quản trị, xác nhận đã lưu mã chống gửi trùng (idempotency key).
+5. **Xác nhận hoàn tiền:** Cho dịch vụ giả lập trả kết quả thành công. Đối chiếu hệ thống chỉ tạo đúng 1 khoản hoàn 400.000 đồng, bản ghi ghi rõ là kết quả giả lập và phía khách chuyển sang trạng thái "Đã hoàn tiền".
 
 ## Ca nghiệm thu bổ sung
 
 | Ca kiểm tra | Kết quả cần quan sát |
 | --- | --- |
-| Khách dùng mã đơn của người khác | Website từ chối truy cập; agent nhận lỗi thiếu quyền và không nhận được dữ liệu đơn. |
-| Đơn chưa thu tiền | Quy trình đi theo nhánh trả hàng phù hợp. Không phát sinh khoản chi. |
-| Một phần tiền đã hoàn trước đó | Đề xuất phản ánh phần tiền còn lại. Backend từ chối khoản vượt số tiền còn được hoàn. |
-| Hai yêu cầu đồng thời cho cùng một món | Chỉ một khoản chi được ghi nhận cho cùng phần tiền. Hồ sơ còn lại hiển thị lý do cần kiểm tra hoặc đã được xử lý. |
-| Nhân viên sửa số lượng sau khi đã duyệt | Khoản chi dựa trên phương án mới, sau khi được tính lại và duyệt lại. |
-| Cổng thanh toán đã nhận yêu cầu nhưng hết thời gian chờ | Hồ sơ chuyển sang chờ đối soát, tiếp tục theo mã thao tác đã lưu và chỉ xác nhận đúng một khoản chi sau đối soát. |
-| Thông báo cũ đến sau khi đã xác nhận thành công, hoặc thông báo bị gửi lại | Trạng thái đã xác nhận được giữ nguyên; khách chỉ nhận một thông báo cho cùng một kết quả. |
-| Khách chưa gửi bằng chứng cần thiết | Agent nêu rõ bằng chứng còn thiếu; hồ sơ ở trạng thái chờ khách bổ sung. |
+| Khách dùng mã đơn của người khác | Website từ chối truy cập; agent nhận lỗi thiếu quyền và không đọc được dữ liệu đơn. |
+| Đơn chưa thu tiền | Đi theo nhánh xử lý trả hàng phù hợp, không phát sinh lệnh chi hoàn. |
+| Đã hoàn một phần trước đó | Đề xuất của agent phản ánh đúng số tiền còn lại; backend từ chối nếu khoản yêu cầu vượt quá phần còn được hoàn. |
+| Hai yêu cầu đồng thời nhắm vào cùng một món | Chỉ tối đa một khoản chi được ghi nhận cho cùng phần tiền; hồ sơ còn lại báo lý do cần kiểm tra hoặc đã được xử lý. |
+| Nhân viên sửa số lượng sau khi đã duyệt | Backend tính lại số tiền và yêu cầu duyệt lại phương án mới trước khi chi. |
+| Cổng thanh toán hết thời gian chờ sau khi nhận yêu cầu | Hồ sơ chuyển sang chờ đối soát, tiếp tục tra cứu theo idempotency key đã lưu và chỉ xác nhận đúng một khoản chi khi đối soát xong. |
+| Webhook/IPN cũ đến sau khi đã xác nhận thành công, hoặc IPN bị gửi lặp | Trạng thái đã xác nhận của hồ sơ được giữ nguyên; khách chỉ nhận một thông báo kết quả duy nhất. |
+| Khách chưa gửi bằng chứng cần thiết | Agent liệt kê rõ bằng chứng còn thiếu và hồ sơ chuyển sang trạng thái chờ khách bổ sung. |
 
 ## Đánh giá đóng góp của agent
 
-Chạy cùng một tập hồ sơ hai lần: một lần nhân viên xử lý bằng biểu mẫu và quy tắc cố định, một lần agent chuẩn bị đề xuất trước. Hai lần dùng cùng chính sách và cùng quyền duyệt.
+Chạy cùng một tập hồ sơ qua hai lượt: lượt thứ nhất nhân viên thao tác trực tiếp bằng biểu mẫu và quy tắc cố định; lượt thứ hai dùng agent chuẩn bị sẵn đề xuất. Cả hai lượt dùng chung bộ chính sách đổi trả và phân quyền duyệt.
 
 | Chỉ số | Cách ghi nhận |
 | --- | --- |
-| Thời gian xử lý trực tiếp | Thời gian nhân viên thao tác trên mỗi hồ sơ, tách riêng thời gian chờ cửa hàng hoặc cổng thanh toán. |
-| Số lần chuyển tiếp | Số lần hồ sơ phải chuyển sang người khác. |
-| Số chỗ phải sửa | Số điểm nhân viên phải sửa trong đề xuất của agent. |
-| Độ đúng của kết quả | Cuối ca, đối chiếu số khoản đã hoàn, số tiền và trạng thái cuối của từng hồ sơ. |
+| Thời gian thao tác trực tiếp | Tổng thời gian nhân viên xử lý trên mỗi hồ sơ, tách riêng thời gian chờ kho kiểm hàng hoặc chờ cổng thanh toán. |
+| Số lần chuyển tiếp | Số lần hồ sơ phải chuyển qua lại giữa các bộ phận hoặc nhân sự khác nhau. |
+| Số lần phải sửa đề xuất | Số điểm nhân viên phải chỉnh lại trên đề xuất do agent tạo ra. |
+| Độ chính xác cuối ca | Đối chiếu số khoản đã hoàn, số tiền thực chi và trạng thái cuối cùng của từng hồ sơ. |
 
-Với Code Mode, dùng cùng model và cùng dữ liệu để so với gọi trực tiếp từng công cụ MCP. Các chỉ số cần ghi gồm độ đúng, thời gian xử lý, chi phí trên mỗi hồ sơ và số lần gọi công cụ. Tập so sánh ưu tiên các ca có nhiều nguồn dữ liệu hoặc lịch sử giao dịch phức tạp để xác định Code Mode mang lại lợi ích ở loại ca nào.
+Để đánh giá `Code Mode`, dùng cùng một model và cùng tập dữ liệu để so sánh trực tiếp với phương án gọi từng công cụ MCP. Các chỉ số đối chiếu gồm độ chính xác, thời gian xử lý, chi phí trên mỗi hồ sơ và số lượt gọi công cụ, ưu tiên các ca có nhiều nguồn dữ liệu hoặc lịch sử giao dịch phức tạp để xác định nhóm ca mà `Code Mode` mang lại lợi ích rõ rệt.
