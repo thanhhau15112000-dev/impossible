@@ -1,0 +1,7 @@
+*.py text eol=lf
+*.pyi text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.png binary
+*.webp binary
+*.glb binary
