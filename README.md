@@ -22,13 +22,13 @@ flowchart LR
     A["1. Tiếp nhận"] --> B["2. Xác minh"] --> C["3. Phân loại"] --> D["4. Kiểm hàng"] --> E["5. Đề xuất"] --> F["6. Duyệt"] --> G["7. Thực hiện & đóng"]
 ```
 
-1. **Tiếp nhận.** Khách mua online gửi yêu cầu qua cổng khách hàng hoặc khung chat. Khách mua tại quầy mang hàng đến, nhân viên nhập yêu cầu thay khách.
-2. **Xác minh.** Hệ thống tìm đơn gốc theo mã đơn, số điện thoại hoặc ảnh hóa đơn, rồi kiểm tra người gửi có đúng là chủ đơn không.
+1. **Tiếp nhận.** Khách gửi yêu cầu qua cổng khách hàng hoặc mang hàng đến quầy, kể cả đơn đã mua online. Nhân viên có thể nhờ agent tạo hồ sơ sau khi xác nhận dữ liệu.
+2. **Xác minh.** Hệ thống tìm đơn gốc theo mã đơn, hóa đơn hoặc thông tin liên hệ. Nếu mất hóa đơn, nhân viên đối chiếu email hoặc số điện thoại đã lưu và dùng OTP khi cần xác minh.
 3. **Phân loại.** Agent xếp yêu cầu vào một trong năm nhóm: hoàn tiền, đổi sản phẩm, sửa chữa, tư vấn, hoặc chuyển nhân viên.
 4. **Kiểm tra sản phẩm.** Nhân viên ghi tình trạng thực tế và kiểm tra còn đủ hộp, phụ kiện, quà tặng không.
 5. **Đề xuất.** Code tính số tiền theo [chính sách đổi trả](docs/business/chinh-sach-doi-tra.md), agent viết tóm tắt kèm mã quy định.
 6. **Duyệt.** Hồ sơ dưới 500.000đ và đạt đủ bảy điều kiện được tự duyệt. Các hồ sơ còn lại do trưởng ca hoặc quản lý duyệt.
-7. **Thực hiện.** Hệ thống tạo chứng từ chi mô phỏng và nhận hàng về kho. Hồ sơ chỉ chuyển sang "Đã hoàn tiền" khi kế toán xác nhận chứng từ.
+7. **Thực hiện.** Khách có thể chọn chuyển khoản hoặc nhận tiền mặt tại quầy trong hạn mức. Hệ thống ghi chứng từ mô phỏng, và kế toán xác nhận trước khi hồ sơ chuyển sang "Đã hoàn tiền".
 
 Chi tiết: [Luồng xử lý](docs/business/refund-workflow.md).
 

@@ -7,7 +7,7 @@ Căn cứ: kiểm `addons/<module>/__manifest__.py` trên nhánh 19.0 của gith
 | Đơn online | Sales `sale_management`, eCommerce `website_sale`, Customer Portal `portal` | Đơn hàng, khách xem đơn trên portal | Nút/form "Trả hàng" trên portal |
 | Đơn tại quầy | Point of Sale `point_of_sale`, `pos_sale` | `pos.order` có `is_refund`, `refunded_order_id` | Liên kết đơn POS vào `refund.case` |
 | Hóa đơn, credit note | Invoicing `account`, `l10n_vn` | Wizard `account.move.reversal` tạo credit note | Gọi wizard khi hồ sơ Đã duyệt |
-| Thanh toán / chi hoàn | `account_payment`, `payment_custom` | Payment, đối soát | Tạo chứng từ chi mô phỏng, mỗi hồ sơ một chứng từ |
+| Thanh toán / chi hoàn | `account_payment`, `payment_custom` | Payment, đối soát | Ghi một lần hoàn mô phỏng và lưu các chứng từ theo phương thức đã xác nhận |
 | Nhận hàng trả | Inventory `stock`, `sale_stock`, `stock_account` | Wizard `stock.return.picking` | Kho xác nhận tình trạng → hồ sơ |
 | Sửa chữa / bảo hành | Repairs `repair` | Lệnh sửa chữa | Nhãn `repair` → gợi ý/tạo lệnh sửa |
 | Khuyến mãi | `sale_loyalty`, `pos_loyalty` | Mã giảm giá | Phân bổ giảm theo dòng (BR2) |

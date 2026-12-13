@@ -1,6 +1,6 @@
 # Nghiên cứu kỹ thuật Odoo 19 Community
 
-Tài liệu này ghi lại dữ liệu nào của Odoo được dùng cho nghiệp vụ đổi trả, nằm ở model nào, và nhóm đã kiểm chứng bằng cách nào. Mọi field và method trong bảng đã được đối chiếu với mã nguồn Odoo nhánh 19.0 (commit `fd2d3ff0`, ngày 13/12/2026). Đường dẫn trong cột "Nguồn" là file trong repo [odoo/odoo](https://github.com/odoo/odoo/tree/19.0). Danh sách module có và không có trong bản Community nằm ở [odoo-modules.md](odoo-modules.md).
+Tài liệu này ghi lại dữ liệu nào của Odoo được dùng cho nghiệp vụ đổi trả, nằm ở model nào, và nhóm đã kiểm chứng bằng cách nào. Mọi field và method trong bảng đã được đối chiếu với mã nguồn Odoo nhánh 19.0 (commit `fd2d3ff0`, ngày 13/12/2026). Đường dẫn trong cột "Nguồn" là file trong repo [odoo/odoo](https://github.com/odoo/odoo/tree/19.0). Danh sách module có và không có trong bản Community nằm ở [odoo-modules.md](odoo-modules.md). Các mục thử nạp trong bảng dùng dữ liệu mô phỏng và được ghi nhận theo [bàn giao POC](feasibility-poc.md).
 
 ## 1. Dữ liệu cần dùng
 
@@ -31,7 +31,7 @@ Tài liệu này ghi lại dữ liệu nào của Odoo được dùng cho nghi�
 | Vai trò | Cách cấu hình trong Odoo |
 |---|---|
 | Khách hàng | Người dùng portal. Odoo đã có record rule để khách chỉ thấy đơn của mình; module thêm record rule tương tự cho `refund.case` |
-| Nhân viên quầy, chăm sóc khách hàng | Nhóm mới trong module, được đọc đơn và tạo, sửa hồ sơ, không được duyệt |
+| Nhân viên quầy, chăm sóc khách hàng | Nhóm mới trong module, được tra đơn, tạo và sửa các trường hồ sơ trong quyền hạn. Chịu trách nhiệm xác nhận thông tin và không tự duyệt hồ sơ |
 | Trưởng ca, quản lý | Hai nhóm mới, được duyệt theo ngưỡng tiền ở Điều 10 của chính sách |
 | Kế toán | Dùng nhóm kế toán có sẵn của Odoo để xác nhận chứng từ chi |
 

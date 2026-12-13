@@ -14,13 +14,13 @@ CS-4.1,Hao hụt,Thiếu hộp khi trả hàng không lỗi: trừ 2% giá thự
 CS-4.2,Hao hụt,"Thiếu phụ kiện đi kèm (sạc, cáp, đầu chuyển): trừ 5% giá thực trả cho mỗi loại thiếu"
 CS-4.3,Hao hụt,Quà tặng kèm phải trả lại cùng; không trả thì trừ giá niêm yết của quà
 CS-4.4,Hao hụt,Số tiền hoàn làm tròn xuống đến 1.000đ và không âm
-CS-5.1,Bảo hành,Bảo hành theo thời hạn ghi trên sản phẩm (0 đến 36 tháng); tem bảo hành rách hoặc lỗi người dùng thì không bảo hành
+CS-5.1,Bảo hành,Bảo hành theo thời hạn ghi trên sản phẩm (0 đến 60 tháng trong dữ liệu mẫu); tem bảo hành rách hoặc lỗi người dùng thì không bảo hành
 CS-5.2,Bảo hành,Sửa bảo hành quá 15 ngày làm việc thì cửa hàng đổi máy tương đương cho khách
-CS-6.1,Hoàn tiền,"Hoàn qua kênh khách đã thanh toán; đơn chưa thu tiền (COD) thì hoàn 0đ, chỉ xử lý nhận hàng/hủy"
-CS-6.2,Hoàn tiền,Tiền mặt chỉ cho đơn mua tại quầy và tối đa 5.000.000đ mỗi hồ sơ; vượt mức thì chuyển khoản
+CS-6.1,Hoàn tiền,Khách có thể chọn chuyển khoản hoặc nhận tiền mặt tại quầy; đơn chưa thu tiền thì hoàn 0đ
+CS-6.2,Hoàn tiền,"Khách nhận tiền mặt tại quầy sau xác minh, trong hạn mức 5.000.000đ mỗi hồ sơ và khi quỹ đủ, kể cả với đơn mua online"
 CS-6.3,Hoàn tiền,Chuyển khoản hoàn trong 3 đến 5 ngày làm việc kể từ khi hồ sơ được duyệt
 CS-7.1,Chống lạm dụng,Mỗi khách tối đa 3 hồ sơ hoàn tiền trong 30 ngày; vượt thì quản lý duyệt
-CS-7.2,Chống lạm dụng,Không có hóa đơn và không tra được đơn qua SĐT thì không hoàn tiền; chỉ hỗ trợ bảo hành nếu tra được serial
+CS-7.2,Chống lạm dụng,Mất hóa đơn: đối chiếu email mua hàng hoặc xác minh OTP qua liên hệ lưu trên đơn gốc; chưa xác minh thì dừng hoàn tiền
 CS-8.1,Thẩm quyền,Tự duyệt khi đạt đủ A1-A7 (tiền hoàn dưới 500.000đ)
 CS-8.2,Thẩm quyền,Trưởng ca duyệt hồ sơ dưới 5.000.000đ không đạt tự duyệt
 CS-8.3,Thẩm quyền,"Quản lý cửa hàng duyệt hồ sơ từ 5.000.000đ, ngoại lệ chính sách, nghi gian lận"

@@ -2,7 +2,7 @@
 
 ## Dữ liệu dùng để kiểm thử
 
-Nhóm dùng bộ dữ liệu mô phỏng 300 đơn hàng của cửa hàng đồ công nghệ, nạp vào Odoo 19 bằng script. Cách sinh, nội dung từng file và cách nạp được mô tả trong [Dữ liệu mô phỏng](data-mau.md). Trước khi demo, cần có thêm một tài khoản khách hàng trên portal (gắn với khách KH01), một tài khoản nhân viên quầy và một tài khoản trưởng ca.
+Nhóm dùng 300 đơn hàng mô phỏng do script sinh cho một cửa hàng đồ công nghệ giả định. Dữ liệu dùng để nạp vào database thử nghiệm Odoo 19. Cách sinh, nội dung từng file và cách nạp được mô tả trong [Dữ liệu mô phỏng](data-mau.md). Trước khi demo, cần có thêm một tài khoản khách hàng trên portal (gắn với khách KH01), một tài khoản nhân viên quầy và một tài khoản trưởng ca.
 
 Ca demo chính dùng đơn SO001 của khách KH01: một laptop giá 15.000.000đ và một con chuột giá 450.000đ được giảm 50.000đ. Khách nhận hàng được một ngày thì chuột bị lỗi.
 
@@ -12,7 +12,7 @@ Ca demo chính dùng đơn SO001 của khách KH01: một laptop giá 15.000.000
 2. **Nhận đề xuất.** Đăng nhập tài khoản nhân viên, mở hồ sơ. Agent đọc hồ sơ hoàn tiền, đối chiếu đơn gốc rồi gợi ý nhân viên kiểm tra sản phẩm.
 3. **Kiểm tra sản phẩm.** Nhân viên ghi tình trạng là lỗi nhà sản xuất, đủ hộp và phụ kiện. Hệ thống tính ra 400.000đ, đạt cả bảy điều kiện và tự duyệt. Hồ sơ hiển thị số tiền, mã quy định CS-2.1 và CS-8.1.
 4. **Chi tiền.** Hệ thống tạo hóa đơn điều chỉnh giảm 400.000đ và phiếu chi ở trạng thái nháp. Khách nhìn thấy trạng thái "Đang chờ nhận tiền".
-5. **Xác nhận.** Kế toán xác nhận chứng từ. Kiểm tra chỉ có đúng một chứng từ chi 400.000đ cho hồ sơ, chứng từ ghi rõ là mô phỏng, và phía khách chuyển sang "Đã hoàn tiền".
+5. **Xác nhận.** Kế toán xác nhận chứng từ. Kiểm tra hồ sơ ghi nhận đúng một lần hoàn 400.000đ với các chứng từ mô phỏng tương ứng, và phía khách chuyển sang "Đã hoàn tiền".
 
 Sau ca chính, nhóm chạy thêm ca RC04 (chuột trên 500.000đ nên chờ trưởng ca duyệt) và ca RC03 (khách tại quầy, nhận tiền mặt) để cho thấy hai nhánh còn lại.
 
@@ -26,8 +26,11 @@ Sau ca chính, nhóm chạy thêm ca RC04 (chuột trên 500.000đ nên chờ tr
 | Hai hồ sơ khác nhau xin hoàn cho cùng phần tiền và được xử lý đồng thời | Chỉ một lần hoàn được ghi nhận cho phần tiền đó. Hồ sơ còn lại báo lý do cần kiểm tra hoặc phần tiền đã được xử lý. |
 | Nhân viên sửa số lượng sau khi đã duyệt | Module tính lại số tiền và yêu cầu duyệt lại phương án mới trước khi chi. |
 | Nhân viên bấm tạo chứng từ chi hai lần | Module trả về chứng từ đã có, không tạo chứng từ thứ hai. |
-| Dịch vụ AI không phản hồi trong 30 giây | Khách nhận câu "Nhân viên sẽ liên hệ lại", yêu cầu vào hàng chờ nhân viên; phần tính tiền vẫn chạy. |
-| Khách chưa gửi bằng chứng cần thiết | Agent liệt kê rõ bằng chứng còn thiếu và hồ sơ chuyển sang trạng thái chờ khách bổ sung. |
+| Dịch vụ AI timeout, trả sai dữ liệu hoặc thiếu thông tin | Agent dừng, báo ngay cho nhân viên và không tạo hay đổi trạng thái hồ sơ. Nhân viên có thể tiếp tục xử lý tay. |
+| Khách chưa gửi bằng chứng cần thiết | Agent liệt kê dữ liệu còn thiếu. Nhân viên xác nhận chuyển hồ sơ sang Chờ bổ sung. |
+| Đơn online mang tới quầy hoặc đơn POS hoàn qua chuyển khoản | Kênh mua và kênh tiếp nhận được lưu riêng. Phương thức hoàn phản ánh lựa chọn đã xác nhận. Nếu nhận tiền mặt, kiểm tra người nhận, quỹ và hạn mức. |
+| Khách mất hóa đơn | Nhân viên tra đơn qua liên hệ đã lưu, đối chiếu email mua hàng hoặc xác minh OTP. Sai thông tin hoặc OTP thất bại thì dừng và báo nhân viên. |
+| Nhân viên nhờ agent tạo hồ sơ | Chỉ ghi hồ sơ sau yêu cầu rõ ràng, đủ trường bắt buộc và xác nhận của nhân viên có quyền. Lịch sử ghi người xác nhận và thời điểm. |
 
 ## Đánh giá đóng góp của agent
 
@@ -50,5 +53,5 @@ Nếu nhóm thử `Code Mode` sau MVP, dùng cùng một model và cùng tập d
 | Quyền | Khách A không đọc được hồ sơ khách B; bot nhận lỗi thiếu quyền | Odoo test với user khác nhau |
 | Integration | Tool + LLM giả (mock) trả tool call cố định | pytest |
 | AI | 80 phiếu mẫu trong tickets_phan_loai.csv: đúng nhóm, đúng định dạng JSON | Chạy thật, ghi bảng |
-| E2E | Kịch bản demo 5 bước + 8 ca nghiệm thu | Tay, có ảnh chụp |
+| E2E | Kịch bản demo 5 bước và các ca nghiệm thu bổ sung | Tay, có ảnh chụp |
 | Lỗi | API AI timeout, output sai định dạng, bấm chi hai lần | Mock |

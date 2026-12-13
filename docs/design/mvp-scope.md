@@ -17,9 +17,9 @@ Khách gửi yêu cầu hoàn tiền cho một con chuột trong đơn gồm lap
 | Must | Tự duyệt hồ sơ dưới 500.000đ (FR11, BR7) | Nhóm chốt ngày 10/12 |
 | Must | Tra cứu chính sách có mã quy định (FR10) | Hỗ trợ nhân viên trả lời đúng |
 | Must | Dữ liệu mẫu và bảng kết quả mong đợi | Cần để kiểm thử và demo |
-| Should | Kiểm tra phiên bản hồ sơ, xử lý đã hoàn một phần (FR3) | Có trong ca nghiệm thu |
+| Must | Kiểm tra trường bắt buộc, phiên bản hồ sơ và phần đã hoàn trước khi duyệt hoặc ghi chứng từ (FR3, BR3, BR6) | Giữ số tiền và trách nhiệm kiểm tra nhất quán |
 | Should | Phân loại 5 nhóm và gợi ý đổi, sửa (FR12, FR14) | Giảm yêu cầu đi sai hướng |
-| Should | OCR ảnh hóa đơn để tự điền mã đơn (FR13) | Cần POC trước khi cam kết |
+| Should | OCR ảnh hóa đơn để tự điền mã đơn (FR13) | Chọn phương án sau POC. Luồng chính nhận thông tin nhập tay |
 | Could | Agent trả lời tiến độ trực tiếp cho khách (FR5) | Nhóm chốt agent chủ yếu phục vụ nhân viên |
 | Could | Tách công cụ ra máy chủ MCP, thử `Code Mode` | Chỉ làm khi luồng chính đã xong |
 | Out | Chi tiền thật qua ngân hàng | Môn học không yêu cầu; demo dùng chứng từ mô phỏng trong Odoo |
@@ -30,6 +30,6 @@ Khách gửi yêu cầu hoàn tiền cho một con chuột trong đơn gồm lap
 | | Công sức thấp | Công sức cao |
 |---|---|---|
 | **Giá trị cao** | Làm trước: tạo hồ sơ, tính tiền và tự duyệt bằng code, tra cứu chính sách, dữ liệu mẫu, quyền portal | Chia nhỏ và lên kế hoạch kỹ: chatbot gọi công cụ trong Odoo, tạo hồ sơ tại quầy cho đơn POS, phân loại 5 nhóm |
-| **Giá trị thấp** | Làm nếu còn thời gian: agent trả lời tiến độ cho khách, kiểm tra phiên bản hồ sơ | Có thể làm sau MVP: máy chủ MCP riêng, `Code Mode`. Ngoài phạm vi dự án: chi tiền thật |
+| **Giá trị thấp** | Làm nếu còn thời gian: agent trả lời tiến độ cho khách | Có thể làm sau MVP: máy chủ MCP riêng, `Code Mode`. Ngoài phạm vi dự án: chi tiền thật |
 
 OCR hóa đơn có giá trị cao nhưng công sức và rủi ro đều cao, nên nhóm làm POC trước rồi mới quyết định đưa vào MVP.

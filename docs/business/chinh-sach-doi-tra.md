@@ -83,9 +83,9 @@ Nếu việc sửa chữa kéo dài quá 15 ngày làm việc, cửa hàng sẽ 
 
 ## Điều 8. Hình thức và thời gian hoàn tiền
 
-Cửa hàng hoàn tiền qua đúng kênh mà khách đã dùng để thanh toán. Với đơn thanh toán khi nhận hàng (COD) mà khách chưa trả tiền, cửa hàng không hoàn khoản nào, chỉ nhận lại hàng hoặc hủy đơn. (CS-6.1)
+Khách có thể chọn hoàn qua chuyển khoản hoặc nhận tiền mặt tại quầy. Nhân viên ghi phương thức đã thống nhất vào hồ sơ. Phương thức hoàn có thể khác phương thức thanh toán ban đầu và kênh tiếp nhận. Với đơn thanh toán khi nhận hàng (COD) mà khách chưa trả tiền, cửa hàng chỉ nhận hàng hoặc hủy đơn, không phát sinh khoản hoàn. (CS-6.1)
 
-Cửa hàng chỉ hoàn tiền mặt cho đơn mua tại quầy và tối đa 5.000.000đ cho mỗi hồ sơ. Nếu số tiền lớn hơn mức này, cửa hàng chuyển khoản cho khách. (CS-6.2)
+Cửa hàng chỉ giao tiền mặt tại quầy sau khi nhân viên xác minh người nhận và kiểm tra quỹ. Hạn mức là 5.000.000đ mỗi hồ sơ, áp dụng cho cả đơn mua online và đơn mua tại quầy. Nếu vượt hạn mức hoặc quỹ không đủ, nhân viên thống nhất với khách về chuyển khoản. (CS-6.2)
 
 Với hình thức chuyển khoản, khách nhận được tiền trong vòng 3 đến 5 ngày làm việc kể từ khi hồ sơ được duyệt. Trong bản demo, việc chi tiền được mô phỏng bằng chứng từ trong Odoo, không chuyển tiền thật. (CS-6.3)
 
@@ -93,7 +93,7 @@ Với hình thức chuyển khoản, khách nhận được tiền trong vòng 3
 
 Mỗi khách được hoàn tiền tối đa 3 lần trong 30 ngày. Từ lần thứ 4, hồ sơ phải do quản lý cửa hàng duyệt. Quy định này nhằm hạn chế trường hợp mua rồi trả liên tục. (CS-7.1)
 
-Nếu khách không có hóa đơn và cửa hàng cũng không tìm được đơn hàng qua số điện thoại, cửa hàng không hoàn tiền. Nếu tra được số serial của máy, cửa hàng vẫn hỗ trợ bảo hành. (CS-7.2)
+Nếu khách mất hóa đơn, nhân viên dùng email hoặc số điện thoại đã lưu để tra đơn. Nhân viên có thể đối chiếu email xác nhận mua hàng hoặc xác minh qua OTP gửi đến email hoặc số điện thoại gắn với đơn gốc. Địa chỉ email hay số điện thoại do khách đọc chỉ giúp tìm đơn. Nếu chưa xác minh được quyền yêu cầu hoàn, nhân viên giữ hồ sơ để bổ sung thông tin. Nếu tra được serial, cửa hàng vẫn có thể hướng dẫn bảo hành. (CS-7.2)
 
 ## Điều 10. Ai được duyệt hoàn tiền
 
@@ -123,6 +123,6 @@ Nhân viên có thể hỏi agent bằng câu thông thường, ví dụ "Khách
 
 ## Ghi chú cho người phát triển
 
-Toàn bộ chính sách được viết thành code trong `tools/refund_rules.py`. Muốn thay đổi một quy định, hãy sửa hằng số hoặc hàm trong file đó, chạy lại `tools/gen_data.py` để cập nhật kết quả mong đợi, rồi sửa văn bản ở trang này cho khớp.
+`tools/refund_rules.py` là bộ quy tắc tham chiếu cho dữ liệu mô phỏng. Phương thức chi trong CSV là phương án mặc định của từng ca mẫu. Việc chọn phương thức khác, xác minh OTP, phân quyền và xác nhận chứng từ thuộc thiết kế module Odoo. Khi đổi chính sách, cập nhật nội dung tại đây và đồng bộ dữ liệu tham chiếu bằng `tools/gen_data.py`.
 
 Hàm `quyet_dinh()` trả về một trong các kết quả sau: `tu_duyet` (tự duyệt), `cho_truong_ca` và `cho_quan_ly` (chờ người duyệt), `exchange` (đổi sản phẩm), `repair` (bảo hành miễn phí), `repair_co_phi` (sửa có tính phí), `tu_choi` (không nhận theo chính sách), `hoan_0d` (đơn chưa thanh toán nên không hoàn tiền), `chan_sl` (số lượng trả vượt số lượng còn được trả), `cho_bo_sung` (còn thiếu thông tin hoặc điều kiện).

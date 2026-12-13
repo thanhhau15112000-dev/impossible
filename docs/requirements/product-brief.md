@@ -25,7 +25,7 @@ Agent đọc yêu cầu của khách và hiểu khách muốn gì. Sau đó agen
 
 ## Kết quả mong đợi
 
-Demo chạy trọn ca chính: khách trả con chuột 400.000đ trong đơn gồm laptop và chuột, hệ thống tự duyệt và tạo đúng một chứng từ chi. Ngoài ra hệ thống cho kết quả đúng ở 40 ca kiểm thử và phân loại đúng ít nhất 80% trong 80 phiếu mẫu. Chi tiết ở [chiến lược kiểm thử](../testing/test-strategy.md).
+Demo chạy trọn ca chính: khách trả con chuột 400.000đ trong đơn gồm laptop và chuột, hệ thống tự duyệt và ghi nhận đúng một lần hoàn mô phỏng, kèm chứng từ theo phương thức đã xác nhận. Ngoài ra hệ thống cho kết quả đúng ở 40 ca kiểm thử và phân loại đúng ít nhất 80% trong 80 phiếu mẫu. Chi tiết ở [chiến lược kiểm thử](../testing/test-strategy.md).
 
 ## Phạm vi
 

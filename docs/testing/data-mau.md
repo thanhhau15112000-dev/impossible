@@ -1,6 +1,6 @@
 # Dữ liệu mô phỏng cho kiểm thử và demo
 
-Để kiểm thử và chạy demo, nhóm cần dữ liệu trông giống một cửa hàng thật: có nhiều sản phẩm, nhiều khách, đơn hàng trải dài nhiều tháng, có đơn được giảm giá, có đơn đã từng trả hàng. Nhóm không có dữ liệu thật nên viết script để sinh dữ liệu giả, nhưng dữ liệu này được dùng như dữ liệu thật.
+Nhóm dùng dữ liệu mô phỏng do script sinh để kiểm thử và demo. Đơn hàng, khách hàng, sản phẩm và lịch sử hoàn trong repo đều là dữ liệu mẫu. Một số kịch bản giả định được nhóm viết trước để giữ nguyên kết quả mong đợi giữa các lần sinh dữ liệu.
 
 Cửa hàng được mô phỏng bán đồ công nghệ, gồm laptop, điện thoại, máy tính bảng, màn hình, tai nghe, chuột, bàn phím, phụ kiện sạc, linh kiện máy tính và key phần mềm. Cửa hàng bán cả online lẫn tại quầy trong 120 ngày, tính đến ngày 15/12/2026.
 
@@ -8,7 +8,7 @@ Cửa hàng được mô phỏng bán đồ công nghệ, gồm laptop, điện 
 
 Thư mục `tools/` có ba file chính.
 
-`refund_rules.py` chứa toàn bộ chính sách đổi trả dưới dạng code. Hàm `quyet_dinh()` nhận thông tin một hồ sơ và trả về kết quả, số tiền hoàn cùng các mã quy định được áp dụng. Hàm `phan_loai()` xếp một yêu cầu vào một trong năm nhóm. Code thật trong module Odoo sau này phải cho ra kết quả giống hệt các hàm này.
+`refund_rules.py` là bộ quy tắc tham chiếu để sinh dữ liệu mẫu. Hàm `quyet_dinh()` tính kết quả và số tiền dự kiến. Hàm `phan_loai()` sinh nhãn theo kịch bản. Phương thức hoàn trong CSV là lựa chọn mặc định của từng ca. Các ca chọn phương thức khác, OTP, quyền và xác nhận chứng từ được kiểm theo [chiến lược kiểm thử](test-strategy.md).
 
 `gen_data.py` sinh tám file CSV vào thư mục `data/mau/`. Script chỉ dùng thư viện có sẵn của Python, không cần cài thêm gói nào. Cách chạy:
 
@@ -82,7 +82,7 @@ Script lần lượt tạo danh mục và sản phẩm kèm tồn kho ban đầu
 
 **Những gì chưa làm.** Script chưa bật theo dõi số serial trong kho, và chưa tạo phiếu nhập kho cho các lần trả hàng online trong lịch sử.
 
-Nhóm đã chạy thử script trên Odoo 19 Community (mã nguồn nhánh 19.0) có cài gói kế toán Việt Nam, với PostgreSQL 16, ngày 13/12/2026.
+Theo bàn giao, script được thử với bộ dữ liệu mô phỏng trên Odoo 19 Community và PostgreSQL 16. Kết quả ghi ở [POC1 và POC5](../research/feasibility-poc.md). Repo hiện ghi số liệu tổng hợp, chưa đính kèm log lần chạy.
 
 ## 5. Kiểm tra kết quả
 

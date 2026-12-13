@@ -14,7 +14,7 @@ Trước khi ghi đề xuất, module kiểm tra phiên bản hồ sơ. Nếu nh
 
 ## Kiểm soát trạng thái chi tiền
 
-Trạng thái "Đã duyệt" chỉ có nghĩa là phương án đã được chấp thuận. Hồ sơ chỉ chuyển sang "Đã hoàn tiền" khi kế toán xác nhận chứng từ chi trong Odoo, tức hóa đơn điều chỉnh giảm và phiếu chi với đơn online, hoặc đơn POS trả hàng với đơn tại quầy. Mỗi hồ sơ chỉ tạo được một chứng từ chi, nên bấm lại nhiều lần cũng không chi trùng.
+Trạng thái "Đã duyệt" chỉ có nghĩa là phương án đã được chấp thuận. Hồ sơ chỉ chuyển sang "Đã hoàn tiền" khi kế toán xác nhận chứng từ trong Odoo. Khách có thể chọn nhận tiền mặt tại quầy trong hạn mức hoặc nhận qua chuyển khoản. Hệ thống ghi một lần hoàn theo phương thức đã thống nhất. Gửi lại cùng yêu cầu sẽ trả về kết quả đã ghi.
 
 ## Kiểm chứng
 

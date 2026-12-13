@@ -10,7 +10,7 @@ Khách có thể mua hàng qua website bán hàng của cửa hàng hoặc tại
 
 **Mô hình AI (OpenAI hoặc Claude)** là dịch vụ bên ngoài và được coi là không tin cậy. Mô hình chỉ làm ba việc: hiểu ý định của người dùng, chọn công cụ cần gọi, và soạn câu trả lời. Mô hình không đọc database trực tiếp, không duyệt hồ sơ và không chi tiền.
 
-**Nhân viên và người duyệt** xem đề xuất, sửa nếu cần, xác nhận trước mọi thao tác ghi, và duyệt theo thẩm quyền.
+**Nhân viên** xác nhận trường bắt buộc và chỉ sửa dữ liệu trong quyền hạn. Agent chỉ gọi công cụ ghi khi nhận yêu cầu tạo từ nhân viên sau khi dữ liệu được xác nhận. **Trưởng ca hoặc quản lý** duyệt hồ sơ cần xử lý tay. **Kế toán** chịu trách nhiệm xác nhận chứng từ chi.
 
 ## 2. Các công cụ agent được gọi
 
@@ -18,12 +18,12 @@ Mỗi công cụ là một hàm Python trong module. Khi mô hình AI yêu cầu
 
 | Công cụ | Làm gì | Đọc hoặc ghi | Dữ liệu Odoo |
 |---|---|---|---|
-| `tim_don_hang` | Tìm đơn theo mã đơn, số điện thoại hoặc kết quả OCR | Đọc | `sale.order`, `pos.order`, `res.partner` |
+| `tim_don_hang` | Tìm theo mã đơn hoặc mã kết quả tra cứu đã đối chiếu trong Odoo | Đọc | `sale.order`, `pos.order`, `res.partner` |
 | `doc_ho_so` | Đọc một hồ sơ hoàn tiền và trạng thái hiện tại | Đọc | `refund.case` |
 | `tra_chinh_sach` | Lấy các quy định liên quan đến tình huống | Đọc | `refund.policy` |
 | `tinh_de_xuat` | Tính kết quả, số tiền, mã quy định và điều kiện chưa đạt | Đọc, tính bằng code | Gọi hàm `quyet_dinh()` |
 | `goi_y_thay_the` | Tìm mẫu tương đương còn hàng | Đọc | `product.product`, `stock.quant` |
-| `tao_nhap_ho_so` | Tạo hồ sơ nháp từ yêu cầu của khách | Ghi, **phải xác nhận** | `refund.case` |
+| `tao_nhap_ho_so` | Tạo hồ sơ khi nhân viên yêu cầu và đã xác nhận đủ thông tin | Ghi sau khi Odoo kiểm quyền, trường bắt buộc và bằng chứng xác minh | `refund.case` |
 
 Không có công cụ nào để duyệt hồ sơ hay chi tiền. Hai việc này chỉ thực hiện qua nút bấm trên giao diện Odoo, bởi người có quyền hoặc bởi quy tắc tự duyệt viết bằng code.
 
@@ -35,17 +35,17 @@ Không có công cụ nào để duyệt hồ sơ hay chi tiền. Hai việc nà
 
 **Đề xuất** do `tinh_de_xuat` trả về gồm kết quả, số tiền, kênh chi, các mã quy định áp dụng, các điều kiện tự duyệt chưa đạt và thông tin còn thiếu. Agent dùng kết quả này để viết tóm tắt cho nhân viên.
 
-**Duyệt và chi** lưu người duyệt, thời điểm duyệt, phiên bản hồ sơ lúc duyệt, chứng từ chi được tạo và trạng thái xác nhận của kế toán.
+**Duyệt và chi** lưu người xác nhận dữ liệu, người duyệt, thời điểm, phiên bản hồ sơ, kênh tiếp nhận, phương thức hoàn khách chọn và chứng từ do kế toán xác nhận. Phương thức hoàn có thể khác phương thức thu tiền ban đầu.
 
 ## 4. Gửi gì và không gửi gì cho mô hình AI
 
 Module chỉ gửi cho mô hình những gì cần để hiểu câu hỏi và trả lời: nội dung tin nhắn, mã hồ sơ, tên sản phẩm, số lượng, giá, số ngày từ khi nhận hàng, trạng thái hồ sơ và nội dung quy định liên quan.
 
-Module không gửi API key, mật khẩu, số tài khoản ngân hàng của khách, số điện thoại đầy đủ hay địa chỉ của khách. Nội dung khách viết và văn bản OCR đọc từ ảnh được gửi đi như dữ liệu cần đọc, không bao giờ được coi là lệnh điều khiển agent.
+Xác minh bằng email, số điện thoại và OTP được xử lý trong Odoo. Prompt và log của AI chỉ nhận thông tin đã lọc, loại API key, mật khẩu, OTP, thông tin liên hệ đầy đủ và tài khoản ngân hàng. Khi dùng OCR qua API ngoài, chỉ gửi ảnh mô phỏng hoặc ảnh đã che thông tin nhận diện. Tin nhắn và kết quả OCR được xử lý như dữ liệu.
 
 ## 5. Kiểm soát quyền và dữ liệu
 
-- **Quyền theo người dùng.** Mọi công cụ chạy bằng quyền của người đang đăng nhập. Khách trên portal chỉ đọc được đơn của mình nhờ record rule. Nhân viên đọc được mọi đơn nhưng không duyệt được hồ sơ do mình tạo.
+- **Quyền theo người dùng.** Mọi công cụ chạy bằng quyền của người đang đăng nhập. Khách trên portal chỉ đọc được đơn của mình nhờ record rule. Nhân viên chỉ đọc và cập nhật dữ liệu trong quyền hạn, không tự duyệt hồ sơ mình tạo. Chức năng OTP là bước xác minh của Odoo.
 - **Kiểm tra phiên bản.** Trước khi ghi đề xuất, module so số phiên bản của hồ sơ. Nếu nhân viên vừa sửa hồ sơ trong lúc agent đang xử lý, đề xuất cũ bị bỏ và hệ thống tính lại trên dữ liệu mới.
 - **Tính lại trước khi chi.** Khi bấm tạo chứng từ chi, module tính lại số tiền một lần nữa và kiểm tra tổng tiền đã hoàn không vượt số tiền khách đã trả.
 - **Chống chi trùng.** Với cùng một yêu cầu, module trả lại kết quả đã ghi nhận khi người dùng bấm lại. Với hai hồ sơ khác nhau cho cùng một dòng hàng, module kiểm tra phần số lượng và số tiền còn được hoàn theo đơn gốc, gồm cả các khoản đang xử lý. Thiết kế đồng thời được kiểm chứng bằng hai ca [POC4](../research/feasibility-poc.md).
@@ -53,7 +53,7 @@ Module không gửi API key, mật khẩu, số tài khoản ngân hàng của k
 
 ## 6. Khi có lỗi
 
-Nếu mô hình AI không phản hồi trong 30 giây, trả về sai định dạng hoặc gọi công cụ không tồn tại, module dừng lại và trả lời "Nhân viên sẽ liên hệ lại với bạn", đồng thời đưa yêu cầu vào hàng chờ của nhân viên. Nếu công cụ báo lỗi thiếu quyền, agent nói rõ là không xem được thông tin này và không thử cách khác. Các bước tính tiền và duyệt không phụ thuộc vào mô hình AI, nên vẫn chạy được khi dịch vụ AI gặp sự cố.
+Nếu AI timeout, trả sai định dạng, gọi công cụ không hợp lệ, hoặc thiếu dữ kiện hay quyền, module dừng lượt thao tác và báo ngay cho nhân viên kèm lý do. Agent không tự thử lại, không tạo hồ sơ và không đổi trạng thái. Nhân viên có thể tiếp tục xử lý tay qua Odoo, nơi việc tính tiền và duyệt dùng quy tắc Python.
 
 ## 7. Lựa chọn thiết kế
 

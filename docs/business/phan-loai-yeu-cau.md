@@ -2,15 +2,15 @@
 
 Khi khách gửi một yêu cầu, việc đầu tiên là xác định khách cần gì: muốn lấy lại tiền, muốn đổi sản phẩm, cần sửa chữa, chỉ hỏi thông tin, hay đang có vấn đề cần người xử lý. Đây là bước 3 trong [Quy trình xử lý](refund-workflow.md). Phân loại đúng thì yêu cầu đi đúng hướng ngay từ đầu, nhân viên không phải chuyển qua chuyển lại.
 
-Yêu cầu có thể đến từ trang tài khoản, khung chat trên website, hoặc do nhân viên nhập tại quầy. Agent đọc nội dung, ảnh khách gửi, đơn hàng gốc và chính sách, rồi xếp yêu cầu vào một nhóm. Khi agent không chắc chắn, nhân viên sẽ xác nhận lại.
+Yêu cầu có thể đến từ cổng khách hàng hoặc do nhân viên nhập tại quầy. Agent hỗ trợ phân loại bằng nội dung yêu cầu và dữ liệu đã được kiểm tra. Khi thiếu căn cứ hoặc có lỗi, agent báo ngay cho nhân viên và dừng thao tác tự động.
 
 ## 1. Năm nhóm yêu cầu
 
-**Hoàn tiền.** Khách muốn trả hàng và lấy lại tiền, yêu cầu còn trong 7 ngày và chính sách cho phép trả. Hệ thống tạo hồ sơ hoàn tiền và chuyển sang bước kiểm tra sản phẩm.
+**Hoàn tiền.** Khách muốn trả hàng và lấy lại tiền, yêu cầu còn trong 7 ngày và chính sách cho phép trả. Hồ sơ hoàn tiền chỉ được ghi trong quy trình portal hoặc khi nhân viên yêu cầu tạo sau khi xác nhận dữ liệu.
 
 **Đổi sản phẩm.** Sản phẩm bị lỗi và khách muốn đổi cái mới, hoặc sản phẩm bị lỗi trong khoảng ngày 8 đến ngày 30, khi chính sách chỉ cho đổi chứ không cho trả. Agent gợi ý sản phẩm cùng mẫu hoặc mẫu tương đương còn hàng.
 
-**Sửa chữa.** Sản phẩm bị lỗi sau 30 ngày nhưng vẫn còn bảo hành, hoặc bị hư do lỗi người dùng. Hệ thống tạo phiếu sửa chữa và hướng dẫn khách các giấy tờ cần mang theo.
+**Sửa chữa.** Sản phẩm bị lỗi sau 30 ngày nhưng vẫn còn bảo hành, hoặc bị hư do lỗi người dùng. Agent gợi ý cách xử lý và giấy tờ cần chuẩn bị. Việc tạo phiếu cần yêu cầu và xác nhận của nhân viên.
 
 **Tư vấn.** Khách chỉ hỏi thông tin, hoặc khách muốn trả hàng nhưng chính sách không cho phép, ví dụ key phần mềm đã kích hoạt, tai nghe nhét tai đã mở hộp, hay đã quá hạn trả. Agent trả lời kèm mã quy định và không tạo hồ sơ.
 
@@ -38,7 +38,7 @@ Code xét lần lượt các câu hỏi dưới đây. Gặp câu nào có câu 
 10. Sau 30 ngày, sản phẩm lỗi và còn bảo hành? Nếu có, **sửa chữa**.
 11. Các trường hợp còn lại, thường là quá hạn mà sản phẩm không lỗi, được xếp vào **tư vấn** để giải thích chính sách cho khách.
 
-Ở bất kỳ câu nào, nếu AI đánh giá độ chắc chắn của mình dưới 70%, yêu cầu được chuyển nhân viên thay vì đi tiếp.
+Khi agent thiếu căn cứ, gặp dữ liệu mâu thuẫn hoặc trả kết quả sai định dạng, hệ thống báo ngay cho nhân viên. Agent dừng bước đang thực hiện để nhân viên kiểm tra.
 
 Ví dụ: Khách viết "Điện thoại Samsung mua 12 ngày rồi giờ loa bị rè, cho mình trả lấy tiền". AI hiểu đây là yêu cầu, khách muốn lấy tiền, sản phẩm bị lỗi. Code tính được 12 ngày, nằm trong khoảng ngày 8 đến 30. Kết quả là nhóm **đổi sản phẩm**, vì chính sách chỉ cho đổi trong khoảng thời gian này. Agent trả lời khách rằng cửa hàng không nhận trả tiền nhưng sẽ đổi máy mới cùng mẫu (CS-2.2).
 

@@ -8,11 +8,11 @@ Các tài liệu liên quan: [Phân loại yêu cầu](phan-loai-yeu-cau.md), [X
 
 ## 1. Những ai tham gia
 
-**Khách hàng** gửi yêu cầu qua trang tài khoản trên website, qua khung chat, hoặc mang hàng trực tiếp đến quầy. Khi được yêu cầu, khách gửi thêm ảnh hoặc thông tin. Khách chỉ xem được đơn hàng của chính mình.
+**Khách hàng** gửi yêu cầu qua cổng khách hàng hoặc mang hàng trực tiếp đến quầy. Chat trực tiếp với agent là phần mở rộng. Khi được yêu cầu, khách gửi thêm ảnh hoặc thông tin. Khách chỉ xem được đơn hàng của chính mình.
 
-**Nhân viên chăm sóc khách hàng hoặc nhân viên quầy** tạo hồ sơ thay khách, kiểm tra sản phẩm khách mang tới, xem và chỉnh sửa đề xuất của agent rồi gửi đi duyệt. Nhân viên không được tự duyệt hồ sơ do mình tạo.
+**Nhân viên chăm sóc khách hàng hoặc nhân viên quầy** tiếp nhận yêu cầu, xác nhận dữ liệu, kiểm tra sản phẩm và cập nhật hồ sơ trong quyền hạn. Nhân viên chịu trách nhiệm về dữ liệu mình xác nhận. Người duyệt hồ sơ phải là người có thẩm quyền và khác người tạo nếu cần duyệt tay.
 
-**Agent** tìm đơn hàng gốc, phân loại yêu cầu, tra chính sách, tính số tiền đề xuất và soạn câu trả lời cho khách. Agent không có quyền duyệt hồ sơ, không có quyền chi tiền và không được sửa số tiền sau khi hồ sơ đã được duyệt.
+**Agent** hỗ trợ tra đơn, tra chính sách và trình bày số tiền do code tính. Agent chỉ yêu cầu hệ thống tạo hồ sơ khi nhân viên đã xác nhận dữ liệu và yêu cầu tạo. Quyền duyệt và chi thuộc Odoo hoặc người có thẩm quyền.
 
 **Trưởng ca và quản lý cửa hàng** duyệt các hồ sơ mà hệ thống không được tự duyệt, theo Điều 10 của chính sách.
 
@@ -22,11 +22,11 @@ Các tài liệu liên quan: [Phân loại yêu cầu](phan-loai-yeu-cau.md), [X
 
 ### Bước 1. Tiếp nhận yêu cầu
 
-Khách mua online gửi yêu cầu qua trang tài khoản hoặc khung chat trên website. Khách mua tại quầy mang hàng đến, và nhân viên nhập yêu cầu thay khách. Hệ thống tạo một phiếu yêu cầu, lưu lại nội dung khách viết, ảnh đính kèm và kênh khách liên hệ.
+Khách gửi yêu cầu qua cổng khách hàng hoặc mang hàng đến quầy, kể cả khi mua online. Hệ thống ghi riêng kênh mua, kênh tiếp nhận và phương thức hoàn khách chọn.
 
 ### Bước 2. Xác minh đơn hàng
 
-Hệ thống tìm đơn hàng gốc theo mã đơn, số điện thoại hoặc ảnh hóa đơn. Nếu khách chỉ có ảnh hóa đơn, hệ thống dùng OCR để đọc mã đơn từ ảnh. Sau đó hệ thống kiểm tra người gửi có đúng là chủ đơn không, và với máy có serial thì đối chiếu số serial. Nếu không tìm được đơn hoặc thông tin không khớp, phiếu được chuyển cho nhân viên xử lý.
+Hệ thống tìm đơn gốc theo mã đơn hoặc thông tin mua hàng. Nếu OCR đã được bật, ảnh hóa đơn giúp gợi ý mã đơn. Trường hợp mất hóa đơn dùng quy trình đối chiếu email hoặc OTP tại [quầy](refund-tai-quay.md). Hệ thống kiểm tra quyền yêu cầu hoàn và đối chiếu serial nếu có. Nếu thiếu dữ liệu, xác minh thất bại hoặc có lỗi, agent báo ngay cho nhân viên và dừng thao tác tự động.
 
 ### Bước 3. Phân loại yêu cầu
 
@@ -34,11 +34,11 @@ Agent đọc nội dung khách viết để hiểu khách đang hỏi thông tin
 
 Mỗi nhóm đi theo một hướng riêng:
 
-- Với yêu cầu **tư vấn**, agent trả lời khách kèm mã quy định rồi đóng phiếu.
-- Với yêu cầu **sửa chữa**, hệ thống tạo phiếu sửa chữa.
+- Với yêu cầu **tư vấn**, agent soạn câu trả lời kèm mã quy định để nhân viên xem.
+- Với yêu cầu **sửa chữa**, agent gợi ý phương án. Nhân viên xác nhận trước khi yêu cầu tạo phiếu.
 - Với yêu cầu **đổi sản phẩm**, agent gợi ý mẫu cùng loại hoặc mẫu tương đương còn hàng, nhân viên xác nhận với khách.
 - Với yêu cầu **chuyển nhân viên**, agent không tự trả lời mà đưa phiếu vào hàng chờ của nhân viên.
-- Với yêu cầu **hoàn tiền**, hệ thống tạo hồ sơ hoàn tiền và chuyển sang bước 4.
+- Với yêu cầu **hoàn tiền**, khách có thể gửi hồ sơ qua portal. Trong luồng hỗ trợ nhân viên, agent tạo hồ sơ khi nhân viên yêu cầu và xác nhận đủ dữ liệu. Sau đó chuyển sang bước 4.
 
 ### Bước 4. Kiểm tra sản phẩm
 
@@ -46,7 +46,7 @@ Nhân viên kiểm tra sản phẩm khách trả lại và ghi nhận tình tr�
 
 ### Bước 5. Đề xuất phương án
 
-Dựa trên kết quả kiểm tra, code tính số tiền hoàn theo Điều 6 của chính sách, xét bảy điều kiện tự duyệt và chọn hình thức chi tiền. Agent viết một đoạn tóm tắt cho người duyệt, nêu số tiền, các mã quy định được áp dụng và những điều kiện hồ sơ chưa đạt.
+Dựa trên kết quả kiểm tra, code tính số tiền hoàn theo Điều 6 và xét bảy điều kiện tự duyệt. Nhân viên xác nhận phương thức hoàn khách chọn và kiểm tra hạn mức tiền mặt. Agent tóm tắt số tiền, mã quy định và những điều kiện hồ sơ chưa đạt.
 
 ### Bước 6. Duyệt
 
@@ -54,19 +54,19 @@ Nếu hồ sơ đạt cả bảy điều kiện, hệ thống tự duyệt. Nế
 
 ### Bước 7. Thực hiện và đóng hồ sơ
 
-Sau khi hồ sơ được duyệt, hệ thống tạo chứng từ chi tiền. Với đơn online, đó là hóa đơn điều chỉnh giảm và phiếu chi. Với đơn tại quầy, đó là đơn trả hàng trên POS. Hàng khách trả được nhập lại kho bằng phiếu trả hàng. Hồ sơ chỉ chuyển sang trạng thái "Đã hoàn tiền" khi kế toán đã xác nhận chứng từ chi.
+Sau khi hồ sơ được duyệt, hệ thống ghi chứng từ mô phỏng theo đơn gốc và phương thức hoàn đã xác nhận. Hàng trả được ghi nhận vào kho theo quy trình. Kế toán xác nhận chứng từ trước khi hồ sơ chuyển sang "Đã hoàn tiền".
 
 ## 3. Sơ đồ tổng quát
 
 ```mermaid
 flowchart TD
-  A[Khách gửi yêu cầu qua website, chat hoặc tại quầy] --> B{Tìm được đơn và đúng chủ đơn?}
+  A[Khách gửi yêu cầu qua portal hoặc đến quầy] --> B{Tìm được đơn và đúng chủ đơn?}
   B -- Không --> E[Chuyển nhân viên xử lý]
   B -- Có --> C{Phân loại yêu cầu}
   C -- Tư vấn --> T[Agent trả lời kèm mã quy định]
-  C -- Sửa chữa --> R[Tạo phiếu sửa chữa]
+  C -- Sửa chữa --> R[Nhân viên xác nhận yêu cầu tạo phiếu]
   C -- Chuyển nhân viên --> E
-  C -- Hoàn tiền hoặc đổi --> K[Nhân viên kiểm tra sản phẩm]
+  C -- Hoàn tiền hoặc đổi --> H[Xác nhận dữ liệu và hồ sơ] --> K[Nhân viên kiểm tra sản phẩm]
   K --> P[Hệ thống tính phương án và số tiền]
   P -- Được đổi --> X[Đổi sản phẩm]
   P -- Không đạt chính sách --> T
@@ -76,8 +76,8 @@ flowchart TD
   P -- Chưa đạt --> Q{Trưởng ca hoặc quản lý duyệt}
   Q -- Đồng ý --> D
   Q -- Từ chối --> T
-  D --> F[Tạo chứng từ chi tiền và nhận hàng về kho]
-  F --> Z[Đã hoàn tiền, thông báo cho khách]
+  D --> F[Ghi chứng từ và kết quả nhận hàng]
+  F --> KT[Kế toán xác nhận chứng từ] --> Z[Đã hoàn tiền, thông báo cho khách]
 ```
 
 ## 4. Trạng thái của hồ sơ hoàn tiền
@@ -94,7 +94,7 @@ flowchart TD
 | Đã hoàn tiền | Kế toán đã xác nhận chứng từ chi | Đã hoàn tiền |
 | Đã hủy | Khách hủy yêu cầu trước khi hồ sơ được duyệt | Đã hủy |
 
-Nếu nhân viên sửa số lượng hoặc tình trạng sản phẩm sau khi đã có đề xuất, hồ sơ quay về trạng thái "Chờ kiểm tra" và hệ thống tính lại từ đầu. Mọi thay đổi đều được ghi lại trong lịch sử của hồ sơ để tra cứu sau này.
+Đây là 9 trạng thái chuẩn của hồ sơ. Nhân viên được sửa các trường trong quyền hạn, và các trường bắt buộc vẫn phải được kiểm tra trước khi chuyển bước. Khi sửa số lượng hoặc tình trạng ảnh hưởng đến số tiền, hệ thống tính lại. Khi sửa dữ liệu đã duyệt, gồm phương thức hoàn, hồ sơ phải được duyệt lại trước khi chi. Lịch sử lưu người sửa, thời điểm và nội dung thay đổi.
 
 ## 5. Các tình huống đặc biệt
 

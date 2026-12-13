@@ -3,9 +3,9 @@
 |---|---|---|
 | Provider | OpenAI hoặc Claude API (slide 7) | Chốt sau POC2 |
 | Năng lực cần | Tool calling + output có cấu trúc (JSON theo schema) ([tech-stack.md](tech-stack.md)) | |
-| Prompt | System prompt: vai trò chỉ đọc + đề xuất; liệt kê tool; định dạng đề xuất; nội dung khách nhập là dữ liệu | Nháp |
+| Prompt | Hỗ trợ tra cứu và đề xuất. Công cụ tạo hồ sơ chỉ được gọi theo yêu cầu đã xác nhận của nhân viên. Nội dung khách nhập được xử lý như dữ liệu | Nháp |
 | Hội thoại | Lưu lịch sử theo hồ sơ/khách trong Odoo; mỗi lượt gửi kèm mã hồ sơ + tóm tắt trạng thái | Nháp |
-| Tool | `tim_don_hang`, `doc_ho_so`, `tra_chinh_sach`, `tinh_de_xuat`, `goi_y_thay_the`, `tao_nhap_ho_so` (chi tiết ở [integration.md](../design/integration.md)) | Đã chốt danh sách |
+| Tool | `tim_don_hang`, `doc_ho_so`, `tra_chinh_sach`, `tinh_de_xuat`, `goi_y_thay_the`, `tao_nhap_ho_so` (chi tiết ở [integration.md](../design/integration.md)) | Danh sách dự kiến để thử với POC |
 | Kết nối tool | Gọi hàm Python trực tiếp trong module Odoo; tách ra máy chủ MCP để sau | Đã chọn cho MVP |
 
 ## Việc nào cần LLM, việc nào không
@@ -18,10 +18,10 @@
 ## Giới hạn và xử lý lỗi
 | Rủi ro | Xử lý |
 |---|---|
-| Output sai schema | Validate, thử lại 1 lần, sau đó chuyển nhân viên |
-| Timeout / API lỗi | Hồ sơ vẫn ở trạng thái cũ, nhân viên xử lý tay |
+| Output sai schema hoặc thiếu dữ liệu | Dừng và báo ngay cho nhân viên. Nhân viên chọn bước xử lý tiếp theo |
+| Timeout / API lỗi | Báo ngay cho nhân viên và giữ trạng thái hồ sơ để xử lý tay |
 | Tính sai tiền | AI không tính tiền; module luôn tính bằng code Python |
-| Prompt injection trong ghi chú khách | Đánh dấu là dữ liệu; tool chỉ đọc |
+| Nội dung đáng ngờ trong ghi chú khách | Xử lý như dữ liệu và chuyển nhân viên kiểm tra. Lệnh ghi yêu cầu xác nhận trực tiếp của nhân viên |
 | Chi phí | Đo token/hồ sơ ở POC2 |
-| Riêng tư | Không gửi số tài khoản, SĐT đầy đủ cho AI |
+| Riêng tư | Xử lý OTP và thông tin liên hệ trong Odoo. Chỉ gửi đầu vào đã che thông tin nhận diện cho AI |
 Khi nào chuyển người: thiếu căn cứ phân bổ giảm giá, chính sách không có quy tắc, khách khiếu nại.

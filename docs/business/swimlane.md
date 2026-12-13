@@ -2,51 +2,49 @@
 
 ## Cách làm hiện tại
 
-Khi chưa có hệ thống, khách gọi điện hoặc nhắn tin cho bộ phận chăm sóc khách hàng. Nhân viên phải tự tìm đơn hàng, hỏi kho xem hàng đã về chưa, hỏi quản lý xem có được trả không, rồi hỏi kế toán xem đã chi tiền chưa, sau đó mới trả lời khách. Chính sách đổi trả nằm trong trí nhớ của từng nhân viên, nên mỗi người có thể áp dụng một kiểu.
+Khách liên hệ cửa hàng để yêu cầu đổi trả. Nhân viên phải đối chiếu đơn hàng, kết quả kiểm tra sản phẩm và tình trạng chi tiền qua quầy, kho và kế toán.
 
 ## Cách làm khi có hệ thống
 
-Mỗi yêu cầu có một hồ sơ chung trên Odoo. Agent gom dữ liệu và đề xuất phương án, còn code áp dụng chính sách giống nhau cho mọi hồ sơ. Các bước chi tiết nằm trong [Quy trình xử lý](refund-workflow.md).
+Kênh tiếp nhận và phương thức hoàn được ghi riêng trên cùng một hồ sơ. Các bước chi tiết nằm trong [Quy trình xử lý](refund-workflow.md).
 
 ```mermaid
 flowchart TB
   subgraph KH[Khách hàng]
-    k1[Gửi yêu cầu qua website, chat hoặc tại quầy]
-    k2[Bổ sung ảnh hoặc đăng xuất tài khoản]
+    k1[Gửi qua portal hoặc tới quầy]
+    k2[Bổ sung thông tin xác minh]
     k3[Nhận kết quả]
   end
   subgraph NV[Nhân viên]
-    n1[Xác nhận nhóm khi agent chưa chắc chắn]
-    n2[Kiểm tra sản phẩm]
-    n3[Xem, sửa đề xuất và gửi duyệt]
+    n1[Đối chiếu đơn và xác minh]
+    n2[Xác nhận dữ liệu và yêu cầu tạo hồ sơ]
+    n3[Kiểm hàng và xác nhận phương thức hoàn]
+    n4[Nhận cảnh báo và xử lý tay]
   end
   subgraph AG[Agent]
-    a1[Tìm đơn và xác minh]
-    a2[Phân loại yêu cầu]
-    a3[Tính phương án và số tiền]
-    a4[Trả lời hoặc gợi ý đổi, sửa]
+    a1[Gợi ý phương án]
+    a2[Gọi công cụ tạo hồ sơ sau xác nhận]
   end
-  subgraph DU[Người duyệt]
-    d1{Đạt đủ 7 điều kiện tự duyệt?}
-    d2{Trưởng ca hoặc quản lý quyết định}
+  subgraph DU[Odoo và người duyệt]
+    d1[Tính tiền và kiểm A1–A7]
+    d2{Đủ điều kiện tự duyệt?}
+    d3{Trưởng ca hoặc quản lý duyệt}
+    d4[Ghi chứng từ theo phương thức hoàn]
   end
-  subgraph KT[Kế toán và kho]
-    t1[Tạo chứng từ chi tiền]
-    t2[Nhập hàng trả về kho hoặc tạo phiếu sửa]
+  subgraph KT[Kế toán]
+    t1[Xác nhận chứng từ chi]
   end
-  k1 --> a1 --> a2
-  a2 -- Tư vấn --> a4 --> k3
-  a2 -- Chưa chắc chắn --> n1 --> a2
-  a2 -- Hoàn tiền hoặc đổi --> n2 --> a3
-  a3 -- Còn thiếu --> k2 --> n2
-  a3 --> n3 --> d1
-  d1 -- Đạt --> t1
-  d1 -- Chưa đạt --> d2
-  d2 -- Đồng ý --> t1
-  d2 -- Từ chối --> a4
-  a2 -- Sửa chữa --> t2 --> k3
-  t1 --> t2
-  t1 --> k3
+  k1 --> n1
+  n1 -- Thiếu thông tin --> k2 --> n1
+  n1 -- Đã xác minh --> a1 --> n2 --> a2 --> n3
+  a1 -- Gặp lỗi --> n4
+  a2 -- Gặp lỗi --> n4
+  n3 --> d1 --> d2
+  d2 -- Có --> d4
+  d2 -- Không --> d3
+  d3 -- Đồng ý --> d4
+  d3 -- Từ chối --> k3
+  d4 --> t1 --> k3
 ```
 
-Sơ đồ đã thể hiện các trường hợp thiếu thông tin, agent chưa chắc chắn và hồ sơ bị từ chối. Các trường hợp khác như khách hủy yêu cầu, hai hồ sơ trùng nhau, serial không khớp hay nội dung bất thường được mô tả ở mục 5 của [Quy trình xử lý](refund-workflow.md).
+Với yêu cầu đổi hoặc sửa, agent gợi ý để nhân viên xác nhận phương án. Thiếu dữ liệu hoặc lỗi xác minh đi vào luồng hỗ trợ, không tiếp tục tự động.
