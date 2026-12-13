@@ -1,52 +1,100 @@
 # impossible
 
-**Retail Refund Agent:** Agent hỗ trợ xử lý hoàn tiền khi khách trả hàng trên website bán lẻ công nghệ.
+**Retail Refund Agent** là đề tài xây dựng module Odoo 19 Community có chatbot AI hỗ trợ nhân viên xử lý đổi trả và hoàn tiền cho đơn online và đơn tại quầy.
+
+Dự án đang ở giai đoạn chuẩn bị phát triển (D3). Repo lưu tài liệu yêu cầu, thiết kế, kế hoạch và bộ dữ liệu kiểm thử mô phỏng.
 
 ![status: design & spec](https://img.shields.io/badge/status-design%20%26%20spec-2f81f7?style=flat&labelColor=21262d)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-30363d?style=flat&logo=python&logoColor=white&labelColor=21262d)
-![protocol: MCP](https://img.shields.io/badge/protocol-MCP-30363d?style=flat&labelColor=21262d)
-![payment: SePay](https://img.shields.io/badge/payment-SePay-30363d?style=flat&labelColor=21262d)
+![AI: OpenAI / Claude](https://img.shields.io/badge/AI-OpenAI%20%2F%20Claude-30363d?style=flat&labelColor=21262d)
+![ERP: Odoo 19 CE](https://img.shields.io/badge/ERP-Odoo%2019%20CE-30363d?style=flat&labelColor=21262d)
 
 ## Vấn đề và hướng giải quyết
 
 Khi khách muốn trả một sản phẩm trong đơn hàng, cửa hàng cần đối chiếu đúng món cần trả, số lượng, lý do, giá thực trả sau giảm giá và kết quả kiểm hàng. Các thông tin này thường nằm tách biệt giữa đơn hàng, kho/cửa hàng và bộ phận kế toán, khiến nhân viên hỗ trợ phải hỏi chéo từng bên mỗi khi khách liên hệ.
 
-Dự án gom toàn bộ thông tin trên vào một hồ sơ hoàn tiền gắn trực tiếp với từng dòng sản phẩm trong đơn gốc. Agent chịu trách nhiệm tra cứu đơn hàng, lịch sử thanh toán và chính sách đổi trả để đề xuất số tiền hoàn hoặc nêu phần dữ liệu còn thiếu. Việc phê duyệt thuộc về người có thẩm quyền (hoặc quy tắc duyệt tự động của doanh nghiệp), còn việc tính lại số tiền và gửi lệnh chi hoàn do backend của website thực hiện.
+Dự án gom toàn bộ thông tin trên vào một hồ sơ hoàn tiền gắn trực tiếp với từng dòng sản phẩm trong đơn gốc. Agent chịu trách nhiệm tra cứu đơn hàng, lịch sử thanh toán và chính sách đổi trả để đề xuất số tiền hoàn hoặc nêu phần dữ liệu còn thiếu. Việc phê duyệt thuộc về người có thẩm quyền (hoặc quy tắc duyệt tự động của doanh nghiệp), còn việc tính lại số tiền và tạo chứng từ chi do module Odoo thực hiện.
 
-## Luồng xử lý chính
+## Luồng xử lý dự kiến
 
 ```mermaid
 flowchart LR
-    A["1. Tiếp nhận"] --> B["2. Đề xuất"]
-    B --> C["3. Kiểm hàng"]
-    C --> D["4. Duyệt"]
-    D --> E["5. Chi tiền & xác nhận"]
+    A["1. Tiếp nhận"] --> B["2. Xác minh"] --> C["3. Phân loại"] --> D["4. Kiểm hàng"] --> E["5. Đề xuất"] --> F["6. Duyệt"] --> G["7. Thực hiện & đóng"]
 ```
 
-1. **Tiếp nhận:** Khách mở đơn hàng, chọn sản phẩm, số lượng và lý do trả hàng để website tạo hồ sơ hoàn tiền.
-2. **Đề xuất:** Agent tra cứu đơn hàng, giao dịch và chính sách đổi trả để tính mức hoàn dự kiến theo giá thực trả, hoặc báo rõ hồ sơ đang thiếu thông tin gì.
-3. **Kiểm hàng:** Cửa hàng hoặc kho ghi nhận số lượng và tình trạng thực tế của sản phẩm nhận lại.
-4. **Duyệt:** Người có quyền hoặc quy tắc duyệt tự động xác nhận số tiền hoàn, căn cứ tính và phương thức chi.
-5. **Chi tiền và xác nhận:** Backend kiểm tra lại quyền, phần tiền còn được hoàn và các khoản đang xử lý trước khi gửi lệnh chi. Website chỉ chuyển sang trạng thái "Đã hoàn tiền" sau khi có xác nhận từ cổng thanh toán hoặc chứng từ chi của kế toán.
+1. **Tiếp nhận.** Khách gửi yêu cầu qua cổng khách hàng hoặc mang hàng đến quầy, kể cả đơn đã mua online. Nhân viên có thể nhờ agent tạo hồ sơ sau khi xác nhận dữ liệu.
+2. **Xác minh.** Hệ thống tìm đơn gốc theo mã đơn, hóa đơn hoặc thông tin liên hệ. Nếu mất hóa đơn, nhân viên đối chiếu email hoặc số điện thoại đã lưu và dùng OTP khi cần xác minh.
+3. **Phân loại.** Agent xếp yêu cầu vào một trong năm nhóm: hoàn tiền, đổi sản phẩm, sửa chữa, tư vấn, hoặc chuyển nhân viên.
+4. **Kiểm tra sản phẩm.** Nhân viên ghi tình trạng thực tế và kiểm tra còn đủ hộp, phụ kiện, quà tặng không.
+5. **Đề xuất.** Code tính số tiền theo [chính sách đổi trả](docs/business/chinh-sach-doi-tra.md), agent viết tóm tắt kèm mã quy định.
+6. **Duyệt.** Hồ sơ dưới 500.000đ và đạt đủ bảy điều kiện được tự duyệt. Các hồ sơ còn lại do trưởng ca hoặc quản lý duyệt.
+7. **Thực hiện.** Khách có thể chọn chuyển khoản hoặc nhận tiền mặt tại quầy trong hạn mức. Hệ thống ghi chứng từ mô phỏng, và kế toán xác nhận trước khi hồ sơ chuyển sang "Đã hoàn tiền".
 
-Kịch bản chạy thử và các ca nghiệm thu được mô tả trong [Nghiệm thu và demo](docs/acceptance-and-demo.md).
+Chi tiết: [Luồng xử lý](docs/business/refund-workflow.md).
+
+Kịch bản chạy thử và các ca nghiệm thu được mô tả trong [Nghiệm thu và demo](docs/testing/test-strategy.md).
 
 ## Cấu trúc thư mục
 
 ```text
 impossible/
-├── docs/      # Tài liệu thiết kế, quy trình nghiệp vụ, tích hợp và nghiệm thu
-├── report/    # Slide thuyết trình (Refund_Agent.pptx)
+├── AGENTS.md            # Hướng dẫn cho AI coding agent
+├── .env.example         # Biến môi trường mẫu (không chứa giá trị thật)
+├── docs/
+│   ├── requirements/    # product-brief, srs
+│   ├── business/        # chinh-sach-doi-tra, refund-workflow, phan-loai-yeu-cau, refund-tai-quay, swimlane, product-direction
+│   ├── research/        # odoo, ai-chatbot, feasibility-poc, tech-stack
+│   ├── design/          # architecture, integration, technical-abstract, mvp-scope
+│   ├── planning/        # project-plan
+│   └── testing/         # test-strategy, data-mau
+├── data/mau/            # CSV dữ liệu mô phỏng (sinh bằng tools/gen_data.py)
+├── tools/               # gen_data.py, refund_rules.py, import_odoo.py/.bat
+├── odoo_addons/         # Thư mục dành cho module Odoo
+├── assets/              # Logo nhóm
+├── report/              # Slide trình bày ý tưởng ban đầu
 └── README.md
 ```
 
 ## Tài liệu dự án
 
-| Tài liệu | Nội dung |
+| Nhóm | Tài liệu |
 | --- | --- |
-| [Tóm tắt kỹ thuật](docs/technical-abstract.md) | Tổng quan kiến trúc xử lý từ lúc tạo hồ sơ đến khi xác nhận đã hoàn tiền. |
-| [Định hướng sản phẩm](docs/product-direction.md) | Bài toán thực tế, quy trình tham chiếu tại Việt Nam, vai trò của agent và hướng mở rộng. |
-| [Quy trình hoàn tiền](docs/refund-workflow.md) | Vai trò tham gia, các bước xử lý, quy tắc tính tiền, bảng trạng thái và các ca ngoại lệ. |
-| [Tích hợp website và agent](docs/integration.md) | Phân chia trách nhiệm, hợp đồng dữ liệu, công cụ MCP và kiểm soát quyền truy cập. |
-| [Công nghệ sử dụng](docs/tech-stack.md) | Hiện trạng website, stack đề xuất, tích hợp SePay và các hạng mục cần xác minh. |
-| [Nghiệm thu và demo](docs/acceptance-and-demo.md) | Dữ liệu giả lập, kịch bản demo, ca nghiệm thu và cách đánh giá agent. |
+| Yêu cầu | [Project brief](docs/requirements/product-brief.md) · [SRS](docs/requirements/srs.md) |
+| Nghiệp vụ | [Chính sách đổi trả](docs/business/chinh-sach-doi-tra.md) · [Luồng xử lý](docs/business/refund-workflow.md) · [Phân loại](docs/business/phan-loai-yeu-cau.md) · [Tại quầy](docs/business/refund-tai-quay.md) · [Định hướng sản phẩm](docs/business/product-direction.md) · [Swimlane](docs/business/swimlane.md) |
+| Nghiên cứu | [Odoo](docs/research/odoo.md) · [AI & chatbot](docs/research/ai-chatbot.md) · [POC](docs/research/feasibility-poc.md) · [Công nghệ](docs/research/tech-stack.md) |
+| Thiết kế | [Kiến trúc](docs/design/architecture.md) · [Tích hợp](docs/design/integration.md) · [Tóm tắt kỹ thuật](docs/design/technical-abstract.md) · [MVP & scope](docs/design/mvp-scope.md) · [OCR](docs/design/ocr-hoa-don.md) |
+| Kế hoạch | [Kế hoạch buổi 5–19](docs/planning/project-plan.md) · [Timeline](docs/planning/timeline.md) · [Backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) |
+| Kiểm thử | [Test strategy & nghiệm thu](docs/testing/test-strategy.md) · [Dữ liệu mẫu](docs/testing/data-mau.md) |
+
+
+## Yêu cầu môi trường
+| Thành phần | Phiên bản |
+|---|---|
+| Python | 3.12 |
+| Odoo Community | 19 |
+| PostgreSQL | 17 |
+| uv | bản mới nhất |
+| AI API key | OpenAI hoặc Anthropic (mỗi nhóm tự lo) |
+
+## Chuẩn bị môi trường phát triển
+
+1. Clone repo rồi mở thư mục `impossible`.
+2. Tạo môi trường Python bằng `uv venv --python 3.12`. Kích hoạt `.venv`, chạy `uv pip install pytest` rồi dùng `python -m pytest tests -q` để kiểm tra bộ quy tắc tham chiếu.
+3. Chuẩn bị Odoo 19 Community và PostgreSQL. Cách tạo database thử, cài các app Odoo cần thiết và nạp dữ liệu nằm trong [Dữ liệu mô phỏng](docs/testing/data-mau.md).
+4. Khi tích hợp AI, dùng [`.env.example`](.env.example) làm mẫu cấu hình cục bộ và giữ API key ngoài Git.
+
+Sprint 1 sẽ bổ sung hướng dẫn cấu hình `addons_path`, chạy Odoo, cài `refund_agent` và kiểm tra menu Hoàn tiền trên database mới.
+
+## Người phụ trách tài liệu
+
+| Tài liệu | Người phụ trách |
+|---|---|
+| Project brief, phân tích nghiệp vụ, sơ đồ làn | Quỳnh |
+| SRS | Quỳnh |
+| Chính sách đổi trả, dữ liệu mô phỏng | Tân |
+| Nghiên cứu Odoo, POC1 | Quỳnh, Tân |
+| Nghiên cứu AI, POC2, POC3 | Hậu |
+| Kiến trúc, tích hợp AI, MVP | Hậu |
+| Kế hoạch, backlog Jira | Tân |
+| AGENTS.md, README, môi trường | Hậu |
+| Chiến lược kiểm thử | Phong, Tân |
