@@ -2,11 +2,11 @@
 
 ## Bài toán
 
-Khi khách yêu cầu trả một con chuột mua chung đơn với laptop, số tiền hoàn phụ thuộc vào giá thực trả của riêng con chuột đó sau khuyến mãi. Phần xác nhận tình trạng hàng lại nằm ở cửa hàng, còn kết quả chi tiền nằm ở cổng thanh toán hoặc bộ phận kế toán. Do dữ liệu phân tán như vậy, nhân viên hỗ trợ phải hỏi chéo từng bộ phận mỗi lần khách theo dõi tiến độ.
+Khi khách yêu cầu trả một con chuột mua chung đơn với laptop, số tiền hoàn phụ thuộc vào giá thực trả của riêng con chuột đó sau khuyến mãi. Phần xác nhận tình trạng hàng lại nằm ở cửa hàng, còn kết quả chi tiền nằm ở bộ phận kế toán. Do dữ liệu phân tán như vậy, nhân viên hỗ trợ phải hỏi chéo từng bộ phận mỗi lần khách theo dõi tiến độ.
 
 ## Đối tượng và phạm vi
 
-Sản phẩm hướng tới các nhà bán lẻ công nghệ có website bán hàng và đội hỗ trợ sau bán hàng. Phạm vi hiện tại tập trung vào nghiệp vụ trả hàng sau khi khách đã nhận hàng, lấy website Góc Setup làm môi trường thử nghiệm.
+Sản phẩm hướng tới các nhà bán lẻ công nghệ bán hàng qua website và tại cửa hàng, quản lý đơn hàng, kho và hóa đơn trên Odoo, có đội hỗ trợ sau bán hàng. Phạm vi hiện tại tập trung vào nghiệp vụ sau bán hàng (trả, đổi, sửa, tư vấn) cho khách mua online và tại quầy, chạy trên Odoo 19 CE với dữ liệu mô phỏng.
 
 Mỗi yêu cầu trả hàng có một hồ sơ dùng chung giữa các bộ phận: cửa hàng cập nhật kết quả kiểm hàng để người duyệt biết món nào đủ điều kiện hoàn, còn kế toán theo dõi các khoản đã duyệt và cập nhật kết quả chi để bộ phận hỗ trợ trả lời khách.
 
@@ -26,13 +26,13 @@ Tham khảo: [Chính sách đổi trả FPT Shop](https://fptshop.com.vn/ho-tro/
 
 Khi khách hỏi "chuột bị lỗi, tôi gửi lại rồi mà chưa thấy tiền", agent kiểm tra xem đơn hàng đã có hồ sơ hoàn tiền hay chưa và đang dừng ở bước nào. Nếu cửa hàng đã nhận chuột nhưng kế toán chưa chi, agent soạn câu trả lời đúng theo trạng thái đó; nếu chưa có xác nhận từ cửa hàng, hồ sơ hiển thị rõ đang chờ kiểm hàng.
 
-Agent chỉ làm nhiệm vụ tra cứu, lập đề xuất và soạn phản hồi. Backend vẫn nắm phần kiểm tra quyền, tính lại số tiền và gửi lệnh chi. Với các ca đủ dữ liệu và có quy tắc rõ ràng, doanh nghiệp có thể cấu hình quy tắc duyệt tự động thay cho bước duyệt thủ công.
+Agent chỉ làm nhiệm vụ tra cứu, lập đề xuất và soạn phản hồi. Module Odoo vẫn nắm phần kiểm tra quyền, tính lại số tiền và tạo chứng từ chi. Với các ca đủ dữ liệu và có quy tắc rõ ràng, doanh nghiệp có thể cấu hình quy tắc duyệt tự động thay cho bước duyệt thủ công.
 
-Hiệu quả của agent được đo bằng thời gian nhân viên tiết kiệm được và số đề xuất phải chỉnh sửa, đồng thời đối chiếu chéo với số tiền đã chi và trạng thái cuối của hồ sơ vì một câu trả lời trôi chảy vẫn có thể đi kèm giao dịch sai. Chi tiết cách đo nằm ở [Nghiệm thu và demo](acceptance-and-demo.md#đánh-giá-đóng-góp-của-agent), tham khảo thêm từ [Anthropic: Đánh giá agent](https://www.anthropic.com/research/demystifying-evals-for-ai-agents).
+Hiệu quả của agent được đo bằng thời gian nhân viên tiết kiệm được và số đề xuất phải chỉnh sửa, đồng thời đối chiếu chéo với số tiền đã chi và trạng thái cuối của hồ sơ vì một câu trả lời trôi chảy vẫn có thể đi kèm giao dịch sai. Chi tiết cách đo nằm ở [Nghiệm thu và demo](../testing/test-strategy.md#đánh-giá-đóng-góp-của-agent), tham khảo thêm từ [Anthropic: Đánh giá agent](https://www.anthropic.com/research/demystifying-evals-for-ai-agents).
 
 ## Hướng mở rộng
 
-Từ bài toán trả một món, hệ thống có thể mở rộng sang trả nhiều món trong cùng đơn, trả hàng tại chi nhánh khác hoặc cho khách tự chọn phương thức nhận tiền. Khi cấu trúc đơn hàng và lịch sử hồ sơ đã dùng chung được, các nghiệp vụ sau bán hàng khác cũng có thể kế thừa mô hình này nếu doanh nghiệp cung cấp đủ dữ liệu và cấp quyền tương ứng cho từng nghiệp vụ:
+Bản hiện tại đã xử lý trả hàng, gợi ý đổi hàng và chuyển bảo hành cho đơn online lẫn đơn tại quầy. Hệ thống có thể mở rộng tiếp sang trả hàng tại chi nhánh khác hoặc cho khách tự chọn phương thức nhận tiền. Khi cấu trúc đơn hàng và lịch sử hồ sơ đã dùng chung được, các nghiệp vụ sau bán hàng khác cũng có thể kế thừa mô hình này nếu doanh nghiệp cung cấp đủ dữ liệu và cấp quyền tương ứng cho từng nghiệp vụ:
 
 | Nghiệp vụ | Dữ liệu cần bổ sung |
 | --- | --- |

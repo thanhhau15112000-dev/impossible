@@ -1,0 +1,41 @@
+ma_ca,ma_don,ma_sp,ngay_yeu_cau,so_ngay,sl_yeu_cau,ly_do,muon,tinh_trang_kiem,thieu_hop,thieu_phu_kien,ma_qua_thieu,da_kich_hoat,da_dang_xuat,serial_khop,ho_so_mo_khac,tien_hoan_mong_doi,ket_qua_mong_doi,kenh_chi_mong_doi,dieu_khoan,dk_truot,giai_thich
+RC01,SO001,SP02,2026-12-15,1,1,hong,tien,loi_nsx,0,0,,0,1,1,0,400000,tu_duyet,chuyen_khoan,CS-2.1;CS-8.1,,Ca demo chính: chuột 450k giảm 50k = 400k < 500k
+RC02,SO002,SP06,2026-12-15,10,1,hong,tien,loi_nsx,0,0,,0,1,1,0,0,exchange,,CS-2.2,,"10 ngày > hạn trả 7, trong hạn đổi 30"
+RC03,POS001,SP04,2026-12-15,2,1,sai_sp,tien,giao_sai,0,0,,0,1,1,0,350000,tu_duyet,tien_mat,CS-2.1;CS-8.1,,"Tại quầy, tiền mặt, < 500k"
+RC04,POS002,SP03,2026-12-15,5,1,hong,tien,loi_nsx,0,0,,0,1,1,0,1200000,cho_truong_ca,chuyen_khoan,CS-2.1;CS-8.2,A1,"1,2tr >= 500k (A1)"
+RC05,SO003,SP02,2026-12-15,1,1,hong,tien,loi_nsx,0,0,,0,1,1,0,0,hoan_0d,,CS-6.1,,Đơn COD chưa thu tiền (CS-6.1)
+RC06,POS003,SP08,2026-12-15,40,1,hong,tien,loi_nsx,0,0,,0,1,1,0,0,repair,,CS-2.4;CS-5.1,,"40 ngày > hạn đổi, còn bảo hành 12 tháng"
+RC07,SO004,SP04,2026-12-15,2,2,hong,tien,loi_nsx,0,0,,0,1,1,0,0,chan_sl,,BR3,,"Đã hoàn 1/2 cái, xin trả 2 => chặn SL"
+RC08,POS004,SP07,2026-12-15,6,1,khac,tien,khong_loi_da_mo,0,0,,1,1,1,0,0,tu_choi,,CS-3.1,,Key đã kích hoạt (CS-3.1)
+RC09,POS001,SP05,2026-12-15,2,2,khong_nhu_mo_ta,tien,khong_loi_con_seal,0,0,,0,1,1,0,300000,cho_truong_ca,tien_mat,CS-2.3;CS-8.2,A2,Lý do 'không như mô tả' không thuộc A2
+RC10,SO001,SP02,2026-12-15,1,1,hong,tien,khong_loi_da_mo,0,0,,0,1,1,0,360000,cho_truong_ca,chuyen_khoan,CS-2.3;CS-8.2,A4;A7,"Kiểm hàng không thấy lỗi (A4) => tính như trả không lỗi, trừ khấu hao 10%"
+RC11,SO171,SP08,2026-12-15,4,1,sai_sp,tien,giao_sai,0,0,,0,1,1,0,480000,tu_duyet,chuyen_khoan,CS-2.1;CS-8.1,,"Giao sai màu chuột, online"
+RC12,SO172,SP31,2026-12-15,5,1,sai_sp,tien,giao_sai,0,0,,0,1,1,0,590000,cho_truong_ca,chuyen_khoan,CS-2.1;CS-8.2,A1,"Giao sai phụ kiện sạc/cáp, online"
+RC13,POS101,SP23,2026-12-15,2,1,hong,tien,loi_nsx,0,0,,0,1,1,0,690000,cho_truong_ca,chuyen_khoan,CS-2.1;CS-8.2,A1,Tai nghe in-ear lỗi 1 bên
+RC14,POS102,SP30,2026-12-15,2,1,hong,tien,loi_nsx,0,0,,0,1,1,0,120000,tu_duyet,tien_mat,CS-2.1;CS-8.1,,Lót chuột/cáp lỗi tại quầy
+RC15,SO173,SP27,2026-12-15,7,1,hong,tien,loi_nsx,0,0,,0,1,1,0,690000,cho_truong_ca,chuyen_khoan,CS-2.1;CS-8.2,A1,"Bàn phím lỗi phím, 1-5tr"
+RC16,POS103,SP19,2026-12-15,3,1,hong,tien,loi_nsx,0,0,,0,1,1,0,2790000,cho_truong_ca,tien_mat,CS-2.1;CS-8.2,A1,"Màn hình lỗi điểm chết, 1-5tr"
+RC17,SO174,SP13,2026-12-15,5,1,hong,tien,loi_nsx,0,0,,0,1,1,0,22990000,cho_quan_ly,chuyen_khoan,CS-2.1;CS-8.3,A1,"Điện thoại lỗi loa, >= 5tr"
+RC18,SO175,SP10,2026-12-15,6,1,hong,doi,loi_nsx,0,0,,0,1,1,0,0,exchange,,CS-2.1,,"Laptop lỗi màn, khách muốn đổi"
+RC19,POS104,SP02,2026-12-15,7,1,hong,doi,loi_nsx,0,0,,0,1,1,0,0,exchange,,CS-2.1,,"Chuột lỗi, khách muốn đổi"
+RC20,SO176,SP15,2026-12-15,12,1,hong,tien,loi_nsx,0,0,,0,1,1,0,0,exchange,,CS-2.2,,Điện thoại lỗi trong ngày 8-30
+RC21,POS105,SP18,2026-12-15,10,1,hong,tien,loi_nsx,0,0,,0,1,1,0,0,exchange,,CS-2.2,,Tablet lỗi trong ngày 8-30
+RC22,SO177,SP35,2026-12-15,65,1,hong,tien,loi_nsx,0,0,,0,1,1,0,0,repair,,CS-2.4;CS-5.1,,"Router lỗi sau 30 ngày, còn bảo hành"
+RC23,SO178,SP30,2026-12-15,95,1,hong,tien,loi_nsx,0,0,,0,1,1,0,0,repair_co_phi,,CS-2.5,,Cáp hết bảo hành 3 tháng
+RC24,POS106,SP15,2026-12-15,28,1,hong,tien,loi_nguoi_dung,0,0,,0,1,1,0,0,repair_co_phi,,CS-2.5,,Điện thoại rơi vỡ màn
+RC25,SO179,SP04,2026-12-15,5,1,hong,tien,loi_nguoi_dung,0,0,,0,1,1,0,0,repair_co_phi,,CS-2.5,,Khai hỏng nhưng kiểm thấy vào nước
+RC26,SO180,SP08,2026-12-15,3,1,doi_y,tien,khong_loi_con_seal,0,0,,0,1,1,0,480000,cho_truong_ca,chuyen_khoan,CS-2.3;CS-8.2,A2,"Đổi ý, còn seal, phụ kiện"
+RC27,SO181,SP10,2026-12-15,3,1,doi_y,tien,khong_loi_da_mo,0,0,,0,1,1,0,12591000,cho_quan_ly,chuyen_khoan,CS-2.3;CS-8.3,A1;A2;A7,"Đổi ý, đã mở, laptop"
+RC28,POS107,SP28,2026-12-15,0,1,doi_y,tien,khong_loi_da_mo,1,0,,0,1,1,0,2279000,cho_truong_ca,tien_mat,CS-2.3;CS-4.1;CS-8.2,A1;A2;A7,"Đổi ý, đã mở, thiếu hộp"
+RC29,SO182,SP08,2026-12-15,27,1,doi_y,tien,khong_loi_con_seal,0,0,,0,1,1,0,0,tu_choi,,CS-2.3,,Đổi ý quá 7 ngày
+RC30,SO183,SP21,2026-12-15,6,1,doi_y,tien,khong_loi_da_mo,0,0,,0,1,1,0,0,tu_choi,,CS-3.2,,Tai nghe in-ear đổi ý đã mở
+RC31,POS108,SP39,2026-12-15,5,1,doi_y,tien,khong_loi_con_seal,0,0,,0,1,1,0,2990000,cho_truong_ca,tien_mat,CS-2.3;CS-8.2,A1;A2,Key chưa kích hoạt còn seal
+RC32,SO184,SP01,2026-12-15,6,1,hong,tien,loi_nsx,0,1,,0,1,1,0,14250000,cho_quan_ly,chuyen_khoan,CS-2.1;CS-4.2;CS-8.3,A1;A7,"Laptop lỗi, thiếu sạc"
+RC33,POS109,SP12,2026-12-15,6,1,hong,tien,loi_nsx,0,0,SP40,0,1,1,0,17100000,cho_quan_ly,chuyen_khoan,CS-2.1;CS-4.3;CS-8.3,A1;A7,"Laptop lỗi, không trả balo quà tặng"
+RC34,POS110,SP13,2026-12-15,2,1,hong,tien,loi_nsx,0,0,,0,0,1,0,0,cho_bo_sung,,CS-3.3,,Điện thoại chưa đăng xuất iCloud
+RC35,SO185,SP15,2026-12-15,5,1,hong,tien,loi_nsx,0,0,,0,1,0,0,0,cho_quan_ly,,CS-3.4,,Serial không khớp đơn gốc
+RC36,SO186,SP30,2026-12-15,5,1,hong,tien,loi_nsx,0,0,,0,1,1,0,120000,cho_quan_ly,chuyen_khoan,CS-2.1;CS-8.3,A6,Khách đã có 3 hồ sơ/30 ngày
+RC37,SO187,SP08,2026-12-15,1,1,hong,tien,loi_nsx,0,0,,0,1,1,1,480000,cho_truong_ca,chuyen_khoan,CS-2.1;CS-8.2,A5,Đơn đang có hồ sơ mở khác
+RC38,POS111,SP20,2026-12-15,5,1,hong,tien,loi_nsx,0,0,,0,1,1,0,6290000,cho_quan_ly,chuyen_khoan,CS-2.1;CS-8.3,A1,Tại quầy tiền mặt > 5tr
+RC39,SO188,SP02,2026-12-15,0,1,doi_y,tien,khong_loi_con_seal,0,0,,0,1,1,0,0,hoan_0d,,CS-6.1,,"COD chưa thu, khách từ chối nhận"
+RC40,SO189,SP38,2026-12-15,4,1,hong,tien,loi_nsx,0,0,,0,1,1,0,990000,cho_truong_ca,chuyen_khoan,CS-2.1;CS-8.2,A1,Đồng hồ đeo tay lỗi

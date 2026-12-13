@@ -1,0 +1,26 @@
+ma,nhom,noi_dung
+CS-1.1,Phạm vi,Áp dụng cho hàng mua online và tại quầy của cửa hàng; mốc tính ngày là ngày nhận hàng (online) hoặc ngày mua (tại quầy)
+CS-1.2,Phạm vi,"Lỗi NSX là lỗi phần cứng/phần mềm gốc do nhân viên kiểm xác nhận; lỗi người dùng gồm rơi vỡ, vào nước, cháy nổ do nguồn điện, tự tháo máy"
+CS-2.1,Ma trận,"Lỗi NSX hoặc giao sai trong 7 ngày: hoàn 100% giá thực trả hoặc đổi 1-1, theo lựa chọn của khách"
+CS-2.2,Ma trận,Lỗi NSX từ ngày 8 đến ngày 30: đổi 1-1 cùng mẫu; hết mẫu thì đổi mẫu tương đương hoặc hoàn 100% do trưởng ca duyệt
+CS-2.3,Ma trận,Không lỗi trong 7 ngày: còn seal hoàn 100%; đã mở hộp hoàn sau khi trừ phí khấu hao 10% giá thực trả; ngoại hình phải như mới
+CS-2.4,Ma trận,Lỗi NSX sau 30 ngày và còn bảo hành: sửa bảo hành miễn phí (CS-5)
+CS-2.5,Ma trận,Lỗi người dùng hoặc hết bảo hành: không trả/đổi; nhận sửa có phí
+CS-3.1,Hàng đặc thù,"Key, phần mềm, thẻ cào đã kích hoạt hoặc đã cào: không trả, không đổi"
+CS-3.2,Hàng đặc thù,Tai nghe in-ear và hàng tiếp xúc cơ thể: không nhận trả khi không lỗi mà đã mở hộp
+CS-3.3,Hàng đặc thù,"Điện thoại, tablet, laptop phải đăng xuất iCloud/Google/Microsoft và gỡ mật khẩu trước khi nhận lại; chưa đăng xuất thì hồ sơ chờ bổ sung"
+CS-3.4,Hàng đặc thù,Hàng có số serial: serial trên máy phải khớp serial trên đơn gốc; không khớp thì chuyển quản lý
+CS-4.1,Hao hụt,Thiếu hộp khi trả hàng không lỗi: trừ 2% giá thực trả (không trừ khi lỗi NSX/giao sai)
+CS-4.2,Hao hụt,"Thiếu phụ kiện đi kèm (sạc, cáp, đầu chuyển): trừ 5% giá thực trả cho mỗi loại thiếu"
+CS-4.3,Hao hụt,Quà tặng kèm phải trả lại cùng; không trả thì trừ giá niêm yết của quà
+CS-4.4,Hao hụt,Số tiền hoàn làm tròn xuống đến 1.000đ và không âm
+CS-5.1,Bảo hành,Bảo hành theo thời hạn ghi trên sản phẩm (0 đến 36 tháng); tem bảo hành rách hoặc lỗi người dùng thì không bảo hành
+CS-5.2,Bảo hành,Sửa bảo hành quá 15 ngày làm việc thì cửa hàng đổi máy tương đương cho khách
+CS-6.1,Hoàn tiền,"Hoàn qua kênh khách đã thanh toán; đơn chưa thu tiền (COD) thì hoàn 0đ, chỉ xử lý nhận hàng/hủy"
+CS-6.2,Hoàn tiền,Tiền mặt chỉ cho đơn mua tại quầy và tối đa 5.000.000đ mỗi hồ sơ; vượt mức thì chuyển khoản
+CS-6.3,Hoàn tiền,Chuyển khoản hoàn trong 3 đến 5 ngày làm việc kể từ khi hồ sơ được duyệt
+CS-7.1,Chống lạm dụng,Mỗi khách tối đa 3 hồ sơ hoàn tiền trong 30 ngày; vượt thì quản lý duyệt
+CS-7.2,Chống lạm dụng,Không có hóa đơn và không tra được đơn qua SĐT thì không hoàn tiền; chỉ hỗ trợ bảo hành nếu tra được serial
+CS-8.1,Thẩm quyền,Tự duyệt khi đạt đủ A1-A7 (tiền hoàn dưới 500.000đ)
+CS-8.2,Thẩm quyền,Trưởng ca duyệt hồ sơ dưới 5.000.000đ không đạt tự duyệt
+CS-8.3,Thẩm quyền,"Quản lý cửa hàng duyệt hồ sơ từ 5.000.000đ, ngoại lệ chính sách, nghi gian lận"
