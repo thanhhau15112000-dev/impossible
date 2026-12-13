@@ -32,23 +32,23 @@ Mục đích, phạm vi và những gì nằm ngoài phạm vi được mô tả
 | UC12 | Gom hồ sơ vào hàng đợi, nhân viên xem/sửa | Nhân viên |
 
 ## 4. Yêu cầu chức năng
-| ID | Input | Xử lý | Output | UC |
-|---|---|---|---|---|
-| FR1 | Mã đơn, món, SL, lý do (4 loại), ảnh | Kiểm khách là chủ đơn; SL ≤ SL đã mua | Hồ sơ mới, trạng thái "Mới" | UC1 |
-| FR2 | Mã hồ sơ | Chatbot gọi các công cụ đọc `doc_ho_so`, `tim_don_hang`, `tra_chinh_sach`, rồi `tinh_de_xuat` để lấy số tiền do code tính | Đề xuất có cấu trúc: món, số tiền, căn cứ, điều khoản, thông tin thiếu | UC3 |
-| FR3 | Đề xuất + version | Từ chối nếu version hồ sơ đã đổi | Đề xuất được lưu hoặc yêu cầu chạy lại | UC3 |
-| FR4 | Hồ sơ thiếu ảnh/thông tin | Chatbot liệt kê thiếu gì | Trạng thái "Chờ bổ sung" + nội dung cần bổ sung | UC3 |
-| FR5 | Câu hỏi của khách | Tìm hồ sơ theo đơn của chính khách, đọc trạng thái | Câu trả lời đúng trạng thái; không tìm thấy hoặc không có quyền thì báo rõ | UC2 |
-| FR6 | Số lượng thực nhận, tình trạng | Người kiểm hàng ghi kết quả và hệ thống tăng số phiên bản | Kết quả kiểm hàng để tính tiền và xét điều kiện duyệt | UC4 |
-| FR7 | Quyết định duyệt | Gắn với mã đơn, giao dịch, số tiền, kênh chi | "Đã duyệt" hoặc "Từ chối" + lý do | UC5 |
-| FR8 | Hồ sơ đã duyệt, phương thức hoàn đã xác nhận | Odoo kiểm quyền, số tiền, phần còn được phép hoàn và điều kiện phương thức chi. Ghi một lần hoàn kèm chứng từ mô phỏng theo đơn gốc và phương thức khách chọn. Gửi lại cùng yêu cầu thì trả kết quả đã ghi nhận | Hồ sơ "Đang chi"; chuyển "Đã hoàn tiền" khi kế toán xác nhận | UC6 |
-| FR9 | Mã đơn hoặc hóa đơn, thông tin xác minh, sản phẩm, số lượng, lý do và tình trạng | Nhân viên tiếp nhận cả đơn online và POS. Mất hóa đơn thì đối chiếu email hoặc xác minh OTP dùng thông tin liên hệ của đơn gốc. Chỉ tạo khi đủ trường bắt buộc. Agent gọi công cụ tạo hồ sơ nếu nhân viên yêu cầu sau khi xác nhận | Hồ sơ có kênh tiếp nhận "tại quầy", giữ kênh mua ban đầu | UC7 |
-| FR10 | Câu hỏi chính sách | Agent tìm điều khoản `refund.policy` | Câu trả lời + mã điều khoản; không có thì "chưa quy định" | UC8 |
-| FR11 | Hồ sơ đủ dữ liệu, có kết quả kiểm hàng và đề xuất | Kiểm A1–A7 bằng code | Đã duyệt nếu đạt. Nếu chưa đạt, đưa vào Chờ duyệt và ghi điều kiện trượt | UC9 |
-| FR12 | Ticket (mô tả + ảnh) | Agent hiểu ý định, code kiểm hạn. Yêu cầu thiếu căn cứ để phân loại được chuyển nhân viên theo quy trình | Một trong năm nhãn nghiệp vụ ở UC10, kèm lý do và gợi ý (JSON) | UC10 |
-| FR13 | Ảnh hóa đơn | OCR → JSON, tìm & đối chiếu đơn | Form điền sẵn, trường lệch tô đỏ | UC11 |
-| FR14 | Nhãn exchange/repair | Tìm sản phẩm thay thế còn tồn / thông tin bảo hành | ≤ 3 gợi ý | UC10 |
-| FR15 | Danh sách hồ sơ | Lọc theo trạng thái, kênh và điều kiện trượt. Nhân viên sửa trường trong quyền hạn, dữ liệu bắt buộc luôn được kiểm tra. Nếu thay đổi phương án đã duyệt, phải duyệt lại | Hàng đợi và lịch sử gồm nội dung sửa, người sửa, thời điểm, số phiên bản | UC12 |
+| ID | Input | Xử lý | Output | UC | BR |
+|---|---|---|---|---|---|
+| FR1 | Mã đơn, món, SL, lý do (4 loại), ảnh | Kiểm khách là chủ đơn; SL ≤ SL đã mua | Hồ sơ mới, trạng thái "Mới" | UC1 | BR1, BR3 |
+| FR2 | Mã hồ sơ | Chatbot gọi các công cụ đọc `doc_ho_so`, `tim_don_hang`, `tra_chinh_sach`, rồi `tinh_de_xuat` để lấy số tiền do code tính | Đề xuất có cấu trúc: món, số tiền, căn cứ, điều khoản, thông tin thiếu | UC3 | BR1, BR2, BR3, BR4, BR8 |
+| FR3 | Đề xuất + version | Từ chối nếu version hồ sơ đã đổi | Đề xuất được lưu hoặc yêu cầu chạy lại | UC3 | BR6 |
+| FR4 | Hồ sơ thiếu ảnh/thông tin | Chatbot liệt kê thiếu gì | Trạng thái "Chờ bổ sung" + nội dung cần bổ sung | UC3 | BR2, BR8 |
+| FR5 | Câu hỏi của khách | Tìm hồ sơ theo đơn của chính khách, đọc trạng thái | Câu trả lời đúng trạng thái; không tìm thấy hoặc không có quyền thì báo rõ | UC2 | BR5 |
+| FR6 | Số lượng thực nhận, tình trạng | Người kiểm hàng ghi kết quả và hệ thống tăng số phiên bản | Kết quả kiểm hàng để tính tiền và xét điều kiện duyệt | UC4 | BR6, BR8 |
+| FR7 | Quyết định duyệt | Gắn với mã đơn, giao dịch, số tiền, kênh chi | "Đã duyệt" hoặc "Từ chối" + lý do | UC5 | BR6, BR7 |
+| FR8 | Hồ sơ đã duyệt, phương thức hoàn đã xác nhận | Odoo kiểm quyền, số tiền, phần còn được phép hoàn và điều kiện phương thức chi. Ghi một lần hoàn kèm chứng từ mô phỏng theo đơn gốc và phương thức khách chọn. Gửi lại cùng yêu cầu thì trả kết quả đã ghi nhận | Hồ sơ "Đang chi"; chuyển "Đã hoàn tiền" khi kế toán xác nhận | UC6 | BR3, BR4, BR5, BR6 |
+| FR9 | Mã đơn hoặc hóa đơn, thông tin xác minh, sản phẩm, số lượng, lý do và tình trạng | Nhân viên tiếp nhận cả đơn online và POS. Mất hóa đơn thì đối chiếu email hoặc xác minh OTP dùng thông tin liên hệ của đơn gốc. Chỉ tạo khi đủ trường bắt buộc. Agent gọi công cụ tạo hồ sơ nếu nhân viên yêu cầu sau khi xác nhận | Hồ sơ có kênh tiếp nhận "tại quầy", giữ kênh mua ban đầu | UC7 | BR3, BR8 |
+| FR10 | Câu hỏi chính sách | Agent tìm điều khoản `refund.policy` | Câu trả lời + mã điều khoản; không có thì "chưa quy định" | UC8 | BR8 |
+| FR11 | Hồ sơ đủ dữ liệu, có kết quả kiểm hàng và đề xuất | Kiểm A1–A7 bằng code | Đã duyệt nếu đạt. Nếu chưa đạt, đưa vào Chờ duyệt và ghi điều kiện trượt | UC9 | BR7 |
+| FR12 | Ticket (mô tả + ảnh) | Agent hiểu ý định, code kiểm hạn. Yêu cầu thiếu căn cứ để phân loại được chuyển nhân viên theo quy trình | Một trong năm nhãn nghiệp vụ ở UC10, kèm lý do và gợi ý (JSON) | UC10 | BR8, BR10 |
+| FR13 | Ảnh hóa đơn | OCR → JSON, tìm & đối chiếu đơn | Form điền sẵn, trường lệch tô đỏ | UC11 | BR9 |
+| FR14 | Nhãn exchange/repair | Tìm sản phẩm thay thế còn tồn / thông tin bảo hành | ≤ 3 gợi ý | UC10 | BR8 |
+| FR15 | Danh sách hồ sơ | Lọc theo trạng thái, kênh và điều kiện trượt. Nhân viên sửa trường trong quyền hạn, dữ liệu bắt buộc luôn được kiểm tra. Nếu thay đổi phương án đã duyệt, phải duyệt lại | Hàng đợi và lịch sử gồm nội dung sửa, người sửa, thời điểm, số phiên bản | UC12 | BR6 |
 
 Hồ sơ có 9 trạng thái theo [bảng trạng thái trong quy trình hoàn tiền](../business/refund-workflow.md#4-trạng-thái-của-hồ-sơ-hoàn-tiền).
 

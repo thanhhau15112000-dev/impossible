@@ -43,12 +43,13 @@ impossible/
 ├── docs/
 │   ├── requirements/    # product-brief, srs
 │   ├── business/        # chinh-sach-doi-tra, refund-workflow, phan-loai-yeu-cau, refund-tai-quay, swimlane, product-direction
-│   ├── research/        # odoo, ai-chatbot, feasibility-poc, tech-stack
-│   ├── design/          # architecture, integration, technical-abstract, mvp-scope
-│   ├── planning/        # project-plan
+│   ├── research/        # odoo, odoo-modules, ai-chatbot, feasibility-poc, tech-stack
+│   ├── design/          # architecture, integration, technical-abstract, mvp-scope, ocr-hoa-don
+│   ├── planning/        # project-plan, timeline
 │   └── testing/         # test-strategy, data-mau
 ├── data/mau/            # CSV dữ liệu mô phỏng (sinh bằng tools/gen_data.py)
 ├── tools/               # gen_data.py, refund_rules.py, import_odoo.py/.bat
+├── tests/               # Test pytest cho bộ quy tắc tham chiếu
 ├── odoo_addons/         # Thư mục dành cho module Odoo
 ├── assets/              # Logo nhóm
 ├── report/              # Slide trình bày ý tưởng ban đầu
@@ -61,7 +62,7 @@ impossible/
 | --- | --- |
 | Yêu cầu | [Project brief](docs/requirements/product-brief.md) · [SRS](docs/requirements/srs.md) |
 | Nghiệp vụ | [Chính sách đổi trả](docs/business/chinh-sach-doi-tra.md) · [Luồng xử lý](docs/business/refund-workflow.md) · [Phân loại](docs/business/phan-loai-yeu-cau.md) · [Tại quầy](docs/business/refund-tai-quay.md) · [Định hướng sản phẩm](docs/business/product-direction.md) · [Swimlane](docs/business/swimlane.md) |
-| Nghiên cứu | [Odoo](docs/research/odoo.md) · [AI & chatbot](docs/research/ai-chatbot.md) · [POC](docs/research/feasibility-poc.md) · [Công nghệ](docs/research/tech-stack.md) |
+| Nghiên cứu | [Odoo](docs/research/odoo.md) · [Module Odoo CE/EE](docs/research/odoo-modules.md) · [AI & chatbot](docs/research/ai-chatbot.md) · [POC](docs/research/feasibility-poc.md) · [Công nghệ](docs/research/tech-stack.md) |
 | Thiết kế | [Kiến trúc](docs/design/architecture.md) · [Tích hợp](docs/design/integration.md) · [Tóm tắt kỹ thuật](docs/design/technical-abstract.md) · [MVP & scope](docs/design/mvp-scope.md) · [OCR](docs/design/ocr-hoa-don.md) |
 | Kế hoạch | [Kế hoạch buổi 5–19](docs/planning/project-plan.md) · [Timeline](docs/planning/timeline.md) · [Backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) |
 | Kiểm thử | [Test strategy & nghiệm thu](docs/testing/test-strategy.md) · [Dữ liệu mẫu](docs/testing/data-mau.md) |

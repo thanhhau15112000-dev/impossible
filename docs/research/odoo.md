@@ -6,16 +6,16 @@ Tài liệu này ghi lại dữ liệu nào của Odoo được dùng cho nghi�
 
 | Nhu cầu nghiệp vụ | Model | Field hoặc method | Nguồn | Đã chạy thử |
 |---|---|---|---|---|
-| Đơn bán online và dòng hàng | `sale.order`, `sale.order.line` | `product_uom_qty`, `price_unit`, `discount`, `price_subtotal`, `qty_delivered`, `qty_invoiced`, `invoice_ids` | `addons/sale/models/sale_order_line.py`, `sale_order.py` | Có, script nạp 189 đơn |
-| Phiếu giao hàng của đơn | `stock.picking` | `picking_ids` trên đơn bán, `state`, `date_done`, `button_validate()` | `addons/sale_stock/models/sale_order.py`, `addons/stock/models/stock_picking.py` | Có |
-| Hóa đơn và tiền đã thu | `account.move` | `move_type`, `payment_state`, `amount_residual` | `addons/account/models/account_move.py` | Có |
-| Hoàn tiền đơn online | Wizard `account.move.reversal` tạo hóa đơn điều chỉnh giảm, liên kết qua `reversed_entry_id` | `reason`, `date`, `journal_id`, `refund_moves()` | `addons/account/wizard/account_move_reversal.py` | Có, 15 lần, giữ lại đúng một dòng hàng |
-| Ghi nhận chi tiền | `account.payment` qua wizard `account.payment.register` | `amount`, `journal_id`, `state`, `payment_type` | `addons/account/models/account_payment.py` | Có |
-| Nhận hàng trả lại | Wizard `stock.return.picking` | `action_create_returns()`; phiếu trả có `return_id` trỏ về phiếu gốc | `addons/stock/wizard/stock_picking_return.py` | Chưa |
-| Đơn tại quầy và trả hàng tại quầy | `pos.order`, `pos.order.line` | `is_refund`, `refunded_order_id`, `refund()`, `refunded_orderline_id`, `refunded_qty` | `addons/point_of_sale/models/pos_order.py` | Có, 111 đơn và 6 lần trả |
-| Sửa chữa, bảo hành | `repair.order` | `under_warranty`, `lot_id`, `sale_order_id` | `addons/repair/models/repair.py` | Chưa |
-| Số serial | `product.template`, `stock.move.line` | `tracking`, `lot_id` | `addons/stock/models/product.py`, `stock_move_line.py` | Chưa |
-| Khách xem đơn trên portal | Controller cổng khách hàng | `portal_my_orders()`, `portal_order_page()` | `addons/sale/controllers/portal.py` | Chưa |
+| Đơn bán online và dòng hàng | `sale.order`, `sale.order.line` | `product_uom_qty`, `price_unit`, `discount`, `price_subtotal`, `qty_delivered`, `qty_invoiced`, `invoice_ids` | [`addons/sale/models/sale_order_line.py`](https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order_line.py), [`sale_order.py`](https://github.com/odoo/odoo/blob/19.0/addons/sale/models/sale_order.py) | Có, script nạp 189 đơn |
+| Phiếu giao hàng của đơn | `stock.picking` | `picking_ids` trên đơn bán, `state`, `date_done`, `button_validate()` | [`addons/sale_stock/models/sale_order.py`](https://github.com/odoo/odoo/blob/19.0/addons/sale_stock/models/sale_order.py), [`addons/stock/models/stock_picking.py`](https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_picking.py) | Có |
+| Hóa đơn và tiền đã thu | `account.move` | `move_type`, `payment_state`, `amount_residual` | [`addons/account/models/account_move.py`](https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_move.py) | Có |
+| Hoàn tiền đơn online | Wizard `account.move.reversal` tạo hóa đơn điều chỉnh giảm, liên kết qua `reversed_entry_id` | `reason`, `date`, `journal_id`, `refund_moves()` | [`addons/account/wizard/account_move_reversal.py`](https://github.com/odoo/odoo/blob/19.0/addons/account/wizard/account_move_reversal.py) | Có, 15 lần, giữ lại đúng một dòng hàng |
+| Ghi nhận chi tiền | `account.payment` qua wizard `account.payment.register` | `amount`, `journal_id`, `state`, `payment_type` | [`addons/account/models/account_payment.py`](https://github.com/odoo/odoo/blob/19.0/addons/account/models/account_payment.py) | Có |
+| Nhận hàng trả lại | Wizard `stock.return.picking` | `action_create_returns()`; phiếu trả có `return_id` trỏ về phiếu gốc | [`addons/stock/wizard/stock_picking_return.py`](https://github.com/odoo/odoo/blob/19.0/addons/stock/wizard/stock_picking_return.py) | Chưa |
+| Đơn tại quầy và trả hàng tại quầy | `pos.order`, `pos.order.line` | `is_refund`, `refunded_order_id`, `refund()`, `refunded_orderline_id`, `refunded_qty` | [`addons/point_of_sale/models/pos_order.py`](https://github.com/odoo/odoo/blob/19.0/addons/point_of_sale/models/pos_order.py) | Có, 111 đơn và 6 lần trả |
+| Sửa chữa, bảo hành | `repair.order` | `under_warranty`, `lot_id`, `sale_order_id` | [`addons/repair/models/repair.py`](https://github.com/odoo/odoo/blob/19.0/addons/repair/models/repair.py) | Chưa |
+| Số serial | `product.template`, `stock.move.line` | `tracking`, `lot_id` | [`addons/stock/models/product.py`](https://github.com/odoo/odoo/blob/19.0/addons/stock/models/product.py), [`stock_move_line.py`](https://github.com/odoo/odoo/blob/19.0/addons/stock/models/stock_move_line.py) | Chưa |
+| Khách xem đơn trên portal | Controller cổng khách hàng | `portal_my_orders()`, `portal_order_page()` | [`addons/sale/controllers/portal.py`](https://github.com/odoo/odoo/blob/19.0/addons/sale/controllers/portal.py) | Chưa |
 | Hồ sơ hoàn tiền | Model mới `refund.case` trong module `refund_agent` | Đơn gốc, dòng hàng, số lượng, lý do, tình trạng kiểm, ảnh, trạng thái, số phiên bản, đề xuất | Nhóm tự thiết kế | Chưa |
 
 ## 2. Những điều phát hiện khi chạy thử
