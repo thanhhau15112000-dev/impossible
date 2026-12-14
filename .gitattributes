@@ -5,3 +5,5 @@
 *.png binary
 *.webp binary
 *.glb binary
+*.csv text eol=lf
+*.bat text eol=crlf
