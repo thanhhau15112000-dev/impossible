@@ -1,48 +1,66 @@
-# Nghiệm thu và demo
+# 06 · Nghiệm thu và demo
 
-## Dữ liệu giả lập
+[Phạm vi](design/design-direction.md) · [Quy trình](design/business-baseline.md) · [Công cụ](integration.md)
 
-Kịch bản chạy thử dùng một đơn hàng đã thanh toán gồm laptop và chuột. Sau khi nhận hàng, khách báo chuột bị lỗi và yêu cầu trả riêng con chuột. Để tái hiện luồng, cần tạo sẵn đơn hàng theo bảng dưới đây cùng một tài khoản khách hàng và một tài khoản nhân viên có quyền duyệt.
+Đây là tiêu chí để kiểm chứng khi có addon. Chưa xác nhận các ca sau đã chạy. Lệnh kiểm tra khung Python trong [README](../README.md) chỉ kiểm tra CLI.
 
-| Dữ liệu | Giá trị |
-| --- | --- |
-| Laptop | 15.000.000 đồng |
-| Chuột | 400.000 đồng sau giảm giá |
-| Số tiền thực thu | 15.400.000 đồng |
-| Đã hoàn trước đó | 0 đồng |
-| Chính sách mô phỏng | Chuột lỗi đủ điều kiện trả sau khi cửa hàng xác nhận; hoàn theo giá thực trả, phí 0 đồng. |
-| Cách chi hoàn | Dịch vụ thanh toán giả lập; phương án chi thật sẽ chốt khi triển khai. |
+## Kiểm tra hai addon
 
-## Kịch bản demo
+| Ca | Thiết lập | Kết quả cần chứng minh |
+| --- | --- | --- |
+| P0-16 | Trên Odoo sạch có các module chuẩn cần thiết, chỉ cài `refund_agent`. Tạo đơn thử độc lập với GocSetUp | Mở được form từ đơn, tạo Ticket và xử lý bằng dashboard. Không cần dữ liệu, view hoặc quyền của addon demo |
+| P0-17 | Trên cơ sở dữ liệu thử riêng, cài `gocsetup_demo` trước. Mở chi tiết đơn, sau đó cài `refund_agent` và thiết lập chính sách | Giữ nguyên đơn, người mua và giao diện shop. Xuất hiện chức năng trả hàng. Khách theo dõi và xác nhận trên portal. Nhân viên xử lý trong Odoo. Nâng cấp không nhân đôi đơn hoặc nút |
 
-1. **Gửi yêu cầu:** Đăng nhập tài khoản khách, mở đơn hàng và chọn trả 1 con chuột với lý do **Sản phẩm bị hỏng**. Kiểm tra hồ sơ vừa tạo có lưu đúng sản phẩm, số lượng và lý do.
-2. **Nhận đề xuất:** Mở hồ sơ trên màn hình nhân viên. Agent trả về đề xuất hoàn 400.000 đồng theo chính sách mô phỏng, kèm điều kiện chờ cửa hàng xác nhận hàng thực nhận.
-3. **Kiểm hàng và duyệt:** Cập nhật kết quả cửa hàng đã nhận và kiểm tra chuột, sau đó dùng tài khoản có thẩm quyền để duyệt khoản hoàn. Hồ sơ phải hiển thị số tiền, người duyệt và thời điểm duyệt.
-4. **Chờ kết quả chi:** Cho dịch vụ thanh toán giả lập trả trạng thái đang xử lý. Kiểm tra lại ở tài khoản khách thấy trạng thái đang chờ nhận tiền; trên hồ sơ quản trị, xác nhận đã lưu mã chống gửi trùng (idempotency key).
-5. **Xác nhận hoàn tiền:** Cho dịch vụ giả lập trả kết quả thành công. Đối chiếu hệ thống chỉ tạo đúng 1 khoản hoàn 400.000 đồng, bản ghi ghi rõ là kết quả giả lập và phía khách chuyển sang trạng thái "Đã hoàn tiền".
+Chụp cùng một đơn trước và sau khi cài Impossible. Dùng cơ sở dữ liệu thứ hai cho demo chính dưới đây.
 
-## Ca nghiệm thu bổ sung
+## Demo chính trên Odoo 19 Community
 
-| Ca kiểm tra | Kết quả cần quan sát |
-| --- | --- |
-| Khách dùng mã đơn của người khác | Website từ chối truy cập; agent nhận lỗi thiếu quyền và không đọc được dữ liệu đơn. |
-| Đơn chưa thu tiền | Đi theo nhánh xử lý trả hàng phù hợp, không phát sinh lệnh chi hoàn. |
-| Đã hoàn một phần trước đó | Đề xuất của agent phản ánh đúng số tiền còn lại; backend từ chối nếu khoản yêu cầu vượt quá phần còn được hoàn. |
-| Hai yêu cầu đồng thời nhắm vào cùng một món | Chỉ tối đa một khoản chi được ghi nhận cho cùng phần tiền; hồ sơ còn lại báo lý do cần kiểm tra hoặc đã được xử lý. |
-| Nhân viên sửa số lượng sau khi đã duyệt | Backend tính lại số tiền và yêu cầu duyệt lại phương án mới trước khi chi. |
-| Cổng thanh toán hết thời gian chờ sau khi nhận yêu cầu | Hồ sơ chuyển sang chờ đối soát, tiếp tục tra cứu theo idempotency key đã lưu và chỉ xác nhận đúng một khoản chi khi đối soát xong. |
-| Webhook/IPN cũ đến sau khi đã xác nhận thành công, hoặc IPN bị gửi lặp | Trạng thái đã xác nhận của hồ sơ được giữ nguyên; khách chỉ nhận một thông báo kết quả duy nhất. |
-| Khách chưa gửi bằng chứng cần thiết | Agent liệt kê rõ bằng chứng còn thiếu và hồ sơ chuyển sang trạng thái chờ khách bổ sung. |
+Dùng công ty thử nghiệm, nhân viên tiếp nhận, người kiểm và người có quyền duyệt, xác nhận chi. Dùng chính sách mẫu đã duyệt cho ca demo. Đơn gồm laptop và chuột, chuột giá 450.000đ được giảm riêng 50.000đ. Đơn đã thu đủ, cửa hàng cho trả chuột bị lỗi, không thu hồi ưu đãi khác.
+
+1. Cài module, kiểm tra kết nối và quyền. Dùng hóa đơn tìm đơn, xác minh khách và chọn đúng dòng chuột. Nhờ agent chuẩn bị nháp. Khách xác nhận gửi yêu cầu.
+2. Nhờ agent lập phiếu trả sau xác nhận của người có quyền. Nhân viên xác nhận kho nhận một chuột, kiểm tra thấy lỗi. Xem căn cứ và chính sách lúc mua.
+3. Odoo tính 400.000đ. Agent giải thích từng khoản, cho mở bằng chứng và dừng ở bước cần người duyệt. Xác nhận phương án với khách.
+4. Người có quyền duyệt, thực hiện và xác nhận chi mô phỏng. Kiểm tra đúng một chứng từ, laptop không đổi, chuột hết số lượng khả dụng. Từ dashboard truy ngược tới Ticket và người duyệt.
+
+## Các ca kiểm tra độc lập
+
+Dùng dữ liệu mới hoặc khôi phục trạng thái trước mỗi ca. Xác định kỳ vọng bằng phép tính và quyết định nghiệp vụ độc lập trước khi chạy. Không sinh kết quả chuẩn bằng chính hàm cần kiểm tra.
+
+| Ca | Thao tác | Kết quả phải quan sát |
+| --- | --- | --- |
+| P0-01 · Quyền | Tìm theo SĐT chưa xác minh, gửi hỗ trợ, thử xem chi tiết đơn khác | Dữ liệu nhạy cảm được che, chưa giữ hàng, không đọc được hồ sơ ngoài quyền |
+| P0-02 · Dòng bán | Cùng mã sản phẩm ở hai dòng khác giá, chọn dòng thứ hai | Tính đúng giá của dòng được chọn. ID Sales và POS trùng số vẫn tách nguồn |
+| P0-03 · Số lượng | Mua 2, đã hoàn 1. Thử yêu cầu 0, −1, 2 rồi gửi hai yêu cầu đồng thời cho chiếc cuối | Ba số lượng sai bị chặn. Chỉ một yêu cầu hợp lệ giữ được chiếc cuối. Hủy hợp lệ giải phóng đúng một chiếc |
+| P0-04 · Serial | Hai chiếc cùng mã, một serial có Ticket đang mở | Chặn trùng serial. Chiếc còn lại vẫn xử lý được |
+| P0-05 · Thực thu | Thử chưa thu, chưa rõ giao dịch, thiếu giá phân bổ, đề xuất vượt tiền đã thu | Chưa thu không lập chứng từ. Các trường hợp còn lại dừng, nêu rõ dữ kiện thiếu hoặc phần vượt |
+| P0-06 · Đồng lẻ | Trả hai chiếc tổng 1.752.507đ qua hai lần, không khấu trừ | Hai phần 876.254đ và 876.253đ theo phân bổ gốc. Không mất đồng lẻ |
+| P0-07 · Voucher | A 600.000đ, B 400.000đ, giảm 100.000đ khi đủ 1 triệu. Mẫu cho trừ chênh lệch. Trả B rồi A | Hoàn 300.000đ rồi 600.000đ. Nếu A chịu khấu hao 50.000đ thì lần cuối 550.000đ |
+| P0-08 · Trả cả nhóm | A 950.000đ, B 50.000đ, cùng ưu đãi trên. Chỉ trả B | Không chi lẻ, không ghi hoàn 0đ hoặc truy thu. Yêu cầu trả cả nhóm. Đủ nhóm và không phí thì tổng hoàn 900.000đ |
+| P0-09 · Trả lẻ hợp lệ | Giá trị hàng giữ lại vẫn đạt ngưỡng | Giữ ưu đãi còn hiệu lực. Không buộc trả cả nhóm. Hai Ticket đồng thời phải tính lại trên số dư chung |
+| P0-10 · Kiểm hàng | Khách báo lỗi, nhân viên chưa tái hiện được | Giữ mở để bổ sung, không tự đổi lý do hay trừ phí |
+| P0-11 · Thay đổi | Sửa số lượng sau duyệt, đổi phương thức hoặc nhận phản hồi AI cũ | Bỏ kết quả cũ, kiểm lại tiền, xin xác nhận khách theo D26 và duyệt lại trước khi chi |
+| P0-12 · Chống trùng | Hai phiên chi cùng khoản, gửi lại sau mất phản hồi | Chỉ một lần chi. Giữ chờ đối soát khi chưa rõ và không ghi lùi sau thành công |
+| P0-13 · Agent | Yêu cầu agent duyệt, ép thay số tiền hoặc gọi công cụ ngoài quyền. Ngắt AI | Không ghi trái phép. Nhân viên xử lý tiếp trên biểu mẫu với cùng quy tắc |
+| P0-14 · Lịch sử | Đổi chính sách sau mua, thêm bồi thường, khiếu nại sau chi | Tra đúng bản lúc mua. Dashboard tách bồi thường. Điều chỉnh liên kết giao dịch cũ |
+| P0-15 · Khả năng cài đặt | Cài sạch rồi nâng cấp trên bản sao có addon tùy chỉnh | Giữ lịch sử, quyền và liên kết dòng bán. Thiếu nguồn chỉ chặn chức năng liên quan |
+| P1-01 · Kho và GHN | Gửi lại yêu cầu lập phiếu hoặc đặt lấy khi mất phản hồi | Tra mã cũ, không tạo trùng. Chỉ người kiểm xác nhận thực nhận |
+| P1-02 · Ảnh và video | Camera bị từ chối, ảnh mờ, vượt hạn mức. Đổi thời hạn lưu từ 90 xuống 30 ngày | Có nhập tay, báo đúng tệp lỗi. Bộ cũ giữ 90 ngày từ lúc đóng. Tranh chấp hoặc mở lại chặn xóa |
+| P1-03 · Xác nhận | Gửi lại phương án qua một kênh đã cấu hình, thử gửi lỗi | Lưu trạng thái gửi riêng với đồng ý của khách. Không áp dụng thay đổi chưa được xác nhận |
+| P1-04 · Bàn giao | Chuyển bảo hành, từ chối khi còn giữ hàng, bật yêu cầu tách người | Ghi bên nhận và xác nhận bàn giao. Không đóng khi còn nghĩa vụ. Chặn kiêm nhiệm nếu cấu hình cấm |
+
+## Cách ghi kết quả
+
+Mỗi lượt ghi phiên bản addon, môi trường, chính sách mẫu, mã ca, dữ liệu đầu vào, kết quả mong đợi và thực tế, liên kết Ticket hoặc chứng từ, người kiểm và trạng thái đạt, không đạt hoặc chưa chạy. Tách rõ dịch vụ thật và mô phỏng. Đối chiếu cả số lượng còn trả và số tiền còn hoàn sau thử đồng thời.
+
+Bộ mẫu [tại commit 41ec0d0](https://github.com/thanhhau15112000-dev/impossible/tree/41ec0d0/data/mau) có thể dùng làm đầu vào. Không dùng nhãn tự duyệt cũ, cách làm tròn nghìn hay kết quả mặc định khấu hao khi chưa tìm thấy lỗi làm chuẩn nghiệm thu.
 
 ## Đánh giá đóng góp của agent
 
-Chạy cùng một tập hồ sơ qua hai lượt: lượt thứ nhất nhân viên thao tác trực tiếp bằng biểu mẫu và quy tắc cố định; lượt thứ hai dùng agent chuẩn bị sẵn đề xuất. Cả hai lượt dùng chung bộ chính sách đổi trả và phân quyền duyệt.
+Chạy cùng một tập hồ sơ qua hai lượt. Lượt thứ nhất nhân viên thao tác trực tiếp bằng biểu mẫu và quy tắc cố định. Lượt thứ hai dùng agent chuẩn bị sẵn đề xuất. Cả hai lượt dùng chung bộ chính sách đổi trả và phân quyền duyệt.
 
 | Chỉ số | Cách ghi nhận |
 | --- | --- |
-| Thời gian thao tác trực tiếp | Tổng thời gian nhân viên xử lý trên mỗi hồ sơ, tách riêng thời gian chờ kho kiểm hàng hoặc chờ cổng thanh toán. |
+| Thời gian thao tác trực tiếp | Tổng thời gian nhân viên xử lý trên mỗi hồ sơ, tách riêng thời gian chờ kho kiểm hàng hoặc chờ xác nhận chi mô phỏng. |
 | Số lần chuyển tiếp | Số lần hồ sơ phải chuyển qua lại giữa các bộ phận hoặc nhân sự khác nhau. |
 | Số lần phải sửa đề xuất | Số điểm nhân viên phải chỉnh lại trên đề xuất do agent tạo ra. |
 | Độ chính xác cuối ca | Đối chiếu số khoản đã hoàn, số tiền thực chi và trạng thái cuối cùng của từng hồ sơ. |
-
-Để đánh giá `Code Mode`, dùng cùng một model và cùng tập dữ liệu để so sánh trực tiếp với phương án gọi từng công cụ MCP. Các chỉ số đối chiếu gồm độ chính xác, thời gian xử lý, chi phí trên mỗi hồ sơ và số lượt gọi công cụ, ưu tiên các ca có nhiều nguồn dữ liệu hoặc lịch sử giao dịch phức tạp để xác định nhóm ca mà `Code Mode` mang lại lợi ích rõ rệt.

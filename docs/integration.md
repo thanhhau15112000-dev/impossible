@@ -1,44 +1,46 @@
-# Tích hợp website và agent
+# 05 · Agent và hợp đồng công cụ
 
-## Phân chia trách nhiệm
+[Kiến trúc](design/architecture.md) · [Mô hình dữ liệu](design/data-model.md) · [Nghiệm thu](acceptance-and-demo.md)
 
-Khi khách gửi yêu cầu trả hàng, website tạo hồ sơ mới rồi chuyển mã hồ sơ cùng ngữ cảnh phân quyền của người gọi sang dịch vụ agent viết bằng Python. Agent dùng mã này để gọi các công cụ MCP đọc hồ sơ, đơn hàng và chính sách đổi trả. Mọi công cụ do website hoặc dịch vụ nghiệp vụ cung cấp đều tự kiểm tra quyền truy cập đối với dữ liệu được yêu cầu.
+Nhân viên hỏi “Khách trả chuột trong đơn mua cùng laptop. Hoàn được bao nhiêu và vì sao?”. Agent tìm căn cứ, gọi hàm tính của Odoo và đưa ra đề xuất có thể kiểm tra. Hợp đồng dưới đây là thiết kế cho các hàm Python trong addon. Chưa có API chạy trên nhánh này.
 
-Agent trả về đề xuất theo một định dạng có cấu trúc để website lưu vào hồ sơ. Vì nhân viên có thể đã xác nhận nhận hàng hoặc sửa số lượng trong lúc agent đang chạy, website kiểm tra version của hồ sơ trước khi ghi đề xuất; nếu version đã thay đổi, đề xuất cũ bị từ chối để agent đánh giá lại trên dữ liệu mới nhất.
+## Phạm vi tích hợp
 
-Khi người có quyền hoặc quy tắc duyệt tự động chấp thuận phương án, backend tính và kiểm tra lại số tiền lần cuối rồi mới gửi lệnh chi qua kênh thanh toán đã chọn, đồng thời lưu lịch sử duyệt và bằng chứng xác nhận để cả nhân viên lẫn khách hàng tra cứu.
+Cả portal và dashboard gọi dịch vụ của `refund_agent`. Công cụ nội bộ dùng quyền phiên nhân viên, không đòi cài `gocsetup_demo` hay đọc trực tiếp database DoAnJS. Khách dùng biểu mẫu portal với quyền khách. Không dùng quyền nhân viên để trả kết quả tra cứu công khai.
 
-| Thành phần | Phạm vi đảm nhận | Giới hạn |
+## Dữ liệu và quyền
+
+Odoo lấy danh tính, công ty và quyền từ phiên hiện tại. Mọi công cụ kiểm tra quyền trên đối tượng và trường trước khi đọc hoặc ghi. Bảng dưới nêu đầu vào nghiệp vụ. Với hồ sơ đã có, dùng `ticket_id` và phiên bản `version`. Khi đổi đơn, dòng, số lượng hoặc bằng chứng, phải đối chiếu lại dữ liệu và xác nhận cũ.
+
+| Công cụ | Đầu vào | Kết quả và giới hạn |
 | --- | --- | --- |
-| Agent | Đọc dữ liệu qua công cụ MCP được cấp, lập đề xuất hoàn tiền, soạn phản hồi. | Không duyệt phương án, không gửi lệnh chi, không giữ thông tin xác thực thanh toán. |
-| Website và backend | Xác thực người gọi, kiểm tra quyền, lưu hồ sơ, tính lại số tiền, gửi lệnh chi. | Không ghi đè đề xuất được lập trên version hồ sơ cũ. |
+| `tim_don_hang` | Mã trên hóa đơn, kết quả OCR hoặc SĐT | Danh sách khớp theo quyền. Che dữ liệu riêng khi chưa xác minh. Không tự chọn nếu có nhiều kết quả. |
+| `doc_ho_so` | Ticket | Hướng xử lý, dòng gốc, kiểm hàng, lịch sử và bằng chứng được xem. |
+| `tra_chinh_sach` | Đơn, dòng và lý do | Phiên bản áp dụng, điều khoản và phạm vi ưu đãi. Báo thiếu nếu không xác định được bản lúc mua. |
+| `tinh_de_xuat` | Ticket, số lượng, phương thức dự kiến | Python trả bảng tính, trần tiền, khoản đã dùng, bồi thường riêng, cảnh báo và căn cứ. Chỉ tính. |
+| `goi_y_thay_the` | Ticket và kết quả đối chiếu | Phương án được phép như trả cả nhóm, đổi, sửa, bảo hành hoặc chuyển nhân viên. |
+| `doc_bao_cao` | Kỳ, chỉ số và bộ lọc được phép | Truy vấn cùng nguồn với dashboard, chỉ trả các bản ghi thuộc quyền. |
+| `tao_nhap_ho_so` | Dòng bán, số lượng, lý do, bằng chứng, mã xác nhận và mã yêu cầu | Nhân viên có quyền tiếp nhận xác nhận bản xem trước. Trả mã nháp, chưa giữ số lượng. Khi gửi yêu cầu hoàn đã xác minh, Odoo áp dụng D31. |
+| `lap_phieu_nhan_tra` | Ticket, phiên bản, mã xác nhận và mã yêu cầu | Người có quyền lập phiếu xác nhận. Trả phiếu chờ kho hoặc liên kết phiếu đã có. Agent không xác nhận số lượng thực nhận. |
 
-## Hợp đồng dữ liệu
+Hai công cụ cuối có quyền ghi giới hạn. Odoo cấp xác nhận gắn với người dùng và đúng nội dung xem trước. Tin nhắn, ảnh và phản hồi mô hình không thay thế xác nhận. Gửi lại cùng mã và nội dung phải trả kết quả cũ, không tạo thêm bản ghi. Khách xác nhận đặt GHN trên biểu mẫu. Dịch vụ Odoo thực hiện đặt lấy hàng.
 
-| Nhóm dữ liệu | Trường cần có |
+Agent không được ghi tùy ý, tự áp dụng chính sách, xác nhận thay khách, kiểm kê, duyệt, chi hay đánh dấu đã chi. Cả nhân viên có quyền duyệt cũng phải thực hiện bước đó trên giao diện Odoo.
+
+## Kết quả trình duyệt
+
+1. Nêu yêu cầu, số lượng và tình trạng xác minh. Phân biệt lời khách với kết luận của người kiểm.
+2. Dẫn mã dòng gốc, bằng chứng, phiên bản chính sách và điều khoản cho từng kết luận. Cho phép mở nguồn khi có quyền.
+3. Hiển thị phép tính của Odoo, phương thức, khoản đã hoàn, tiền hoàn lần này và bồi thường riêng. Phân biệt chưa biết, không áp dụng và 0đ.
+4. Ghi mức ảnh hưởng của từng tiêu chí gồm bắt buộc, quan trọng hoặc tham khảo. Nhãn xanh là đạt, vàng là cần xem xét, đỏ là vướng điều kiện, xám là không áp dụng. Luôn kèm chữ và lý do. Không cho điểm tổng bù điều kiện bắt buộc.
+5. Nêu việc cần làm tiếp, người xử lý và các phương án thay thế. Xem thử một phương án không làm đổi Ticket.
+
+## Lỗi phải xử lý
+
+| Tình huống | Kết quả |
 | --- | --- |
-| Hồ sơ | Mã hồ sơ, version hồ sơ, mã đơn, sản phẩm và số lượng yêu cầu trả, lý do, mã hoặc link bằng chứng, trạng thái và việc đang chờ. |
-| Đơn và thanh toán | Mã từng dòng hàng, số lượng mua, giá thực trả theo dòng, mã giảm giá đã dùng và phần giảm phân bổ cho từng dòng đủ điều kiện, số tiền thực thu, loại tiền tệ, mã giao dịch, lịch sử hoàn và số tiền đang xử lý. |
-| Đề xuất | Hướng xử lý, các dòng hàng liên quan, số tiền dự kiến (nếu tính được), version và điều khoản chính sách áp dụng, nguồn dữ liệu đối chiếu, thông tin còn thiếu, bản nháp phản hồi. |
-| Duyệt và chi tiền | Người duyệt hoặc quy tắc duyệt, thời điểm duyệt, nội dung phương án đã duyệt, idempotency key, phương thức hoàn, trạng thái chi và mã hoặc link bằng chứng kết quả. |
-
-## Công cụ MCP
-
-| Công cụ | Chức năng |
-| --- | --- |
-| `get_refund_case` | Đọc thông tin hồ sơ hoàn tiền. |
-| `get_order_payment_summary` | Tra đơn hàng, số tiền đã thu và lịch sử hoàn. |
-| `get_refund_policy` | Lấy điều khoản đổi trả áp dụng cho sản phẩm được yêu cầu. |
-
-Mỗi công cụ cần phân biệt rõ ba loại lỗi gồm thiếu dữ liệu, thiếu quyền truy cập và nguồn tra cứu tạm gián đoạn, vì mỗi loại lỗi dẫn đến một bước xử lý khác nhau trên hồ sơ.
-
-Khi chạy thử nghiệm cục bộ, agent gọi các công cụ giả lập qua `stdio`. Khi triển khai trên máy chủ dùng chung, lớp kết nối phải xác thực người gọi và kiểm tra quyền trên từng hồ sơ cụ thể. Chi tiết về giao thức, SDK và phạm vi thử nghiệm `Code Mode` được trình bày trong [Công nghệ sử dụng](tech-stack.md).
-
-## Kiểm soát dữ liệu và quyền
-
-- **Phân tách dữ liệu và chỉ thị:** Nội dung khách nhập, ảnh đính kèm và văn bản lấy từ hệ thống ngoài chỉ được xử lý như dữ liệu đầu vào để agent đọc, không xem là lệnh điều khiển.
-- **Kiểm quyền từ phía gọi:** Dịch vụ xác định quyền hạn dựa trên danh tính người gọi đã xác thực ở lớp kết nối thay vì tin theo thông tin agent tự khai báo.
-- **Giới hạn nội dung log:** Nhật ký hệ thống chỉ lưu các mã định danh cần thiết cho việc truy vết giao dịch và hồ sơ.
-- **Cô lập thông tin nhận tiền:** Số tài khoản và thông tin nhận tiền của khách chỉ đi qua luồng chi trả của website, không đưa vào ngữ cảnh của agent.
-
-Các hạng mục cần kiểm tra lại trên website trước khi tích hợp được liệt kê tại [Công nghệ sử dụng](tech-stack.md#hạng-mục-cần-xác-minh-trước-khi-triển-khai).
+| Thiếu quyền | Từ chối thao tác, không tiết lộ dữ liệu ngoài quyền. |
+| Thiếu bằng chứng hoặc chính sách | Liệt kê đúng dữ kiện thiếu và chuyển người phù hợp. Không suy ra khoản hoàn 0đ. |
+| Dữ liệu thay đổi khi agent đang trả lời | Bỏ đề xuất cũ, yêu cầu đọc và tính lại. |
+| Mô hình trả sai tiền, nội dung sai cấu trúc hoặc hết thời gian | Dừng lượt agent. Hiển thị dữ liệu Odoo đã kiểm chứng và cho nhân viên tiếp tục trên biểu mẫu. |
+| Công cụ ghi mất phản hồi | Tra kết quả cũ theo mã yêu cầu trước khi cho thực hiện lại. |
