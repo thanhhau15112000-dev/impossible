@@ -64,7 +64,7 @@ impossible/
 | Nghiệp vụ | [Chính sách đổi trả](docs/business/chinh-sach-doi-tra.md) · [Luồng xử lý](docs/business/refund-workflow.md) · [Phân loại](docs/business/phan-loai-yeu-cau.md) · [Tại quầy](docs/business/refund-tai-quay.md) · [Định hướng sản phẩm](docs/business/product-direction.md) · [Swimlane](docs/business/swimlane.md) |
 | Nghiên cứu | [Odoo](docs/research/odoo.md) · [Module Odoo CE/EE](docs/research/odoo-modules.md) · [AI & chatbot](docs/research/ai-chatbot.md) · [POC](docs/research/feasibility-poc.md) · [Công nghệ](docs/research/tech-stack.md) |
 | Thiết kế | [Kiến trúc](docs/design/architecture.md) · [Tích hợp](docs/design/integration.md) · [Tóm tắt kỹ thuật](docs/design/technical-abstract.md) · [MVP & scope](docs/design/mvp-scope.md) · [OCR](docs/design/ocr-hoa-don.md) |
-| Kế hoạch | [Kế hoạch buổi 5–19](docs/planning/project-plan.md) · [Timeline](docs/planning/timeline.md) · [Backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) |
+| Kế hoạch | [Kế hoạch buổi 5–16](docs/planning/project-plan.md) · [Timeline](docs/planning/timeline.md) · [Backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) |
 | Kiểm thử | [Test strategy & nghiệm thu](docs/testing/test-strategy.md) · [Dữ liệu mẫu](docs/testing/data-mau.md) |
 
 
