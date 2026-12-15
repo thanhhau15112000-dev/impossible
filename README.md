@@ -29,4 +29,12 @@ uv run --locked python -m impossible --help
 uv run --locked python -m pytest
 ```
 
-Lệnh `--help` hiển thị trợ giúp. Bộ kiểm thử hiện chỉ kiểm tra hành vi CLI. Khi bổ sung addon, ghi lại kết quả cài và chạy demo riêng theo phần 06.
+Lệnh `--help` hiển thị trợ giúp. Xem [các ca nghiệm thu](docs/acceptance-and-demo.md) để phân biệt kiểm tra tự động và demo nghiệp vụ.
+
+## CI kiểm tra gì?
+
+GitHub Actions chạy trên PR và push vào `staging` hoặc `main`. Thay đổi chỉ liên quan tài liệu, báo cáo hoặc skill được bỏ qua. Có thể chạy thủ công. Lượt mới thay thế lượt đang chạy trên cùng PR.
+
+- **Python 3.12** dùng cache theo `uv.lock`, kiểm tra biên dịch, kiểu, pytest và chạy wheel trong môi trường sạch.
+- **Odoo 19** chỉ khởi động PostgreSQL khi có addon. Kiểm tra cài độc lập, chạy test Odoo của addon nếu đã có. Khi đủ hai addon, kiểm tra thêm cài ghép và nâng cấp.
+- **Nghiệp vụ** xem [cách chạy bộ ca hoàn tiền](docs/acceptance-and-demo.md#kiểm-thử-tự-động). Khi chưa có phần xử lý để gọi, pytest báo bỏ qua bộ này. Trạng thái CI thành công lúc đó chỉ xác nhận phần đã chạy.

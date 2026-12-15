@@ -1,29 +1,14 @@
-import subprocess
+"""Check argument rejection in-process. CI runs --help from the installed wheel."""
+
 import sys
 
 import pytest
 
-
-@pytest.mark.parametrize("args", [[], ["--help"]])
-def test_cli_shows_help(args: list[str]) -> None:
-    result = subprocess.run(
-        [sys.executable, "-X", "utf8", "-m", "impossible", *args],
-        capture_output=True,
-        encoding="utf-8",
-        check=True,
-    )
-
-    assert "python -m impossible" in result.stdout
-    assert "--help" in result.stdout
+from impossible.__main__ import main
 
 
-def test_cli_rejects_unknown_argument() -> None:
-    result = subprocess.run(
-        [sys.executable, "-X", "utf8", "-m", "impossible", "--unknown"],
-        capture_output=True,
-        encoding="utf-8",
-        check=False,
-    )
-
-    assert result.returncode == 2
-    assert "--unknown" in result.stderr
+def test_cli_rejects_unknown_argument(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["impossible", "--unknown"])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2

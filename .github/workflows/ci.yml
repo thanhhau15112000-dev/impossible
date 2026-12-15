@@ -3,24 +3,115 @@ name: CI
 on:
   pull_request:
     branches: [main, staging]
+    paths-ignore: &docs
+      - 'docs/**'
+      - '*.md'
+      - 'report/**'
+      - '.agents/**'
   push:
-    branches: [main, staging, 'feat/**']
+    branches: [main, staging]
+    paths-ignore: *docs
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   python:
     name: Python 3.12
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      addons: ${{ steps.scope.outputs.addons }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
           version: "0.11.29"
           python-version: "3.12"
-      - run: uv sync --locked
-      - run: uv run --locked python -m compileall -q src
-      - run: uv run --locked python -m mypy
-      - run: uv run --locked python -m pytest
-      - run: uv build
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Compile, type check and test
+        run: |
+          . .venv/bin/activate
+          python -m compileall -q src tests
+          python -m mypy
+          python -m pytest -q -ra --strict-markers
+          if [[ ! -f tests/refund_driver.py ]]; then
+            echo "Refund acceptance scenarios skipped. No application driver available." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Build and smoke test the wheel
+        run: |
+          uv build
+          uv run --isolated --no-project --python 3.12 --with dist/*.whl python -I -m impossible --help
+      - name: Detect Odoo addon sources
+        id: scope
+        run: |
+          if [[ -d odoo_addons/refund_agent || -d odoo_addons/gocsetup_demo ]]; then
+            echo "addons=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "addons=false" >> "$GITHUB_OUTPUT"
+            echo "Odoo skipped. Neither addon exists yet. No Odoo integration was exercised." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  odoo:
+    name: Odoo 19 / install, addon tests and upgrade
+    needs: python
+    if: needs.python.outputs.addons == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: odoo
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432/tcp
+        options: --health-cmd "pg_isready -U odoo -d postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check independent installs and demo integration
+        env:
+          DB_PORT: ${{ job.services.db.ports['5432'] }}
+          DB_CONTAINER: ${{ job.services.db.id }}
+        run: |
+          set -euo pipefail
+          run_odoo() {
+            docker run --rm --network host -e HOST=127.0.0.1 -e PORT="$DB_PORT" \
+              -e USER=odoo -e PASSWORD=ci_only -v "$PWD/odoo_addons:/mnt/extra-addons:ro" \
+              odoo:19.0 odoo --stop-after-init "$@"
+          }
+          state() {
+            docker exec "$DB_CONTAINER" psql -U odoo -d "$1" -Atc \
+              "SELECT state FROM ir_module_module WHERE name = '$2'"
+          }
+          for addon in refund_agent gocsetup_demo; do
+            [[ -d odoo_addons/$addon ]] || continue
+            test -f "odoo_addons/$addon/__manifest__.py"
+            other=refund_agent
+            if [[ $addon == refund_agent ]]; then other=gocsetup_demo; fi
+            run_odoo -d "$addon" -i "$addon" --test-tags "/$addon"
+            [[ $(state "$addon" "$addon") == installed ]]
+            [[ $(state "$addon" "$other") != installed ]]
+          done
+          if [[ -d odoo_addons/refund_agent && -d odoo_addons/gocsetup_demo ]]; then
+            run_odoo -d gocsetup_demo -i refund_agent --test-tags /refund_agent,/gocsetup_demo
+            run_odoo -d gocsetup_demo -u refund_agent,gocsetup_demo
+            for addon in refund_agent gocsetup_demo; do
+              [[ $(state gocsetup_demo "$addon") == installed ]]
+            done
+          else
+            echo "Only one addon exists. Combined install and upgrade skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi

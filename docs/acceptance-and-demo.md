@@ -48,6 +48,17 @@ Dùng dữ liệu mới hoặc khôi phục trạng thái trước mỗi ca. Xá
 | P1-03 · Xác nhận | Gửi lại phương án qua một kênh đã cấu hình, thử gửi lỗi | Lưu trạng thái gửi riêng với đồng ý của khách. Không áp dụng thay đổi chưa được xác nhận |
 | P1-04 · Bàn giao | Chuyển bảo hành, từ chối khi còn giữ hàng, bật yêu cầu tách người | Ghi bên nhận và xác nhận bàn giao. Không đóng khi còn nghĩa vụ. Chặn kiêm nhiệm nếu cấu hình cấm |
 
+## Kiểm thử tự động
+
+[Pytest nghiệp vụ](../tests/test_refund_acceptance.py) mô tả thao tác và kết quả quan sát cho P0-01 đến P0-14 và P1-01 đến P1-04. Các ca dùng VND nguyên và kỳ vọng ghi trực tiếp từ nghiệp vụ. Chạy `uv run --locked python -m pytest -ra`. Khi chưa có cầu nối với ứng dụng, cả nhóm báo `SKIPPED`. Không ghi các ca này là đạt.
+
+Khi có dịch vụ refund, đặt cầu nối trong `tests/refund_driver.py`. Hàm `run_case(initial, actions)` nhận trạng thái khởi đầu và danh sách thao tác. Cầu nối chỉ dựng dữ liệu giả lập, gọi luồng thật và trả danh sách kết quả quan sát sau từng bước. Mỗi kết quả là một bản chụp độc lập gồm trạng thái, tiền hoặc số bản ghi liên quan. Không đưa kỳ vọng vào cầu nối hoặc tự viết lại công thức tính hoàn trong test.
+
+- Mỗi ca dùng dữ liệu tách biệt. Mặc định hồ sơ tài chính đã xác minh, đủ kiểm kê và quyền trừ điều kiện đang kiểm tra. `return_and_settle` đi qua xác nhận khách, duyệt và xác nhận chi mô phỏng bằng người có quyền. Bước bị chặn phải dừng trước khi chi.
+- Với thao tác đồng thời, dùng hai giao dịch độc lập cùng điểm bắt đầu. Kiểm tra dữ liệu sau khi cả hai kết thúc, không dựa vào thứ tự nhận phản hồi. Đếm cả lệnh gửi tới dịch vụ giả lập và chứng từ để bắt tình huống gửi hai lần nhưng chỉ lưu một dòng.
+- Chỉ thay thế các dịch vụ ngoài như AI, GHN và chuyển tiền. Kiểm tra phân quyền bằng phiên đúng vai trò. Không gọi dịch vụ thật hoặc dùng thông tin khách thật trong CI.
+- P0-15 đến P0-17 cần Odoo. Job cài đặt chỉ chứng minh trạng thái module. Dữ liệu sau nâng cấp, quyền, nút trên portal, camera và kết quả hiển thị dashboard cần kiểm chứng riêng theo các bảng trên.
+
 ## Cách ghi kết quả
 
 Mỗi lượt ghi phiên bản addon, môi trường, chính sách mẫu, mã ca, dữ liệu đầu vào, kết quả mong đợi và thực tế, liên kết Ticket hoặc chứng từ, người kiểm và trạng thái đạt, không đạt hoặc chưa chạy. Tách rõ dịch vụ thật và mô phỏng. Đối chiếu cả số lượng còn trả và số tiền còn hoàn sau thử đồng thời.
