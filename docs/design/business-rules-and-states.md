@@ -1,0 +1,156 @@
+# Q01 · Đối chiếu quy tắc nghiệp vụ D01–D35 và Sơ đồ trạng thái Ticket
+
+[Định hướng và phạm vi](design-direction.md) · [Quy trình nghiệp vụ](business-baseline.md) · [Kiến trúc](architecture.md) · [Mô hình dữ liệu](data-model.md) · [Nghiệm thu](../acceptance-and-demo.md)
+
+Tài liệu này là đầu ra của **Q01 (`ITCP-99`)**, dùng để khóa ánh xạ giữa từng quy tắc nghiệp vụ (`D01–D35`, bổ sung `D36` đã nêu trong `business-baseline.md`) với đầu việc triển khai (`H/T/Q`) và ca kiểm thử (`P0/P1`), đồng thời cung cấp sơ đồ trạng thái Ticket và bảng điều kiện chuyển bước để triển khai **T04 (`ITCP-150`)**.
+
+## 1. Quy ước ký hiệu
+
+- **`D01–D36`:** Mã quy tắc/quyết định nghiệp vụ (*Decision*) đã thống nhất cho sản phẩm Impossible trên Odoo 19 Community.
+- **Mã đầu việc theo thành viên phụ trách trên Jira (`ITCP`):**
+  - **`H01–H11` (Hậu):** Kiến trúc, khung addon Odoo, dữ liệu demo, đọc dữ liệu Odoo, công cụ & điều phối AI Agent, GHN/thông báo, khóa giao dịch.
+  - **`T01–T13` (Tân):** Giao diện & luồng Ticket, tra cứu, portal, vòng đời trạng thái, giữ số lượng/serial, nhận & kiểm hàng, xác nhận/duyệt, bằng chứng/OCR, chứng từ chi & đối soát, dashboard.
+  - **`Q01–Q12` (Quỳnh):** Đặc tả nghiệp vụ, phiên bản chính sách `refund.policy`, xét điều kiện hoàn, bộ chính sách mẫu & ca tính tay, tính tiền & đồng lẻ, voucher/trả cả nhóm, lưu đánh giá `refund.assessment`, phân loại hướng xử lý, quyết toán/bồi thường/khiếu nại, cấu hình phạm vi & tách quyền, báo cáo & bảo vệ.
+  - **`P01–P13` (Phong):** Chiến lược kiểm thử, dữ liệu theo vai trò, cầu nối `refund_driver`, chạy và nghiệm thu các ca `P0-01..P0-17` và `P1-01..P1-04`.
+- **`P0-01..P0-17`, `P1-01..P1-04`:** Mã ca nghiệm thu trong [Nghiệm thu và demo](../acceptance-and-demo.md) và `tests/test_refund_acceptance.py`.
+
+---
+
+## 2. Bảng đối chiếu quy tắc nghiệp vụ D01–D35 (và D36)
+
+> **Lưu ý về nguồn mã:** Trong [business-baseline.md](business-baseline.md), 26 mã quy tắc được gắn nhãn `Dxx` trực tiếp (`D05`, `D10`, `D11a–c`, `D12a–c`, `D14–D20`, `D21a–b`, `D22–D24`, `D25a–b`, `D26–D29`, `D31–D36`). Mười mã nền tảng còn lại (`D01–D04`, `D06–D09`, `D13`, `D30`) đã được gộp thành văn xuôi trong [design-direction.md](design-direction.md) và [business-baseline.md](business-baseline.md); bảng dưới ánh xạ đầy đủ cả hai nhóm để không bỏ sót đầu việc và ca kiểm nào.
+
+| Mã quy tắc | Nội dung ngắn | Việc xử lý (H/T/Q) | Ca kiểm (P0/P1 & task P) | Ghi chú nguồn |
+| --- | --- | --- | --- | --- |
+| **D01** | Phát triển Impossible dưới dạng addon Odoo 19 CE độc lập (`refund_agent`), chạy được cùng hoặc không cần `gocsetup_demo`; ưu tiên KISS. | `H01`, `H02`, `H03`, `H11` | `P0-15`, `P0-16`, `P0-17` (`P04`, `P11`) | Gộp trong `design-direction.md` (Phạm vi & Merchant demo) |
+| **D02** | Không gắn cứng chính sách vào lõi; cửa hàng cấu hình, duyệt chính sách theo phiên bản và áp dụng bản có hiệu lực lúc mua. | `Q02`, `Q04`, `H03` | `P0-14` (`P02`, `P06`, `P08`) | Gộp trong `design-direction.md` & `business-baseline.md` (Thiết lập nghiệp vụ) |
+| **D03** | Khách dùng portal cửa hàng (form mặc định từ `refund_agent`, shop có thể tùy chỉnh); nhân viên dùng danh sách, chi tiết Ticket và dashboard trong Odoo. | `H03`, `T01`, `T03`, `T13` | `P0-16`, `P0-17` (`P05`, `P11`) | Gộp trong `business-baseline.md` (Giao diện khách hàng và nhân viên) |
+| **D04** | Mỗi Ticket hoàn tiền đại diện đúng 1 dòng bán (`sale.order.line` hoặc `pos.order.line`) trong 1 lần yêu cầu; giữ mã Ticket xuyên suốt khi đổi hướng. | `H04`, `T01`, `T03`, `T04` | `P0-02` (`P05`) | Gộp trong `business-baseline.md` & `data-model.md` mục 1 |
+| **D05** | Tìm đơn theo mã đơn, SĐT, quét ảnh/camera hóa đơn không cần đăng nhập; che dữ liệu nhạy cảm khi chưa xác minh; tra cứu không cấp quyền sửa/nhận tiền. | `T02`, `T08`, `H05`, `H06` | `P0-01`, `P0-02`, `P1-02` (`P05`, `P12`) | Có nhãn `D05` trong `business-baseline.md` |
+| **D06** | Từ chi tiết đơn, khách chọn sản phẩm và mô tả vấn đề ngay cả khi chưa biết muốn hoàn, đổi hay bảo hành. | `T03`, `Q08` | `P0-01`, `P0-02` (`P05`) | Gộp trong `business-baseline.md` (bước 2 · Gửi yêu cầu) |
+| **D07** | Phân loại 5 hướng xử lý (hoàn tiền, đổi hàng, bảo hành/sửa chữa, tư vấn, chuyển nhân viên); tranh chấp hoặc thiếu quy định thì chuyển nhân viên. | `Q08`, `H06`, `H07`, `T13` | `P1-04` (`P10`, `P12`) | Gộp trong `business-baseline.md` (bước 3 · Chọn hướng xử lý) |
+| **D08** | Xét lý do hoàn tiền (hỏng, giao sai, không đúng mô tả, đổi ý, khác) và điều kiện sản phẩm theo chính sách áp dụng. | `Q03`, `T03` | `P0-10`, `P0-14` (`P06`, `P08`) | Gộp trong `business-baseline.md` (bước 4 · Xét hoàn tiền) |
+| **D09** | Nhờ agent hỗ trợ trong app (tra đơn, điền nháp, giải thích phép tính theo quyền) nhưng giữ đường xử lý thủ công khi AI lỗi. | `H06`, `H07`, `T11` | `P0-13`, Demo chính (`P10`) | Gộp trong `business-baseline.md` (Nhờ agent hỗ trợ) & `integration.md` |
+| **D10** | Đơn vị xét hạn mức hoàn tiền do cửa hàng thiết lập theo chính sách. | `Q02`, `Q04`, `Q10` | `P0-05`, `P0-14` (`P06`, `P08`) | Có nhãn `D10` trong `business-baseline.md` (Nội dung cửa hàng thiết lập) |
+| **D11a** | Kiểm tra điều kiện hoàn; nếu hết hạn hoàn thì hiển thị hướng bảo hành hoặc sửa chữa phù hợp. | `Q03`, `Q08`, `T13` | `P0-14`, `P1-04` (`P06`, `P12`) | Có nhãn `D11a` trong `business-baseline.md` |
+| **D11b** | Đối chiếu yêu cầu nguyên seal khi đổi ý (nếu sản phẩm vốn có seal); với hàng không có seal ghi nhận tình trạng, dấu hiệu sử dụng và căn cứ khấu hao. | `Q03`, `Q04`, `T06` | `P0-10`, `P0-14` (`P06`, `P08`) | Có nhãn `D11b` trong `business-baseline.md` |
+| **D11c** | **Chưa phát hiện lỗi** là trạng thái con tạm thời của yêu cầu báo lỗi; giữ Ticket mở để bổ sung và kiểm lại, không tự đổi lý do hay trừ phí. | `T04`, `T06`, `Q03` | `P0-10` (`P08`) | Có nhãn `D11c` trong `business-baseline.md` |
+| **D12a** | Quy tắc chọn mốc xét hạn: ngày giao thành công/xác nhận nhận hàng (Sales) hoặc ngày mua `date_order` (POS); thiếu mốc trả `thiếu dữ liệu`. | `H05`, `Q02`, `Q03` | `P0-05`, `P0-14` (`P06`, `P08`) | Có nhãn `D12a` trong `business-baseline.md` |
+| **D12b** | Hạn bàn giao hàng trả sau khi tiếp nhận yêu cầu do cửa hàng thiết lập trong chính sách. | `Q02`, `Q03`, `Q10` | `P1-01`, `P1-04` (`P12`) | Có nhãn `D12b` trong `business-baseline.md` (Nội dung cửa hàng thiết lập) |
+| **D12c** | Đối chiếu thời điểm gửi yêu cầu theo quy định lúc mua của từng đơn; không bắt buộc mọi shop tách đơn như GocSetUp. | `Q02`, `Q03`, `H05` | `P0-14`, `P0-16` (`P08`, `P11`) | Có nhãn `D12c` trong `business-baseline.md` |
+| **D13** | Xác định nguồn thu & giá thực trả theo từng dòng bán, thuế, chiết khấu; phân biệt tiền `unknown` (chưa rõ), `not_applicable` và `known` (0đ). | `H05`, `Q05` (`Q05.1`, `Q05.2`) | `P0-05` (`P06`) | Gộp trong `data-model.md` mục 2 & 3.2 (Tiền chưa biết khác 0đ) |
+| **D14** | Bộ bằng chứng 1–6 ảnh (≤ 5 MiB/ảnh, JPG/PNG/WebP) + tối đa 1 video (≤ 50 MiB, MP4/MOV), tổng ≤ 80 MiB; chốt TTL lúc tạo bộ, xóa mềm khi đóng, tạm dừng xóa khi mở lại/tranh chấp/đối soát. | `T08`, `Q10`, `H04` | `P1-02` (`P12`) | Có nhãn `D14` trong `business-baseline.md`, `architecture.md`, `data-model.md` |
+| **D15** | Trả tại quầy hoặc đặt GHN đến lấy: khách xác nhận địa chỉ lấy → tạo vận đơn GHN → lưu mã vận đơn; chống đặt trùng khi mất phản hồi. | `H09`, `T13` | `P1-01` (`P12`) | Có nhãn `D15` trong `business-baseline.md` & `architecture.md` |
+| **D16** | Quy định bên chịu từng khoản phí vận chuyển do cửa hàng thiết lập trong chính sách. | `Q02`, `Q04`, `Q05` | `P1-01` (`P06`, `P12`) | Có nhãn `D16` trong `business-baseline.md` |
+| **D17** | Lập phiếu nhận trả trên Odoo (agent chỉ lập phiếu chờ kho sau xác nhận của người có quyền); nhân viên kho xác nhận thực nhận, serial, seal, tem bảo hành, phụ kiện. | `H08`, `T06`, `H10` | `P1-01`, Demo chính (`P08`, `P12`) | Có nhãn `D17` trong `business-baseline.md` & `architecture.md` |
+| **D18** | Chỉ quyết toán sau khi đã nhận hàng và kiểm kê đầy đủ; không hoàn tiền trước khi kiểm hàng. | `T06`, `T07`, `T09`, `Q05` | `P0-10`, `P0-11` (`P08`, `test_refund_acceptance.py`) | Có nhãn `D18` trong `business-baseline.md` |
+| **D19** | Chênh lệch khi kiểm hàng / tranh chấp: lưu riêng mô tả khách và kết quả kiểm định; agent chỉ ra điểm khác biệt kèm nguồn để nhân viên quyết định. | `T06`, `H06`, `H07`, `Q07` | `P0-10`, `P0-13` (`P08`, `P10`) | Có nhãn `D19` trong `business-baseline.md` |
+| **D20** | Hỗ trợ sau khi từ chối hoàn do lỗi khách: đề xuất giữ/nhận lại hàng an toàn hoặc bảo hành/sửa chữa có báo giá; phản đối kết luận thì chuyển theo D19. | `Q08`, `T06`, `T13` | `P1-04` (`P12`) | Có nhãn `D20` trong `business-baseline.md` |
+| **D21a** | Cấu hình voucher, trả lẻ và trả cả nhóm: giữ ưu đãi nếu đủ ngưỡng; trừ phần ưu đãi mất trên hàng giữ lại; thiếu bù ưu đãi thì yêu cầu trả cả nhóm (không chi lẻ, không đóng bằng 0đ); trả nhiều lần đối chiếu số dư chung. | `Q06`, `Q05`, `H10` | `P0-07`, `P0-08`, `P0-09` (`P07`) | Có nhãn `D21a` trong `business-baseline.md` & `architecture.md` |
+| **D21b** | Quyền tách combo và cách xử lý quà tặng đi kèm (đối chiếu dòng quà và căn cứ giá niêm yết) do cửa hàng thiết lập. | `Q02`, `Q04`, `Q05`, `Q06` | `P0-07`, `P0-08` (`P06`, `P07`) | Có nhãn `D21b` trong `business-baseline.md` & `data-model.md` |
+| **D22** | Căn cứ và cách cộng dồn các khoản phí/khấu trừ do cửa hàng thiết lập theo chính sách. | `Q02`, `Q03`, `Q04`, `Q05` | `P0-05`, `P0-06` (`P06`) | Có nhãn `D22` trong `business-baseline.md` |
+| **D23** | Độ chính xác tiền tệ: VND tính nguyên đến 1 đồng, phân bổ đồng lẻ một lần theo đơn vị gốc (không làm tròn nghìn), giữ tổng khớp qua nhiều lần trả. | `Q05` (`Q05.1`), `Q04` | `P0-06` (`P06`) | Có nhãn `D23` trong `business-baseline.md` |
+| **D24** | Khoản bồi thường thêm (`extra_refund`) tách riêng khỏi tiền hoàn hàng; không làm tăng trần hoàn theo giá thực trả; tổng khách nhận = tiền hoàn + bồi thường. | `Q09`, `Q05`, `T09`, `T12` | `P0-14` (`P08`, `P09`) | Có nhãn `D24` trong `business-baseline.md` & `data-model.md` |
+| **D25a** | Quy tắc cảnh báo tần suất hoàn tiền của khách (nếu cửa hàng bật). | `Q02`, `Q03`, `Q07` | `P0-14` (`P08`) | Có nhãn `D25a` trong `business-baseline.md` (Nội dung cửa hàng thiết lập) |
+| **D25b** | Cách đếm lịch sử hoàn trong khoảng thời gian theo khách đã xác minh (không dùng chung khách vãng lai, không đếm số dòng nhật ký). | `H05`, `Q03`, `Q10` | `P0-14` (`P08`) | Có nhãn `D25b` trong `business-baseline.md` & `data-model.md` |
+| **D26** | Thay đổi số tiền hoặc phương thức đã đồng ý: thông báo cũ & mới qua email/SMS, chờ khách xác nhận lại trước khi duyệt/chi; gửi tin thành công ≠ khách đã đồng ý. | `T07`, `H09`, `H04` | `P0-11`, `P1-03` (`P08`, `P12`) | Có nhãn `D26` trong `business-baseline.md`, `architecture.md`, `data-model.md` |
+| **D27** | Hồ sơ trình duyệt tổng hợp căn cứ, phép tính, cảnh báo có mức ảnh hưởng (bắt buộc/quan trọng/tham khảo) + màu + nhãn + lý do; mọi khoản hoàn đều cần con người duyệt. | `Q07`, `H07`, `T07`, `T11` | `P0-13`, Demo chính (`P08`, `P10`) | Có nhãn `D27` trong `business-baseline.md`, `integration.md` |
+| **D28** | Quyền bổ sung theo vai trò (tiếp nhận, kiểm định, duyệt, xác nhận chi, quản trị, báo cáo) và cấu hình tách người lập/duyệt/chi; không tự bỏ tách người khi thiếu nhân sự. | `H02`, `Q10`, `T07`, `T09` | `P0-01`, `P1-04` (`P02`, `P05`, `P12`) | Có nhãn `D28` trong `business-baseline.md` & `architecture.md` |
+| **D29** | Phương thức chi được phép, điều kiện quỹ và hạn mức chi theo cấu hình cửa hàng. | `Q09`, `Q02`, `T09` | `P0-11`, `P0-14` (`P08`, `P09`) | Có nhãn `D29` trong `business-baseline.md` |
+| **D30** | Kiểm soát trần hoàn: không hoàn vượt giá thực trả từng dòng sau điều chỉnh ưu đãi và không vượt tổng tiền thực thu của đơn qua nhiều lần trả. | `Q05` (`Q05.2`), `T09`, `H10` | `P0-05`, `P0-07`, `P0-12` (`P06`, `P09`) | Gộp trong `business-baseline.md` (Chính sách và giới hạn hoàn tiền) |
+| **D31** | Chống trùng từ lúc tạo Ticket hoàn: nháp chưa xác minh không giữ SL; khóa dòng bán khi tạo/chuyển sang hoàn để giữ SL & chặn trùng serial; hủy/từ chối hợp lệ giải phóng SL; đang chi/chờ đối soát vẫn giữ. | `T05`, `H10`, `H04`, `T04` | `P0-01`, `P0-03`, `P0-04` (`P05`) | Có nhãn `D31` trong `business-baseline.md`, `architecture.md`, `data-model.md` |
+| **D32** | Chi tiền mô phỏng & đối soát: tách duyệt khỏi xác nhận chi; tạo mã yêu cầu ổn định chống chi trùng; chỉ ghi đã chi khi thành công; mất phản hồi thì giữ trạng thái chờ đối soát, không tự chi lại. | `T09`, `T10`, `H10` | `P0-12`, Demo chính (`P09`) | Có nhãn `D32` trong `business-baseline.md` & `architecture.md` |
+| **D33** | Đóng Ticket: chỉ đóng khi hoàn tất nghĩa vụ hàng & tiền hoặc bàn giao có xác nhận; còn giữ hàng chờ trả khách thì giữ mở; COD chưa thu không tạo giao dịch 0đ để đóng. | `Q09`, `T04`, `T13` | `P0-05`, `P1-04` (`P06`, `P12`) | Có nhãn `D33` trong `business-baseline.md` |
+| **D34** | Khiếu nại: trước khi chi thì xem xét lại phương án (tính lại, xác nhận lại theo D26); sau khi chi thì tạo yêu cầu điều chỉnh liên kết Ticket gốc, giữ nguyên lịch sử. | `Q09`, `T04`, `H04` | `P0-14` (`P08`) | Có nhãn `D34` trong `business-baseline.md` |
+| **D35** | Dashboard trong module Refund: thống kê Ticket theo trạng thái, thời gian xử lý, tỷ lệ trả theo SP & lý do, tiền hoàn, bồi thường, chờ chi, cần đối soát; truy ngược bản ghi nguồn theo quyền. | `T12`, `H06` (`doc_bao_cao`) | `P0-14`, Demo chính (`P08`, `P11`) | Có nhãn `D35` trong `business-baseline.md` & `architecture.md` |
+| **D36** | Quyền của agent: tra cứu, phân tích, đề xuất, điền biểu mẫu theo quyền phiên; chỉ tạo nháp (`tao_nhap_ho_so`) và lập phiếu trả (`lap_phieu_nhan_tra`) sau xác nhận của người có quyền; không kiểm kê, không duyệt, không chi. | `H06`, `H07`, `H08`, `T11` | `P0-13`, `P1-01`, Demo chính (`P10`, `P12`) | Có nhãn `D36` trong `business-baseline.md` (bổ sung ngoài mốc D35 để đủ 100%) |
+
+---
+
+## 3. Sơ đồ trạng thái Ticket (dùng cho T04 · Vòng đời Ticket)
+
+Bộ trạng thái dưới đây khớp với mô tả **T04 (`ITCP-150`)** (*nháp, đã xác minh, chờ nhận hàng, đã kiểm, chờ khách xác nhận, đã duyệt, đã chi, đóng, hủy, mở lại*) và bổ sung rõ điểm dừng **chờ đối soát** (`D32`) cùng cờ trạng thái con **chưa phát hiện lỗi** (`D11c`) để Tân triển khai các hàm `action_*` mà không bị mơ hồ.
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft : Tạo nháp tiếp nhận (D05, chưa giữ SL)
+
+    draft --> verified : Xác minh quyền đơn gốc (D05, D31 giữ SL nếu hoàn tiền)
+    draft --> cancelled : Hủy nháp (bắt buộc lý do)
+
+    verified --> waiting_return : Chọn hướng hoàn tiền và yêu cầu gửi/mang hàng (D15, D17)
+    verified --> closed : Hướng tư vấn / đổi / bảo hành bàn giao có xác nhận (D07, D33)
+    verified --> cancelled : Khách/NV hủy trước khi chi (bắt buộc lý do, giải phóng SL)
+
+    waiting_return --> inspected : Kho xác nhận thực nhận và kiểm hàng (D17, D18)
+    waiting_return --> cancelled : Hủy hợp lệ khi chưa nhận hàng (bắt buộc lý do, giải phóng SL)
+
+    inspected --> inspected : D11c Chưa phát hiện lỗi (trạng thái con, chờ bổ sung/kiểm lại)
+    inspected --> waiting_confirm : Đủ căn cứ tính tiền, tạo refund.assessment (D18, Q05, Q07)
+    inspected --> closed : Từ chối hoàn do lỗi khách và đã bàn giao/trả lại hàng (D20, D33)
+    inspected --> cancelled : Hủy hợp lệ khi không còn giữ hàng của khách (bắt buộc lý do, giải phóng SL)
+
+    waiting_confirm --> approved : Khách xác nhận phương án và người có quyền duyệt (D26, D27, D28)
+    waiting_confirm --> waiting_confirm : Sửa dữ liệu/phương thức -> tính lại và gửi xác nhận lại (D26)
+    waiting_confirm --> closed : Người duyệt từ chối hoặc bàn giao xong hướng khác, hết nghĩa vụ hàng (D33)
+    waiting_confirm --> cancelled : Hủy trước khi chi, hết nghĩa vụ hàng (bắt buộc lý do, giải phóng SL)
+
+    approved --> waiting_confirm : Dữ liệu thay đổi sau duyệt -> tính lại, xin xác nhận và duyệt lại (D26, P0-11)
+    approved --> paid : Người xác nhận chi hoàn tất chứng từ mô phỏng (D28, D32)
+    approved --> reconciling : Mất phản hồi khi chi -> giữ SL và tiền chờ đối soát (D32, P0-12)
+    approved --> cancelled : Hủy trước khi chi (bắt buộc lý do, giải phóng SL)
+
+    reconciling --> paid : Đối soát xác nhận giao dịch cũ đã thành công (D32)
+    reconciling --> approved : Đối soát xác nhận giao dịch cũ thất bại rõ ràng (cho chi lại)
+
+    paid --> closed : Hoàn tất nghĩa vụ hàng và tiền (D33)
+    closed --> reopened : Khiếu nại hoặc cần đối soát lại (D14 dừng xóa media, D34)
+    reopened --> waiting_confirm : Xem xét lại phương án trước khi chi hoặc lập điều chỉnh liên kết (D34)
+    reopened --> closed : Đóng lại sau khi hoàn tất xử lý và bàn giao (D14 tính lại hạn xóa, D33)
+```
+
+> **Gợi ý cài đặt cho T04 (`refund.case.state`):**
+> - Dùng 10 trạng thái chính đúng tên trong `T04`: `draft`, `verified`, `waiting_return`, `inspected`, `waiting_confirm`, `approved`, `paid`, `closed`, `cancelled`, `reopened`, **cộng thêm** `reconciling` (hoặc theo dõi trên `refund.payout.state = 'reconciling'` và khóa không cho sửa/hủy Ticket trong lúc có payout đang đối soát).
+> - Riêng **D11c (Chưa phát hiện lỗi)** không tạo trạng thái chính mới mà dùng trường trạng thái con `inspection_substate = 'fault_not_reproduced'` khi Ticket đang ở `inspected` (đúng nguyên văn `business-baseline.md`).
+
+### Bảng điều kiện chuyển trạng thái và tác động (cho các hàm `action_*` của T04)
+
+| Chuyển trạng thái | Hàm đề xuất | Ai được thực hiện | Điều kiện bắt buộc (Guard) | Tác động dữ liệu & `refund.event` |
+| --- | --- | --- | --- | --- |
+| `[*] → draft` | `create()` | Khách / NV tiếp nhận / `tao_nhap_ho_so` | Không buộc liên kết khách nếu chưa xác minh (`D05`). | Chưa giữ số lượng (`D31`), `version = 1`, ghi `refund.event`. |
+| `draft → verified` | `action_verify()` | NV tiếp nhận (hoặc phiên khách đã xác minh) | Đã đối chiếu đúng đơn gốc (`sale_line_id` hoặc `pos_line_id`), công ty khớp; nếu hướng hoàn tiền phải kiểm SL khả dụng & serial chưa bị giữ trong cùng giao dịch (`D31`). | Tăng `version`, giữ SL/serial nếu là hoàn tiền, ghi `verification_*` và `refund.event`. |
+| `verified → waiting_return` | `action_request_return()` | NV tiếp nhận / kho | Hướng xử lý là hoàn tiền (`Q08`), đã xác định cách trả (quầy hoặc GHN `D15`). | Có thể liên kết mã GHN (`D15`) hoặc phiếu nhận trả (`D17`), ghi `refund.event`. |
+| `waiting_return → inspected` | `action_mark_inspected()` | Nhân viên kho / kiểm định (`D28`) | Đã ghi `received_qty`, `eligible_qty`, `condition_code`, kết quả serial/seal/phụ kiện (`D17`). | Tăng `version`; nếu chưa tái hiện lỗi đặt `inspection_substate = 'fault_not_reproduced'` (`D11c`) và chặn chuyển sang tính khấu trừ; ghi `refund.event`. |
+| `inspected → waiting_confirm` | `action_propose()` | NV tiếp nhận / hệ thống gọi `Q05` + `Q07` | Đã kiểm kê xong (`D18`), `inspection_substate` không phải `fault_not_reproduced`, `amount_status == 'known'` (không thiếu căn cứ thu/giá/chính sách), không vi phạm trả cả nhóm `D21a`. | Tạo bản ghi `refund.assessment` mới gắn `case_version` hiện tại, cập nhật `current_assessment_id`, ghi `refund.event`. |
+| `waiting_confirm → approved` | `action_approve()` | Người duyệt (`D28`, tách người lập nếu bật) | Đã có sự kiện khách xác nhận đúng `current_assessment_id` và `version` (`D26`); phiên bản chưa đổi; đủ bằng chứng bắt buộc (`D27`). | Ghi `approved_assessment_id`, người duyệt, thời điểm, `refund.event`. |
+| `approved → waiting_confirm` | `action_reassess()` | NV / tự động khi dữ liệu thay đổi | Sửa số lượng, kết quả kiểm, phương thức hoàn hoặc phát sinh thay đổi ở Ticket cùng nhóm ưu đãi (`D21a`, `D26`). | Tăng `version`, vô hiệu hóa `approved_assessment_id`, yêu cầu tính lại, gửi thông báo cũ/mới chờ khách xác nhận (`D26`) và duyệt lại, ghi `refund.event`. |
+| `approved → paid` / `reconciling` | `action_confirm_payout()` | Người xác nhận chi (`D28`, tách người duyệt nếu bật `Q10`) | Đọc lại trong giao dịch có khóa (`H10`): `version` khớp `approved_assessment_id`, số dư thực thu còn đủ (`D30`), chưa có payout đang xử lý/thành công (`D32`), mã yêu cầu idempotency khớp nội dung. | Tạo `refund.payout` + `refund.payout.line` + `refund.allocation`. Thành công → `paid`; mất phản hồi → `reconciling` (giữ SL & tiền); ghi `refund.event`. |
+| `paid / verified / inspected / waiting_confirm → closed` | `action_close()` | NV / người có quyền | Đủ điều kiện `D33`: đã xong nghĩa vụ hàng & tiền, hoặc có xác nhận bàn giao (tư vấn/đổi/bảo hành/trả lại hàng cho khách). Chặn đóng nếu shop còn giữ hàng chưa trả khách hoặc payout còn `reconciling`. | Đặt `closed_at`, tính `delete_after` cho bộ media (`D14` xóa mềm), ghi `refund.event`. |
+| `* (trước chi) → cancelled` | `action_cancel()` | Khách (trước duyệt) / NV có quyền | **Chặn hủy nếu không nhập lý do**; chặn hủy nếu đã `paid`, `reconciling` hoặc shop còn giữ hàng chưa trả khách. | Giải phóng SL/serial đang giữ (`D31`), không xóa lịch sử, ghi lý do vào `refund.event`. |
+| `closed → reopened` | `action_reopen()` | NV có quyền / Quản lý | Có lý do mở lại (khiếu nại `D34` hoặc đối soát). | Khôi phục hiển thị media và tạm dừng lịch xóa (`D14`); nếu đã chi trước đó thì liên kết yêu cầu điều chỉnh về Ticket gốc (`D34`), ghi `refund.event`. |
+
+---
+
+## 4. Các ngoại lệ chính và nơi xử lý
+
+| Tình huống ngoại lệ | Quy tắc | Cách hệ thống xử lý | Việc phụ trách |
+| --- | --- | --- | --- |
+| Tra cứu chưa đăng nhập hoặc chưa xác minh | `D05`, `D31` | Che dữ liệu cá nhân, cho phép ghi nhận nhu cầu ở `draft` nhưng **không giữ số lượng** và chặn xem chi tiết đơn người khác. | `T02`, `T05`, `H06` |
+| Hai yêu cầu đồng thời cho chiếc cuối / trùng serial | `D31` | Khóa dòng bán trong cùng giao dịch DB; chỉ 1 yêu cầu giữ được SL/serial, yêu cầu còn lại bị chặn báo lỗi rõ ràng. | `T05`, `H10` |
+| Báo lỗi nhưng kho chưa tái hiện được | `D11c`, `D19` | Đặt trạng thái con `fault_not_reproduced` ở `inspected`, giữ Ticket mở để khách bổ sung và kiểm lại; không tự đổi lý do hay trừ phí. | `T04`, `T06`, `Q03` |
+| Thiếu mốc giao, thiếu chính sách lúc mua, chưa rõ tiền thực thu | `D12a`, `D13`, `D27` | Trả `thiếu dữ liệu` / `amount_status = 'unknown'`, liệt kê đúng dữ kiện thiếu và chuyển nhân viên; **tuyệt đối không hiển thị 0đ**. | `H05`, `Q02`, `Q03`, `Q05` |
+| Đơn COD đã xác minh chưa thu tiền | `D13`, `D33` | `amount_status = 'known'` với giá trị `0đ`, nhưng chặn tạo `refund.payout` 0đ; chỉ xử lý hoàn tất nghĩa vụ hàng rồi đóng. | `H05`, `Q05`, `T09`, `Q09` |
+| Trả lẻ làm mất voucher hoặc tiền hoàn không đủ bù ưu đãi | `D21a` | Nếu thiếu bù ưu đãi thì chặn chi lẻ, không đóng bằng 0đ, yêu cầu trả cả nhóm hưởng ưu đãi và hiển thị các món còn thiếu. | `Q06`, `H10` |
+| Khách đổi ý mở seal hoặc lỗi do khách bị từ chối hoàn | `D11b`, `D20`, `D33` | Giải thích căn cứ, đề xuất nhận lại hàng an toàn hoặc sửa chữa/bảo hành có báo giá; giữ Ticket mở nếu shop còn giữ hàng. | `Q03`, `Q08`, `T13`, `Q09` |
+| Thay đổi số lượng, kiểm hàng hoặc phương thức sau khi khách đồng ý / sau duyệt | `D26` | Tăng `version`, vô hiệu hóa đề xuất cũ, tính lại, gửi thông báo cũ & mới qua email/SMS và chờ khách xác nhận lại rồi mới duyệt lại. | `H04`, `T07`, `H09` |
+| Mất phản hồi khi tạo GHN, lập phiếu kho hoặc chi tiền | `D15`, `D17`, `D32` | Tra cứu kết quả cũ theo mã yêu cầu (idempotency); với chi tiền giữ trạng thái `reconciling` cùng SL/tiền, không tự gửi lần hai. | `H08`, `H09`, `H10`, `T10` |
+| AI timeout, sai cấu trúc hoặc bị ép duyệt/chi/vượt quyền | `D36`, `P0-13` | Dừng lượt agent, không ghi trái phép; hiển thị dữ liệu Odoo đã kiểm chứng để nhân viên thao tác tiếp trên biểu mẫu. | `H07`, `H08`, `T11` |
+| Khiếu nại sau khi đã chi tiền | `D34`, `D14` | Mở lại/tạo yêu cầu điều chỉnh liên kết Ticket gốc, giữ nguyên lịch sử chứng từ cũ và tạm dừng lịch xóa media. | `Q09`, `H04`, `T04` |
+
+---
+
+## 5. Điểm cần xác nhận nhanh khi bàn giao
+
+1. **Tân (`T04 · ITCP-150`):** Xác nhận bộ trạng thái ở mục 3 (đặc biệt là cách đặt trạng thái `reconciling` trên `refund.case` hay trên `refund.payout`, và trạng thái con `D11c`) đã đủ rõ để viết trường `state` và các hàm `action_*`.
+2. **Hậu (`H01 · ITCP-148`):** Rà nhanh 10 mã không in nhãn `Dxx` riêng trong `business-baseline.md` (`D01–D04`, `D06–D09`, `D13`, `D30`) xem đã khớp đúng ý định thiết kế ban đầu hay cần bổ sung ghi chú gì không.
+
