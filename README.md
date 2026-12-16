@@ -2,7 +2,9 @@
 
 Đồ án Chuyên đề Python. Khi khách trả riêng một món, nhân viên cần biết cửa hàng đã nhận gì, khách thực trả bao nhiêu và điều khoản nào áp dụng. Impossible tập hợp các căn cứ đó trong Ticket để người có quyền duyệt và xác nhận khoản chi mô phỏng.
 
-**Hiện trạng.** Nhánh này có khung Python và kiểm thử dòng lệnh. Sáu tài liệu dưới đây mô tả sản phẩm cần xây dựng. Chưa có addon Odoo chạy được trong nhánh này.
+**Đọc trước · [Impossible vận hành như thế nào?](docs/overview.md)** Theo dõi một yêu cầu trả chuột từ website GocSetUp đến khi kế toán xác nhận chi 400.000đ. Xem các màn hình, vai trò, tình huống ngoại lệ và phần thiết kế tương ứng.
+
+**Hiện trạng.** Repo có khung Python, kiểm thử dòng lệnh và các tình huống nghiệm thu. Chưa có addon Odoo chạy được trên nhánh này. Các ca nghiệp vụ chờ cầu nối với ứng dụng. Tài liệu mô tả sản phẩm đích.
 
 ## Demo tích hợp
 
