@@ -1,5 +1,7 @@
 # MVP và phạm vi
 
+> Phạm vi trong file này đã cũ. Bản đang dùng là Scope List ở [SRS mục 9](../requirements/srs.md#9-scope-list) (cập nhật 17/12/2026).
+
 ## Luồng nhỏ nhất chứng minh sản phẩm chạy được
 
 Khách gửi yêu cầu hoàn tiền cho một con chuột trong đơn gồm laptop và chuột. Agent đọc hồ sơ và chuẩn bị đề xuất. Nhân viên kiểm tra sản phẩm, hệ thống tính 400.000đ, tự duyệt nếu đạt A1–A7 và ghi nhận một lần hoàn mô phỏng. Hồ sơ chuyển sang "Đã hoàn tiền" sau khi kế toán xác nhận. Luồng này dùng yêu cầu hoàn tiền đã được xác định từ lúc tiếp nhận.
