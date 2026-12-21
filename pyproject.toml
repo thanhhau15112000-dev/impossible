@@ -17,8 +17,10 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["odoo_addons"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
+mypy_path = ["odoo_addons"]
 files = ["src", "tests"]
