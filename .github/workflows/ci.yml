@@ -44,10 +44,11 @@ jobs:
           . .venv/bin/activate
           python -m compileall -q src tests
           python -m mypy
-          python -m pytest -q -ra --strict-markers
-          if [[ ! -f tests/refund_driver.py ]]; then
-            echo "Refund acceptance scenarios skipped. No application driver available." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          python -m pytest -q -ra --strict-markers --junitxml=pytest.xml
+      - name: Summarize pytest results
+        if: always() && hashFiles('pytest.xml') != ''
+        run: |
+          .venv/bin/python tests/pytest_summary.py pytest.xml >> "$GITHUB_STEP_SUMMARY"
       - name: Build and smoke test the wheel
         run: |
           uv build
@@ -106,6 +107,10 @@ jobs:
             [[ $(state "$addon" "$addon") == installed ]]
             [[ $(state "$addon" "$other") != installed ]]
           done
+          if [[ -d odoo_addons/refund_agent ]]; then
+            run_odoo -d refund_test_repeat -i refund_agent --test-tags /refund_agent
+            [[ $(state refund_test_repeat refund_agent) == installed ]]
+          fi
           if [[ -d odoo_addons/refund_agent && -d odoo_addons/gocsetup_demo ]]; then
             run_odoo -d gocsetup_demo -i refund_agent --test-tags /refund_agent,/gocsetup_demo
             run_odoo -d gocsetup_demo -u refund_agent,gocsetup_demo

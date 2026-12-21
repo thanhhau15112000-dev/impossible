@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from refund_samples import special_orders
+
 # Fail on a broken adapter import. Only its absence in the scaffold is optional.
 if not Path(__file__).with_name("refund_driver.py").is_file():
     pytest.skip("No refund driver yet. See docs/acceptance-and-demo.md", allow_module_level=True)
@@ -51,11 +53,7 @@ def test_guest_cannot_block_owner_or_read_private_data(run_case: Driver) -> None
 def test_original_line_and_channel_determine_price(run_case: Driver) -> None:
     """P0-02. Same order ID, SKU and even line ID across sources."""
     check(
-        run_case, {"lines": [
-            {"source": "sales", "order": 1, "line": 1, "sku": "M", "paid": 400_000},
-            {"source": "sales", "order": 1, "line": 2, "sku": "M", "paid": 350_000},
-            {"source": "pos", "order": 1, "line": 2, "sku": "M", "paid": 320_000},
-        ]},
+        run_case, special_orders()["channels"],
         ({"do": "quote", "source": "sales", "line": 2}, {"amount": 350_000}),
         ({"do": "quote", "source": "pos", "line": 2}, {"amount": 320_000}),
     )
@@ -65,7 +63,7 @@ def test_original_line_and_channel_determine_price(run_case: Driver) -> None:
 def test_invalid_quantity_has_no_side_effect(run_case: Driver, quantity: int) -> None:
     """P0-03. Two bought, one already returned."""
     check(
-        run_case, {"quantity": 2, "returned": 1},
+        run_case, special_orders()["partial"],
         ({"do": "request_refund", "quantity": quantity},
          {"accepted": False, "available": 1, "held": 0, "new_tickets": 0}),
     )
@@ -83,7 +81,7 @@ def test_cannot_cancel_after_charge_is_confirmed(run_case: Driver) -> None:
 def test_last_unit_race_and_cancel(run_case: Driver) -> None:
     """P0-03. Use two independent transactions with a common start barrier."""
     check(
-        run_case, {"quantity": 2, "returned": 1},
+        run_case, special_orders()["partial"],
         ({"do": "concurrent_requests", "quantities": [1, 1]},
          {"accepted_count": 1, "available": 0, "held": 1}),
         ({"do": "cancel_accepted"}, {"held": 0, "available": 1}),
@@ -94,7 +92,7 @@ def test_last_unit_race_and_cancel(run_case: Driver) -> None:
 def test_serial_not_sku_is_reserved(run_case: Driver) -> None:
     """P0-04."""
     check(
-        run_case, {"serials": ["A", "B"], "open_serials": ["A"]},
+        run_case, special_orders()["serial"],
         ({"do": "request_refund", "serial": "A"}, {"accepted": False, "available": 1}),
         ({"do": "request_refund", "serial": "B"}, {"accepted": True, "available": 0}),
     )
@@ -144,8 +142,7 @@ def voucher(a: int, b: int) -> Record:
 def test_voucher_recovered_only_once(run_case: Driver, fee: int, last: int, total: int) -> None:
     """P0-07. Returning A later restores its adjusted cap."""
     check(
-        run_case, {**voucher(600_000, 400_000), "collected": 900_000,
-                   "allocated": {"A": 540_000, "B": 360_000}},
+        run_case, special_orders()["voucher"],
         ({"do": "return_and_settle", "items": ["B"]}, {"paid_out": 300_000}),
         ({"do": "return_and_settle", "items": ["A"], "fee": fee},
          {"amount": last, "paid_out": total}),
