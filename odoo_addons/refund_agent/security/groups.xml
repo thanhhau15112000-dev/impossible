@@ -1,0 +1,20 @@
+<odoo>
+    <record id="group_refund_intake" model="res.groups">
+        <field name="name">Hoàn tiền / Tiếp nhận</field>
+    </record>
+    <record id="group_refund_inspection" model="res.groups">
+        <field name="name">Hoàn tiền / Kiểm định</field>
+    </record>
+    <record id="group_refund_approval" model="res.groups">
+        <field name="name">Hoàn tiền / Phê duyệt</field>
+    </record>
+    <record id="group_refund_payout" model="res.groups">
+        <field name="name">Hoàn tiền / Xác nhận chi</field>
+    </record>
+    <record id="group_refund_admin" model="res.groups">
+        <field name="name">Hoàn tiền / Quản trị</field>
+    </record>
+    <record id="group_refund_report" model="res.groups">
+        <field name="name">Hoàn tiền / Báo cáo</field>
+    </record>
+</odoo>
