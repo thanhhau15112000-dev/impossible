@@ -4,6 +4,8 @@
 
 Đây là tiêu chí để kiểm chứng khi có addon. Chưa xác nhận các ca sau đã chạy. Lệnh kiểm tra khung Python trong [README](../README.md) chỉ kiểm tra CLI.
 
+**Kiểm tra bổ sung theo vai trò.** [Demo dừng chi và các ca K01–K28](policy-scenarios.md) tách các kết quả mong đợi khỏi kết quả đã chạy. Ưu tiên thử cả hai thứ tự khi khách xin hủy cùng lúc kế toán bắt đầu chi.
+
 ## Kiểm tra hai addon
 
 | Ca | Thiết lập | Kết quả cần chứng minh |

@@ -36,6 +36,8 @@ Lần kiểm thử tiếp theo trên `impossible_test`, đổi `-i` thành `-u`.
 
 Chạy `docker compose down` để dừng và giữ dữ liệu. Chạy lại bằng `docker compose up -d`. **Chỉ dùng `docker compose down -v` khi muốn xóa toàn bộ database và tệp Odoo trong các volume của môi trường này.**
 
+**Tra cứu theo vai trò.** Xem [20 nhóm chính sách, xử lý yêu cầu hủy và 8 quyết định dùng cho demo](docs/design/refund-policies.md) cùng [demo khách xin hủy khi kế toán chuẩn bị chi và 28 ca kiểm tra](docs/policy-scenarios.md). Xem [quy trình ba vai trò và bảng bàn giao Jira](docs/design/business-handoff.md). Đây là đặc tả, chưa xác minh trên Odoo.
+
 ## Demo tích hợp
 
 Dự kiến cài `gocsetup_demo` để dựng cửa hàng mẫu trên Odoo, sau đó cài `refund_agent` để thêm chức năng trả hàng. Module hoàn tiền phải chạy được cả trên Odoo chưa cài cửa hàng mẫu. Xem [ranh giới hai addon](docs/design/architecture.md#hai-addon) và [ca kiểm tra tích hợp](docs/acceptance-and-demo.md#kiểm-tra-hai-addon).
