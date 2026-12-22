@@ -10,7 +10,8 @@ Quy ước xuyên suốt:
   tránh nhầm giữa Sales và POS khi trùng ID số.
 """
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
@@ -90,6 +91,7 @@ class SessionContext:
     company_id: int
     is_authenticated: bool
     permissions: frozenset[str] = frozenset()
+    policy_reader: Callable[["OrderLineRef", str, datetime | None], "PolicySnapshot"] | None = None
 
 
 @dataclass(frozen=True)
@@ -283,9 +285,37 @@ class TicketSnapshot:
     claimed_condition: str | None = None
     claimed_seal_status: SealStatus = "unknown"
     inspection: InspectionResult | None = None
+    held_by_ticket: int = 0
+    unit_indices: tuple[int, ...] = ()
+    wants_exchange: bool = False
+    warranty_valid: bool | None = None
+    activated: bool | None = None
+    logged_out: bool | None = None
+    missing_box: bool = False
+    missing_accessories: int = 0
+    retained_gift_value: int | None = 0
+    extra_refund: int = 0
+    recent_refunds: int = 0
+    promotion: "Promotion | None" = None
 
     def __post_init__(self) -> None:
         _require_utc("requested_at", self.requested_at)
+
+
+@dataclass(frozen=True)
+class Promotion:
+    """Verified group balances before this return, after earlier reservations."""
+
+    group_id: str
+    remaining_before_discount: int
+    threshold: int
+    discount_on_kept_items: int
+    recovered: int
+    group_paid: int
+    group_used: int
+    prior_deductions: int
+    kept_lines: tuple[OrderLineRef, ...]
+    combo: bool = False
 
 
 @dataclass(frozen=True)
@@ -302,6 +332,7 @@ class PolicySnapshot:
     voucher_rule: str | None
     clause_refs: tuple[str, ...] = ()
     missing_data: tuple[str, ...] = ()
+    parameters: dict[str, object] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         _require_utc("effective_from", self.effective_from)
@@ -331,6 +362,11 @@ class EligibilityResult:
     criteria: tuple[CriterionResult, ...] = ()
     missing_data: tuple[str, ...] = ()
     blocked_reason: str | None = None
+    route: str = "review"
+    ticket_id: int | None = None
+    ticket_version: int | None = None
+    policy_id: int | None = None
+    line_ref: OrderLineRef | None = None
 
 
 @dataclass(frozen=True)
