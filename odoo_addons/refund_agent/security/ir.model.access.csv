@@ -1,0 +1,18 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_assessment_intake,assessment intake,model_refund_assessment,group_refund_intake,1,0,0,0
+access_assessment_approval,assessment approval,model_refund_assessment,group_refund_approval,1,0,0,0
+access_assessment_inspection,assessment inspection,model_refund_assessment,group_refund_inspection,1,0,0,0
+access_assessment_payout,assessment payout,model_refund_assessment,group_refund_payout,1,0,0,0
+access_policy_import_admin,import policies,model_refund_policy_import,group_refund_admin,1,1,1,1
+access_policy_admin,policy admin,model_refund_policy,group_refund_admin,1,1,1,1
+access_policy_intake,policy intake,model_refund_policy,group_refund_intake,1,0,0,0
+access_policy_inspection,policy inspection,model_refund_policy,group_refund_inspection,1,0,0,0
+access_policy_approval,policy approval,model_refund_policy,group_refund_approval,1,0,0,0
+access_policy_payout,policy payout,model_refund_policy,group_refund_payout,1,0,0,0
+access_policy_report,policy report,model_refund_policy,group_refund_report,1,0,0,0
+access_policy_clause_admin,policy_clause admin,model_refund_policy_clause,group_refund_admin,1,1,1,1
+access_policy_clause_intake,policy_clause intake,model_refund_policy_clause,group_refund_intake,1,0,0,0
+access_policy_clause_inspection,policy_clause inspection,model_refund_policy_clause,group_refund_inspection,1,0,0,0
+access_policy_clause_approval,policy_clause approval,model_refund_policy_clause,group_refund_approval,1,0,0,0
+access_policy_clause_payout,policy_clause payout,model_refund_policy_clause,group_refund_payout,1,0,0,0
+access_policy_clause_report,policy_clause report,model_refund_policy_clause,group_refund_report,1,0,0,0
