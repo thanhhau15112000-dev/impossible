@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Sequence mẫu theo công ty chính; các công ty khác được tự tạo riêng khi cấp mã lần đầu -->
+        <record id="seq_refund_case" model="ir.sequence">
+            <field name="name">Mã Ticket Hoàn Tiền</field>
+            <field name="code">refund.case</field>
+            <field name="prefix">RF/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="ref('base.main_company')"/>
+        </record>
+    </data>
+</odoo>

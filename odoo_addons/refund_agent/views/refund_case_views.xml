@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_refund_case_list" model="ir.ui.view">
+        <field name="name">refund.case.list</field>
+        <field name="model">refund.case</field>
+        <field name="arch" type="xml">
+            <list string="Danh sách Ticket hoàn tiền">
+                <field name="name"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="partner_id"/>
+                <field name="purchase_channel"/>
+                <field name="requested_qty"/>
+                <field name="reason_code"/>
+                <field name="inspection_state"/>
+                <field name="state"/>
+                <field name="version"/>
+                <field name="requested_at"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_refund_case_form" model="ir.ui.view">
+        <field name="name">refund.case.form</field>
+        <field name="model">refund.case</field>
+        <field name="arch" type="xml">
+            <form string="Ticket hoàn tiền">
+                <header>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,verified,waiting_return,inspected,waiting_confirm,waiting_approval,approved,paid,closed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Thông tin chung">
+                            <field name="company_id"/>
+                            <field name="partner_id"/>
+                            <field name="currency_id"/>
+                            <field name="purchase_channel" readonly="1"/>
+                            <field name="intake_channel"/>
+                            <field name="refund_method"/>
+                        </group>
+                        <group string="Xác minh &amp; Phiên bản">
+                            <field name="created_by_id" readonly="1"/>
+                            <field name="requested_at" readonly="1"/>
+                            <field name="version" readonly="1"/>
+                            <field name="verification_method"/>
+                            <field name="verified_by_id"/>
+                            <field name="verified_at"/>
+                            <field name="verification_ref"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Dòng yêu cầu &amp; Kiểm hàng" name="request_line">
+                            <field name="line_ids" mode="list,form">
+                                <list string="Dòng yêu cầu" delete="0">
+                                    <field name="sale_line_id"/>
+                                    <field name="pos_line_id"/>
+                                    <field name="requested_qty"/>
+                                    <field name="reason_code"/>
+                                    <field name="inspection_state"/>
+                                    <field name="received_qty"/>
+                                    <field name="eligible_qty"/>
+                                </list>
+                                <form string="Chi tiết dòng yêu cầu" delete="0">
+                                    <group>
+                                        <group string="Đơn gốc &amp; Yêu cầu">
+                                            <field name="sale_line_id"/>
+                                            <field name="pos_line_id"/>
+                                            <field name="requested_qty"/>
+                                            <field name="reason_code"/>
+                                            <field name="customer_note"/>
+                                        </group>
+                                        <group string="Kiểm hàng (T06)">
+                                            <field name="inspection_state"/>
+                                            <field name="received_qty"/>
+                                            <field name="eligible_qty"/>
+                                            <field name="condition_code"/>
+                                            <field name="inspected_by_id"/>
+                                            <field name="inspected_at"/>
+                                            <field name="serial_status"/>
+                                            <field name="account_logout_status"/>
+                                            <field name="activation_status"/>
+                                            <field name="box_missing"/>
+                                            <field name="missing_accessories"/>
+                                            <field name="gift_evidence"/>
+                                        </group>
+                                    </group>
+                                </form>
+                            </field>
+                        </page>
+                        <page string="Lịch sử" name="events">
+                            <field name="event_ids" readonly="1">
+                                <list string="Sự kiện" create="0" edit="0" delete="0">
+                                    <field name="occurred_at"/>
+                                    <field name="version"/>
+                                    <field name="event_type"/>
+                                    <field name="actor_id"/>
+                                    <field name="rule_code"/>
+                                    <field name="changes"/>
+                                    <field name="reason"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_refund_case" model="ir.actions.act_window">
+        <field name="name">Ticket hoàn tiền</field>
+        <field name="res_model">refund.case</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>
