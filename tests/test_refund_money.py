@@ -1,0 +1,99 @@
+from dataclasses import replace
+
+import pytest
+from refund_agent.services import (
+    OrderLineRef,
+    OrderSnapshot,
+    PaymentEvidence,
+    RefundCalculation,
+    TicketSnapshot,
+    calculate_refund,
+    check_eligibility,
+)
+from refund_agent.services.contracts import Promotion, RefundHistoryEntry
+from refund_agent.services.refund_calc import unit_value
+from test_refund_cases import NOW, sample, scenario
+
+
+def quote(t: TicketSnapshot, order: OrderSnapshot, shop: int = 0) -> RefundCalculation:
+    p = sample(shop)
+    return calculate_refund(t, order, p, check_eligibility(t, order, p, NOW))
+
+
+def test_missing_payment_and_allocation() -> None:
+    t, order = scenario("RC01")
+    unknown = replace(order, total_collected_amount=None, collected_status="unknown")
+    assert quote(t, unknown).blocked_reason == "unknown_payment"
+    line = replace(order.lines[0], net_paid_amount=None, amount_status="unknown")
+    assert quote(t, replace(order, lines=(line,))).blocked_reason == "unknown_allocation"
+    result = quote(t, replace(order, total_collected_amount=399999))
+    assert result.refund_amount is None and result.warnings == ("Vượt 1đ",)
+    for code in ("RC05", "RC39"):
+        result = quote(*scenario(code))
+        assert result.refund_amount == 0 and result.blocked_reason == "unpaid"
+
+
+def test_units_and_multiple_sources() -> None:
+    assert [unit_value(1752507, 2, (i,)) for i in (1, 0)] == [876253, 876254]
+    t, order = scenario("RC01")
+    sources = tuple(
+        PaymentEvidence(k, v, "known", v, True, t.line_ref)
+        for k, v in (("a", 150000), ("b", 250000))
+    )
+    order = replace(order, payments=sources)
+    assert quote(t, order).refund_amount == 400000
+    history = RefundHistoryEntry("h", "a", t.line_ref, "reconciling", 100000)
+    held = replace(order, refund_history=(history,), pending_refund_amount=100000)
+    assert quote(t, held).cap_amount == 300000
+    assert quote(t, held).refund_amount is None
+    assert quote(t, replace(order, payments=sources * 2)).refund_amount is None
+
+
+def group_case(
+    price: int, kept: int, discount: int, paid: int = 900000, used: int = 0, recovered: int = 0
+) -> tuple[TicketSnapshot, OrderSnapshot]:
+    t, order = scenario("RC01")
+    other = OrderLineRef(order.source, order.order_id, 2)
+    group = Promotion(
+        "voucher", kept, 1000000, discount, recovered, paid, used, 0, (other,) if kept else ()
+    )
+    history = (RefundHistoryEntry("old", "p2", other, "refunded", used),) if used else ()
+    return replace(t, promotion=group), replace(
+        order,
+        lines=(replace(order.lines[0], net_paid_amount=price, promo_group_id="voucher"),),
+        payments=(PaymentEvidence("p1", paid - used, "known", price, True, t.line_ref),)
+        + ((PaymentEvidence("p2", used, "known", used, True, other),) if used else ()),
+        total_collected_amount=paid,
+        already_refunded_amount=used,
+        refund_history=history,
+    )
+
+
+def test_voucher_first_last_and_depreciation() -> None:
+    t, order = group_case(360000, 600000, 60000)
+    assert quote(t, order).refund_amount == 300000
+    assert quote(t, order, 1).blocked_reason == "full_group"
+    t, order = group_case(540000, 0, 0, used=300000, recovered=60000)
+    assert quote(t, order).refund_amount == 600000
+    assert quote(replace(t, retained_gift_value=50000), order).refund_amount == 550000
+
+
+def test_full_group_and_threshold() -> None:
+    t, order = group_case(45000, 950000, 95000)
+    result = quote(t, order)
+    assert result.missing_items and result.refund_amount is None
+    assert quote(*group_case(900000, 0, 0)).refund_amount == 900000
+    assert quote(*group_case(200000, 1000000, 100000, 1100000)).refund_amount == 200000
+    assert quote(*group_case(200000, 1100000, 100000, 1200000)).refund_amount == 200000
+    assert quote(*group_case(200000, 900000, 100000, 1200000, used=200000)).refund_amount == 100000
+
+
+@pytest.mark.parametrize("paid", [False, True])
+def test_compensation_and_held_unit(paid: bool) -> None:
+    t, order = scenario("RC01")
+    if paid:
+        order = replace(order, lines=(replace(order.lines[0], held_qty=1),))
+        assert quote(t, order).amount_status == "not_applicable"
+    else:
+        result = quote(replace(t, extra_refund=20000), order)
+        assert (result.refund_amount, result.extra_refund) == (400000, 20000)
