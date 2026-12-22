@@ -5,6 +5,7 @@ import pytest
 from refund_agent.services import PayoutStatus
 from refund_agent.services.settlement import (
     SettlementState,
+    approval_block,
     delete_after,
     dispute_target,
     plan,
@@ -63,26 +64,22 @@ def test_cancel_and_replay(status: PayoutStatus | None, decision: str) -> None:
         1,
         2,
         payout=status,
-        cancellation_requested=True,
+        cancel_hold="requested",
+        cancel_version=1,
         shop_holds_item=True,
         receiver_verified=True,
     )
-    assert (
-        state.cancellation(owner_verified=True, reason="Đổi ý", manager_authorized=True) == decision
-    )
+    assert state.finish_cancel(authorized=True, manager_authorized=True) == decision
     assert state.payment_block(t, p, plan(t, p, quote(t, order)), cashier_id=3, authorized=True)
     assert not state.can_close()
     assert dispute_target(7, status)[1] == 7
 
 
 def test_handoff_dispute_retention() -> None:
-    s = SettlementState(1, 2, cancellation_requested=True)
-    assert s.cancellation(owner_verified=False, reason="a", manager_authorized=True) == "denied"
-    assert (
-        s.cancellation(owner_verified=True, reason="a", manager_authorized=False)
-        == "hold_for_manager"
-    )
-    assert s.cancellation(owner_verified=True, reason="a", manager_authorized=True) == "cancel"
+    s = SettlementState(1, 2, cancel_hold="requested", cancel_version=1)
+    assert s.finish_cancel(authorized=False, manager_authorized=True) == "denied"
+    assert s.finish_cancel(authorized=True, manager_authorized=False) == "hold_for_manager"
+    assert s.finish_cancel(authorized=True, manager_authorized=True) == "cancel"
     assert SettlementState().can_close(unpaid_verified=True)
     assert not SettlementState(shop_holds_item=True).can_close(unpaid_verified=True)
     assert SettlementState(handoff_confirmed=True).can_close()
@@ -91,3 +88,55 @@ def test_handoff_dispute_retention() -> None:
         NOW, 90, reopened=False, dispute=False, reconciling=False
     ) == NOW + timedelta(days=90)
     assert delete_after(NOW, 90, reopened=False, dispute=True, reconciling=False) is None
+
+
+def test_k05_request_never_finishes_or_allows_approval() -> None:
+    state = SettlementState()
+    for verified, reason in [(False, "Đổi ý"), (True, " ")]:
+        assert state.request_cancel(version=1, owner_verified=verified, reason=reason) == (
+            state,
+            "denied",
+        )
+    held, action = state.request_cancel(version=1, owner_verified=True, reason="Đổi ý")
+    assert action == "hold_for_review"
+    assert approval_block(held.cancel_hold, held.cancel_version, 1) == "hold"
+    assert held.finish_cancel(authorized=True, manager_authorized=False) == "cancel"
+    assert state.finish_cancel(authorized=True, manager_authorized=True) == "denied"
+
+
+def test_k07_payment_started_first_then_reconciled() -> None:
+    state = SettlementState(1, 2, payout="pending")
+    held, action = state.request_cancel(version=1, owner_verified=True, reason="Đổi ý")
+    assert action == "reconcile"
+    assert (
+        replace(held, payout="succeeded").finish_cancel(authorized=True, manager_authorized=True)
+        == "linked_adjustment"
+    )
+    failed = replace(held, payout="failed", approved_version=None)
+    assert failed.finish_cancel(authorized=True, manager_authorized=False) == "hold_for_manager"
+    assert (
+        replace(failed, fees_open=True).finish_cancel(authorized=True, manager_authorized=True)
+        == "hold_for_handoff"
+    )
+    assert failed.finish_cancel(authorized=True, manager_authorized=True) == "cancel"
+
+
+@pytest.mark.parametrize(
+    "shop,goods,extra,cash",
+    [
+        (0, 4990000, 20000, False),
+        (0, 4980000, 20000, True),
+        (0, 400000, 20000, True),
+        (1, 400000, 20000, True),
+        (1, 1990000, 20000, False),
+    ],
+)
+def test_c7_extra_never_expands_goods_cap(shop: int, goods: int, extra: int, cash: bool) -> None:
+    t, order = scenario("RC01")
+    t = replace(t, extra_refund=extra)
+    result = replace(quote(t, order, shop), refund_amount=goods, cap_amount=goods)
+    proposal = plan(t, sample(shop), result, 6000000)
+    assert proposal.total == goods + extra
+    assert proposal.approver == "manager"
+    assert ("cash" in proposal.methods) == cash
+    assert plan(t, sample(shop), replace(result, refund_amount=goods + 1), 6000000).total is None

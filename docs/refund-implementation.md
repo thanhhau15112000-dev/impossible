@@ -18,6 +18,13 @@
 - **Q07.** Sau khi kiểm quyền trên hồ sơ, dịch vụ Ticket gọi `env["refund.assessment"]._record_from_snapshots(ticket, order, cash_balance)`. Luôn tính lại trên máy chủ, lưu bản riêng cho từng lần. Không cấp quyền tạo, sửa hay xóa qua biểu mẫu. Khi H04 có `refund.case`, gọi `row._attach_to_case(case)` dưới khóa để trỏ bản hiện hành. Chỉ gọi với `approved=True` tại T07 sau khi xác nhận khách, kiểm tra cấp duyệt và phiên bản. Hiện mã hồ sơ được lưu dạng số, chưa có liên kết cơ sở dữ liệu với H04.
 - **Q09 và Q10.** [Quy tắc quyết toán](../odoo_addons/refund_agent/services/settlement.py) dùng `plan` để tính tổng nhận, cấp duyệt và phương thức đủ điều kiện. Số lần hoàn phải được H05 đếm theo khách đã xác minh trong kỳ chính sách. T04/T09 phải gọi `request_cancel` và lưu kết quả giữ chi ngay khi xác minh yêu cầu hủy. Gọi `payment_block` dưới cùng khóa với bước ghi bắt đầu chi. Nếu kết quả khác None thì dừng. Đã gửi lệnh thì tra giao dịch cũ. `release_hold` đòi quản lý, bản mới đã xác nhận lại và hàng còn ở kho. `dispute_target` chỉ hướng xử lý cùng mã hồ sơ gốc. `delete_after` tính hạn từ lúc đóng theo số ngày đã lưu lúc tạo bằng chứng.
 
+## Hợp đồng hủy và duyệt lại theo PR #15
+
+- **K07.** H04 lưu `cancel_hold` (mặc định `none`), `cancel_version` và dấu vết `previously_approved`. T04, T07, T09, T10 và H10 phải khóa `refund.case` trước khi đọc hoặc ghi yêu cầu hủy, rồi khóa `refund.payout` và giao dịch TXN theo thứ tự đó. Đọc lại dữ liệu và ghi quyết định trong cùng giao dịch. Khi chưa có chứng từ, khóa hồ sơ vẫn bắt buộc. Hàm Python thuần không tự giữ khóa.
+- **K05.** Gọi `request_cancel` với phiên bản hiện tại sau khi xác minh chủ đơn. Ghi `requested` ngay cả khi chờ đối soát. Chặn duyệt qua `approval_block` và chặn chi qua `payment_block`. Chỉ `finish_cancel` mới xét kết thúc. Sau duyệt bắt buộc là quản lý, đã xử lý hết hàng, vận chuyển, phí và không còn tranh chấp hoặc giao dịch chưa rõ. Bên gọi ghi trạng thái kết thúc và giải phóng số lượng đúng một lần.
+- **K11.** Chủ đơn rút hoặc quản lý bác có lý do thì `reassess_cancel` chuyển sang `withdrawn_hold`. Tăng phiên bản Ticket, ghi xác nhận khách và duyệt lại theo T07. Chỉ sau khi đọc lại phê duyệt mới đã lưu thì quản lý mới được gọi `release_hold`. Không cấp quyền chi ngay khi duyệt. Truyền quyền từ phiên máy chủ. Khi chi đã thành công, chuyển sang xử lý điều chỉnh riêng.
+- **C7.** Mọi bồi thường dương cần quản lý duyệt. Hoàn hàng 4.990.000đ cộng 20.000đ làm tổng 5.010.000đ vượt ngưỡng tiền mặt GocSetUp. Trần hoàn hàng vẫn là 4.990.000đ. T07 chịu trách nhiệm kiểm tra đúng cấp duyệt từ kết quả `plan`.
+
 ## Kiểm tra và phần chưa nghiệm thu
 
 ```powershell

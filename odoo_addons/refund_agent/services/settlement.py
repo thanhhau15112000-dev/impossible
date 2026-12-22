@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
+from typing import Literal
 
 from .contracts import (
     PayoutStatus,
@@ -62,7 +63,8 @@ def plan(
         and policy.parameters.get("frequency_alert_enabled")
         and ticket.recent_refunds >= number(policy, "frequency_alert_max_count")
     )
-    manager = extra or frequent or total > number(policy, "shift_lead_max_amount_vnd")
+    # D24: the goods cap above excludes compensation. C7 uses total only for limits.
+    manager = extra > 0 or frequent or total > number(policy, "shift_lead_max_amount_vnd")
     return SettlementPlan(
         total,
         tuple(methods),
@@ -74,6 +76,20 @@ def plan(
     )
 
 
+CancelHold = Literal["none", "requested", "withdrawn_hold"]
+
+
+def approval_block(hold: CancelHold, cancel_version: int | None, version: int) -> str | None:
+    """Check after locking refund.case, before writing an approval."""
+    if hold == "none":
+        return None
+    if hold != "withdrawn_hold":
+        return "hold"
+    if not cancel_version or version <= cancel_version:
+        return "stale_approval"
+    return None
+
+
 @dataclass(frozen=True)
 class SettlementState:
     """Authoritative values supplied by the locked Ticket and payout, never a prompt."""
@@ -81,7 +97,9 @@ class SettlementState:
     approved_version: int | None = None
     approver_id: int | None = None
     payout: PayoutStatus | None = None
-    cancellation_requested: bool = False
+    cancel_hold: CancelHold = "none"
+    cancel_version: int | None = None
+    previously_approved: bool = False
     shop_holds_item: bool = False
     shipment_open: bool = False
     dispute: bool = False
@@ -94,64 +112,88 @@ class SettlementState:
         return not (self.shop_holds_item or self.shipment_open or self.fees_open)
 
     def request_cancel(
-        self, *, owner_verified: bool, reason: str, manager_authorized: bool = False
+        self, *, owner_verified: bool, reason: str, version: int
     ) -> tuple["SettlementState", str]:
-        """Persist the returned hold under the same lock as payment_block."""
-        decision = self.cancellation(
-            owner_verified=owner_verified, reason=reason, manager_authorized=manager_authorized
+        """Accept a request without authorizing handoff or releasing inventory."""
+        if not owner_verified or not reason.strip() or version <= 0:
+            return self, "denied"
+        if self.payout == "succeeded":
+            return self, "linked_adjustment"
+        if self.cancel_version is not None and version < self.cancel_version:
+            return self, "stale_request"
+        if self.cancel_hold == "withdrawn_hold" and version == self.cancel_version:
+            return self, "stale_request"
+        held = (
+            self
+            if self.cancel_hold == "requested"
+            else replace(
+                self,
+                cancel_hold="requested",
+                cancel_version=version,
+                previously_approved=self.previously_approved or self.approved_version is not None,
+            )
         )
-        if decision in ("denied", "linked_adjustment"):
-            return self, decision
-        return replace(self, cancellation_requested=True), decision
+        if self.payout in ("pending", "reconciling"):
+            return held, "reconcile"
+        return held, "hold_for_manager" if held.previously_approved else "hold_for_review"
+
+    def finish_cancel(self, *, authorized: bool, manager_authorized: bool) -> str:
+        """Caller finalizes a non-terminal Ticket and releases its units exactly once."""
+        if not authorized or self.cancel_hold != "requested":
+            return "denied"
+        if self.payout == "succeeded":
+            return "linked_adjustment"
+        if self.payout in ("pending", "reconciling"):
+            return "reconcile"
+        if (
+            self.previously_approved or self.approved_version is not None
+        ) and not manager_authorized:
+            return "hold_for_manager"
+        if self.dispute or not self.goods_clear:
+            return "hold_for_handoff"
+        return "cancel"
+
+    def reassess_cancel(self, *, authorized: bool, reason: str) -> "SettlementState":
+        """K11: verified owner withdraws or manager rejects. Prior approval expires."""
+        if (
+            not authorized
+            or not reason.strip()
+            or self.cancel_hold != "requested"
+            or not self.cancel_version
+            or self.payout not in (None, "failed")
+            or self.dispute
+            or not self.shop_holds_item
+            or self.shipment_open
+        ):
+            raise ValidationError("Chưa thể xét lại yêu cầu hủy.")
+        return replace(self, cancel_hold="withdrawn_hold", approved_version=None, approver_id=None)
 
     def release_hold(
-        self,
-        *,
-        manager_authorized: bool,
-        new_version: int,
-        prior_version: int,
-        customer_confirmed: int,
-        approver_id: int,
+        self, *, manager_authorized: bool, new_version: int, customer_confirmed: int
     ) -> "SettlementState":
+        """Release only an independently recorded approval, never approve implicitly."""
         if (
             not manager_authorized
-            or not self.cancellation_requested
+            or self.cancel_hold != "withdrawn_hold"
+            or approval_block(self.cancel_hold, self.cancel_version, new_version)
             or self.dispute
             or self.payout not in (None, "failed")
             or not self.shop_holds_item
             or self.shipment_open
             or self.fees_open
             or not self.receiver_verified
-            or new_version <= max(prior_version, self.approved_version or 0)
+            or self.approved_version != new_version
             or customer_confirmed != new_version
-            or not approver_id
+            or not self.approver_id
         ):
             raise ValidationError("Chưa đủ điều kiện gỡ tạm dừng chi.")
-        return replace(
-            self,
-            cancellation_requested=False,
-            approved_version=new_version,
-            approver_id=approver_id,
-        )
-
-    def cancellation(self, *, owner_verified: bool, reason: str, manager_authorized: bool) -> str:
-        if not owner_verified or not reason.strip():
-            return "denied"
-        if self.payout == "succeeded":
-            return "linked_adjustment"
-        if self.payout in ("pending", "reconciling"):
-            return "reconcile"
-        if self.approved_version is not None and not manager_authorized:
-            return "hold_for_manager"
-        if self.dispute or not self.goods_clear:
-            return "hold_for_handoff"
-        return "cancel"
+        return replace(self, cancel_hold="none", cancel_version=None, previously_approved=False)
 
     def can_close(self, *, unpaid_verified: bool = False) -> bool:
         return (
             not self.dispute
             and self.goods_clear
-            and not self.cancellation_requested
+            and self.cancel_hold == "none"
             and self.payout not in ("pending", "reconciling")
             and (
                 self.payout == "succeeded"
@@ -172,7 +214,7 @@ class SettlementState:
             return "denied"
         if self.payout in ("pending", "reconciling", "succeeded"):
             return "check_existing_payment"
-        if self.cancellation_requested or self.dispute:
+        if self.cancel_hold != "none" or self.dispute:
             return "hold"
         if not self.receiver_verified or self.shipment_open or self.fees_open:
             return "verification"

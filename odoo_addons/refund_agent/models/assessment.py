@@ -8,7 +8,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 from ..services import calculate_refund, check_eligibility, get_policy
-from ..services.settlement import plan
+from ..services.settlement import approval_block, plan
 
 
 class RefundAssessment(models.Model):
@@ -132,9 +132,15 @@ class RefundAssessment(models.Model):
         case.ensure_one()
         self.check_access("read")
         case.check_access("write")
+        if case._name != "refund.case":
+            raise UserError("Sai loại hồ sơ.")
+        # K07: lock before re-reading the case, never after taking a payout lock.
+        self.env.cr.execute("SELECT id FROM refund_case WHERE id = %s FOR UPDATE", [case.id])
+        if not self.env.cr.fetchone():
+            raise UserError("Không tìm thấy hồ sơ.")
+        case.invalidate_recordset()
         if (
-            case._name != "refund.case"
-            or case.company_id != self.company_id
+            case.company_id != self.company_id
             or case.id != self.case_id
             or case.version != self.case_version
         ):
@@ -145,6 +151,8 @@ class RefundAssessment(models.Model):
         if latest != self:
             raise UserError("Đã có đánh giá mới.")
         if approved:
+            if approval_block(case.cancel_hold, case.cancel_version, self.case_version):
+                raise UserError("Đang xét hủy hoặc phương án chưa được lập lại.")
             if not self.env.user.has_group("refund_agent.group_refund_approval"):
                 raise AccessError("Thiếu quyền duyệt.")
             if case.current_assessment_id != self or not self.evidence["settlement"]["total"]:
