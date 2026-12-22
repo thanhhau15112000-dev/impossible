@@ -333,7 +333,7 @@ def test_claimed_condition_preserved_when_not_inspected_and_seal_distinct() -> N
         inspection=None,
     )
     inspected = InspectionResult(
-        state="no_fault_found",
+        state="fault_not_reproduced",
         condition_code="clean",
         seal_status="broken",
         warranty_seal_status="intact",
@@ -346,7 +346,7 @@ def test_claimed_condition_preserved_when_not_inspected_and_seal_distinct() -> N
     assert no_seal_ticket.claimed_seal_status == "not_applicable"
     assert unknown_seal_ticket.claimed_seal_status == "unknown"
     assert len({no_seal_ticket.claimed_seal_status, unknown_seal_ticket.claimed_seal_status}) == 2
-    assert inspected.state == "no_fault_found"
+    assert inspected.state == "fault_not_reproduced"
     assert inspected.seal_status == "broken"
     assert inspected.warranty_seal_status == "intact"
     assert inspected.misuse_detected is False

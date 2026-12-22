@@ -116,7 +116,7 @@ def evaluate(
     record("deadline", within, "D12a", f"Ngày {days}, hạn {p.return_window_days} ngày.")
     inspection = t.inspection
     if inspection and (
-        inspection.state == "no_fault_found" or inspection.condition_code == "fault_not_reproduced"
+        inspection.state == "fault_not_reproduced" or inspection.condition_code == "fault_not_reproduced"
     ):
         record("inspection", None, clause(p, "2.6", "D11c"), "Chưa tái hiện được lỗi.")
         return result("needs_review", "review", "fault_not_reproduced")

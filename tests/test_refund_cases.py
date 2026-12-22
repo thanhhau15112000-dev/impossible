@@ -104,7 +104,7 @@ def scenario(code: str) -> tuple[TicketSnapshot, OrderSnapshot]:
     seal: SealStatus = "broken" if "da_mo" in condition else "intact"
     count = int(r["sl_yeu_cau"])
     inspection = InspectionResult(
-        "no_fault_found" if r["ly_do"] == "hong" and "khong_loi" in condition else "inspected",
+        "fault_not_reproduced" if r["ly_do"] == "hong" and "khong_loi" in condition else "inspected",
         condition,
         seal,
     )
