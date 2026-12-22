@@ -9,7 +9,7 @@ Tài liệu này hướng dẫn cách gọi các dịch vụ dùng chung giữa 
 - Bộ ca nghiệm thu: [test_refund_acceptance.py](../tests/test_refund_acceptance.py)
 - Kiểm thử hợp đồng và dữ liệu mẫu: [test_contracts.py](../tests/test_contracts.py)
 
-Toàn bộ hàm hiện ở trạng thái khung và ném `NotImplementedError`. Phần `services/` chỉ dùng thư viện chuẩn Python để có thể import và kiểm thử độc lập không cần Odoo (cấu hình `pythonpath`/`mypy_path` trỏ vào `odoo_addons` trong [pyproject.toml](../pyproject.toml)).
+`get_policy`, `check_eligibility` và `calculate_refund` đã có xử lý. Các hàm đọc đơn, tra cứu, giữ số lượng và tạo khoản chi vẫn báo `NotImplementedError`. Xem [cách cung cấp dữ liệu Q02–Q10](refund-implementation.md). Các dịch vụ Python thuần chạy độc lập với Odoo.
 
 ## 1. Quy ước bắt buộc
 
@@ -106,7 +106,8 @@ sales_line_7 = OrderLineRef(source="sales", order_id=1, line_id=7)
 pos_line_7 = OrderLineRef(source="pos", order_id=1, line_id=7)
 assert sales_line_7 != pos_line_7
 
-# Hiện tại mọi hàm đều ném NotImplementedError cho đến khi từng task hoàn thiện.
+# Trong Odoo dùng session = env["refund.policy"]._session() khi tra chính sách.
+# Dữ liệu đơn và Ticket phải lấy từ bên gọi đã kiểm quyền.
 # lookup_order(session, "SO001", "order_code")
 # read_order_lines(session, "sales", 1)
 # order = read_order_snapshot(session, "sales", 1)
