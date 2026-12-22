@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Brand mark + wordmark Góc Setup trên thanh điều hướng chuẩn của Odoo -->
+    <template id="gocsetup_header_brand" inherit_id="website.option_header_brand_logo" name="GocSetUp Header Brand" priority="20">
+        <xpath expr="//a[@data-name='Navbar Logo']" position="replace">
+            <a data-name="Navbar Logo" href="/" class="navbar-brand logo gs-brand">
+                <img src="/gocsetup_demo/static/src/img/brand-logo.png" alt="Góc Setup"/>
+                <span>Góc Setup</span>
+            </a>
+        </xpath>
+    </template>
+
+    <!-- Trang chủ GocSetUp: nền F1 W16 mờ tối, Hero 2 cột (trái giới thiệu, phải danh mục) -->
+    <template id="gocsetup_homepage" inherit_id="website.homepage" name="GocSetUp Homepage" priority="20">
+        <xpath expr="//div[@id='wrap']" position="replace">
+            <t t-set="gs_all_categories" t-value="request.env['product.public.category'].sudo().search([], order='sequence, name')"/>
+            <t t-set="gs_categories" t-value="gs_all_categories.filtered(lambda c: request.env['product.template'].sudo().search_count([('website_published', '=', True), ('public_categ_ids', 'in', [c.id])]) > 0)"/>
+            <t t-set="gs_featured" t-value="request.env['product.template'].sudo().search([('website_published', '=', True), ('default_code', '=like', 'GS-%')], order='default_code')"/>
+            <t t-if="not gs_featured">
+                <t t-set="gs_featured" t-value="request.env['product.template'].sudo().search([('website_published', '=', True)], limit=12, order='id')"/>
+            </t>
+            <t t-set="gs_total_published" t-value="request.env['product.template'].sudo().search_count([('website_published', '=', True)])"/>
+
+            <div id="wrap" class="gs-home oe_structure">
+                <!-- 01 · Hero Split (trái: giới thiệu, phải: danh mục setup) -->
+                <section id="overview" class="gs-hero">
+                    <div class="gs-container">
+                        <div class="gs-hero-grid">
+                            <div class="gs-hero-copy">
+                                <h1 class="gs-hero-title">Góc<br/>Setup</h1>
+                                <p class="gs-hero-sub">
+                                    Đồ setup và thiết bị làm việc hằng ngày. Tìm sản phẩm, đặt hàng trực tuyến và theo dõi đơn ngay trên tài khoản của bạn.
+                                </p>
+                                <div class="gs-hero-actions">
+                                    <a class="gs-pill gs-pill-primary" href="/shop">Xem sản phẩm</a>
+                                    <a class="gs-pill gs-pill-outline" href="/my/orders">Đơn hàng của tôi</a>
+                                </div>
+                            </div>
+
+                            <div id="categories" class="gs-hero-categories" t-if="gs_categories">
+                                <div class="gs-hero-cat-head">
+                                    <span class="gs-mono">Danh mục setup</span>
+                                    <span class="gs-mono"><t t-esc="len(gs_categories)"/> nhóm</span>
+                                </div>
+                                <ul class="gs-cat-list">
+                                    <t t-foreach="gs_categories" t-as="cat">
+                                        <t t-set="cat_count" t-value="request.env['product.template'].sudo().search_count([('website_published', '=', True), ('public_categ_ids', 'in', [cat.id])])"/>
+                                        <li>
+                                            <a class="gs-cat-row" t-attf-href="/shop/category/#{cat.id}">
+                                                <span class="gs-cat-name" t-esc="cat.name"/>
+                                                <span class="gs-cat-count"><t t-esc="cat_count"/> SP ↗</span>
+                                            </a>
+                                        </li>
+                                    </t>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 02 · Sản phẩm (card 1 tầng phẳng, ảnh nền trắng khớp studio, không mã SP/tag thừa) -->
+                <section id="featured" class="gs-section gs-section-bordered" t-if="gs_featured">
+                    <div class="gs-container">
+                        <div class="gs-section-head">
+                            <div>
+                                <h2 class="gs-section-title">Sản phẩm Góc Setup</h2>
+                            </div>
+                            <a class="gs-pill gs-pill-outline" href="/shop">Xem tất cả <t t-esc="gs_total_published"/> SP</a>
+                        </div>
+                        <div class="gs-product-grid">
+                            <t t-foreach="gs_featured" t-as="product">
+                                <a class="gs-card" t-att-href="product.website_url or ('/shop/product/%s' % product.id)">
+                                    <div class="gs-card-img">
+                                        <img t-if="product.image_1024" t-attf-src="/web/image/product.template/#{product.id}/image_1024" t-att-alt="product.name" loading="lazy"/>
+                                        <img t-else="" src="/gocsetup_demo/static/src/img/desk-detail.png" t-att-alt="product.name" loading="lazy"/>
+                                    </div>
+                                    <div class="gs-card-body">
+                                        <span class="gs-card-name" t-esc="product.name"/>
+                                        <span class="gs-card-price">
+                                            <t t-esc="'{:,}'.format(int(product.list_price)).replace(',', '.')"/>đ
+                                        </span>
+                                    </div>
+                                </a>
+                            </t>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </xpath>
+    </template>
+
+    <!-- Đưa nút giỏ hàng vào góc dưới trái ảnh sản phẩm và bỏ dòng mô tả thô trên /shop -->
+    <template id="gocsetup_shop_card_tags" inherit_id="website_sale.products_item" name="GocSetUp Shop Card Clean" priority="20">
+        <xpath expr="//div[hasclass('oe_subdescription_wrapper')]" position="replace"/>
+        <xpath expr="//div[hasclass('o_wsale_product_btn')]" position="replace"/>
+        <xpath expr="//div[contains(@t-attf-class, 'oe_product_image')]" position="inside">
+            <div class="o_wsale_product_btn gs-card-cart-action">
+                <t t-if="product_actions" t-out="product_actions"/>
+                <t t-else="" t-call="website_sale.shop_product_buttons"/>
+            </div>
+        </xpath>
+    </template>
+
+    <!-- Đưa danh mục dọc xuống sidebar trái dưới Price Range trên /shop -->
+    <template id="gocsetup_shop_sidebar_cats" inherit_id="website_sale.products" name="GocSetUp Shop Sidebar Categories" priority="20">
+        <xpath expr="//div[hasclass('o_wsale_products_grid_before_rail')]" position="inside">
+            <t t-set="gs_shop_cats" t-value="request.env['product.public.category'].sudo().search([], order='sequence, name').filtered(lambda c: request.env['product.template'].sudo().search_count([('website_published', '=', True), ('public_categ_ids', 'in', [c.id])]) > 0)"/>
+            <nav class="gs-shop-sidebar-cats" aria-label="Danh mục" t-if="gs_shop_cats">
+                <div class="gs-shop-cats-title">Danh mục</div>
+                <a t-attf-class="gs-shop-cat-link #{'active' if not category else ''}" href="/shop">Tất cả sản phẩm</a>
+                <t t-foreach="gs_shop_cats" t-as="scat">
+                    <a t-attf-class="gs-shop-cat-link #{'active' if category and category.id == scat.id else ''}" t-attf-href="/shop/category/#{scat.id}" t-esc="scat.name"/>
+                </t>
+            </nav>
+        </xpath>
+    </template>
+
+    <!-- Footer tối giản theo thiết kế GocSetUp -->
+    <template id="gocsetup_footer" inherit_id="website.footer_custom" name="GocSetUp Footer" priority="20">
+        <xpath expr="//div[@id='footer']" position="replace">
+            <div id="footer" class="gs-footer oe_structure oe_structure_solo" t-ignore="true" t-if="not no_footer">
+                <div class="gs-container">
+                    <div class="gs-footer-cols">
+                        <div class="gs-footer-col">
+                            <span class="gs-mono">Khám phá</span>
+                            <a href="/#categories">Danh mục</a>
+                            <a href="/shop">Sản phẩm</a>
+                            <a href="/shop/cart">Giỏ hàng</a>
+                        </div>
+                        <div class="gs-footer-col">
+                            <span class="gs-mono">Tài khoản</span>
+                            <a href="/my/orders">Đơn hàng</a>
+                            <a href="/my/home">Hồ sơ</a>
+                            <a href="/web/login">Đăng nhập</a>
+                        </div>
+                        <div class="gs-footer-col">
+                            <span class="gs-mono">Liên hệ</span>
+                            <a href="mailto:hello@gocsetup.local">hello@gocsetup.local</a>
+                        </div>
+                    </div>
+                    <p class="mt-4 mb-0 gs-footer-tagline">Đồ setup cho góc làm việc hằng ngày.</p>
+                    <p class="gs-footer-wordmark">Góc Setup</p>
+                    <a class="gs-mono gs-footer-top d-inline-block mt-3 text-decoration-none" href="/#overview">← Về đầu trang</a>
+                </div>
+            </div>
+        </xpath>
+    </template>
+</odoo>
