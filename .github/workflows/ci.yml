@@ -103,6 +103,7 @@ jobs:
             other=refund_agent
             if [[ $addon == refund_agent ]]; then other=gocsetup_demo; fi
             run_odoo -d "$addon" -i "$addon" --test-tags "/$addon"
+            run_odoo -d "$addon" -u "$addon"
             [[ $(state "$addon" "$addon") == installed ]]
             [[ $(state "$addon" "$other") != installed ]]
           done

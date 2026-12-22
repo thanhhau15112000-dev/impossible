@@ -1,0 +1,4 @@
+<odoo>
+    <menuitem id="menu_refund_root" name="Trả hàng và hoàn tiền"
+              groups="group_refund_intake,group_refund_inspection,group_refund_approval,group_refund_payout,group_refund_admin,group_refund_report"/>
+</odoo>
