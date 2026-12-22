@@ -37,9 +37,11 @@ flowchart LR
         i["7. Người có quyền duyệt"]
         j["8. Kế toán kiểm tra và chi mô phỏng"]
     end
-    a --> e --> b --> f --> g --> c --> i --> j --> d --> h
+    a --> e --> b --> f --> g --> c --> i -->|Bản mới sau rút hủy cần quản lý gỡ giữ trước| j --> d --> h
     f -->|Chưa thấy lỗi| x["Kho kiểm lại"] --> f
-    i -->|Khách xin hủy trước khi chi| y["Chặn chi, quản lý xét hủy, kho giao lại"]
+    i -->|Khách xin hủy trước khi chi| y["Chặn duyệt và chi, quản lý xét hủy"]
+    y -->|Đồng ý hủy| r["Kho bàn giao, xử lý phí, quản lý kết thúc hủy"] --> h
+    y -->|Rút hoặc bác khi kho còn giữ hàng| s["Lập bản mới, vẫn chặn chi"] --> c
     j -->|Mất phản hồi| z["Đối soát lần cũ"]
     z -->|Thành công| d
     z -->|Thất bại và có yêu cầu hủy| y

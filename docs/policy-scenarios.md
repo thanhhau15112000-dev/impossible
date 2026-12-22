@@ -29,11 +29,11 @@ Dùng đơn laptop và chuột, chuột 450.000đ giảm 50.000đ. Kho đã nh�
 | K04 | GHN vừa lấy hàng khi khách xin hủy, kho nhận hàng muộn | Ghi lịch trình, xác minh giao lại, không đóng nhầm vì đã yêu cầu ngừng lấy |
 | K05 | Kho đang giữ hàng, khách xin hủy khi chờ duyệt, trưởng ca bấm duyệt từ màn hình cũ | Không duyệt tiếp, dừng phương án, theo dõi đến khi bàn giao |
 | K06 | Khách xin hủy sau duyệt trước khi chi. Gửi thông báo cho kế toán bị lỗi | Chặn cả chi lẻ, chi theo danh sách và thử lại. Có việc theo dõi thông báo lỗi |
-| K07 | Kế toán và chủ đơn thao tác gần đồng thời, thử cả hai thứ tự | Chỉ một quyết định được ghi trước. Hủy trước thì 0 lần chi. Chi trước thì tra giao dịch, không báo hủy thành công |
+| K07 | Kế toán và chủ đơn thao tác gần đồng thời, thử cả hai thứ tự | Cả hai luồng khóa hồ sơ trước yêu cầu hủy, chứng từ và giao dịch. Chỉ một quyết định được ghi trước. Hủy trước thì 0 lần chi. Chi trước thì tra giao dịch, không báo hủy thành công |
 | K08 | Thu ngân đã chuẩn bị tiền nhưng chưa trao, sau đó thử lại tình huống chưa rõ đã trao chưa | Chưa trao thì giữ chi và kiểm quỹ. Chưa rõ thì đối chiếu biên nhận, không trao thêm |
 | K09 | Đã gửi tiền, mất phản hồi, khách xin hủy, kế toán thử mã mới rồi xác minh giao dịch cũ thất bại | Không có lần chi mới. Giữ yêu cầu hủy và tiếp tục xử lý hàng. Không tự mở lại chi khi báo thất bại |
 | K10 | Như K09 nhưng tiền đã chuyển thành công rồi nhận báo lỗi muộn | Chỉ ghi một lần 400.000đ, không ghi lùi, không giao lại hàng tự động. Khiếu nại tạo điều chỉnh riêng |
-| K11 | Khách rút yêu cầu hủy hoặc quản lý bác yêu cầu khi hàng còn ở kho | Không chi từ màn hình cũ. Lưu lý do, xác minh ý khách và duyệt lại. Nếu đã trả hàng thì chặn dùng kết quả nhập cũ |
+| K11 | Khách rút yêu cầu hủy hoặc quản lý bác yêu cầu khi hàng còn ở kho | Chặn bản cũ. Ghi lý do, khách xác nhận bản mới, người có quyền duyệt lại. Thử chi sau duyệt vẫn bị chặn đến khi quản lý gỡ giữ riêng. Nếu đã trả hàng thì chặn dùng kết quả nhập cũ |
 | K12 | Khách chỉ hủy một trong hai chiếc, cùng nhóm ưu đãi với hồ sơ khác | Trả đúng chiếc, không giải phóng chiếc kia. Tính lại các khoản bị ảnh hưởng, xin xác nhận và duyệt lại khi thay đổi |
 | K13 | Kho phát hiện sai sê-ri, thiếu phụ kiện hoặc hàng hỏng trong lúc chờ giao lại | Ghi riêng từng sai lệch, đối chiếu ảnh nhận ban đầu, chuyển quản lý. Không tự phạt khách |
 | K14 | Hàng gửi trả bị mất hoặc khách không nhận và không phản hồi | Còn người phụ trách và hạn theo dõi. Không đóng, không tự chi hoặc tự coi khách bỏ hàng |

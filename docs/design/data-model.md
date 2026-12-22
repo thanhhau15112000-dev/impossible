@@ -115,6 +115,13 @@ Tên trường bên dưới là đề xuất để nhóm thống nhất trước
 
 **Tích hợp kho và kế toán.** Liên kết hồ sơ với phiếu nhận trả hoặc dịch chuyển kho đã có khi áp dụng. Ghi nhận hàng thực nhận và xác nhận chi là hai sự kiện riêng. Không tạo dịch chuyển kho thứ hai cho món đã được POS nhập lại. Khi chỉ chạy demo, chứng từ `refund.payout` phải ghi rõ là mô phỏng. Không tự sinh bút toán thực từ kết quả chatbot.
 
+<a id="h04-cancel"></a>
+### H04 · Yêu cầu hủy và giữ chi
+
+Bổ sung trên `refund.case` trường `cancel_hold` bắt buộc, mặc định `none`, hai mức giữ `requested` và `withdrawn_hold`. Lưu `cancel_version` tại thời điểm xin hủy và dấu vết đã duyệt trước đó để không mất yêu cầu quản lý xác nhận khi phương án bị vô hiệu. Đây là dữ liệu phụ, không thay đổi 11 trạng thái chính.
+
+Ghi từng lần xin, rút, bác, kết thúc hủy và gỡ giữ vào `refund.event` với người thực hiện, thời điểm, lý do, phiên bản, trạng thái trước/sau và chứng từ liên quan. Thao tác lặp không ghi lại kết quả hay giải phóng số lượng lần hai. Khóa và đọc lại theo thứ tự `refund.case` → yêu cầu hủy → `refund.payout` → `TXN`, cùng giao dịch với quyết định. Nếu chi thành công sau khi xin hủy, ghi kết quả và chuyển sang điều chỉnh D34, không hủy giao dịch gốc.
+
 ## 4. Các điểm cần thử trên dữ liệu của doanh nghiệp
 
 | Ca | Dữ liệu quan sát được trong `refund_demo` | Điều phải chứng minh trước khi dùng thật |
