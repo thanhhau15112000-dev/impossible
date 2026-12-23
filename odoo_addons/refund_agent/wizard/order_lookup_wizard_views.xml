@@ -101,6 +101,28 @@
         </field>
     </record>
 
+    <!-- Kết quả tra cứu là của riêng từng người, người khác đoán số ID cũng không đọc được -->
+    <record id="rule_refund_order_lookup_own" model="ir.rule">
+        <field name="name">Tra cứu đơn: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_refund_order_lookup_line_own" model="ir.rule">
+        <field name="name">Đơn tìm được: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup_line"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_refund_order_lookup_item_own" model="ir.rule">
+        <field name="name">Sản phẩm tìm được: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup_item"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_refund_order_lookup_product_own" model="ir.rule">
+        <field name="name">Sản phẩm trong đơn: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup_product"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+
     <!-- Tạo màn hình trước để vừa mở là có đơn gần đây -->
     <record id="refund_order_lookup_open_action" model="ir.actions.server">
         <field name="name">Tra cứu đơn</field>

@@ -347,6 +347,17 @@ class TestOrderLookup(TransactionCase):
         self.assertTrue(lookup.not_found_message)
         self.assertFalse(lookup.line_ids)
 
+    def test_results_belong_to_the_searcher(self) -> None:
+        """Nhân viên tiếp nhận khác không đọc được kết quả tìm của mình."""
+        lookup = self._lookup("order_code", "T02-SO001")
+        items = self._lookup("product").item_ids
+        colleague = new_test_user(self.env, login="t02_colleague", groups="base.group_user,"
+                                  "refund_agent.group_refund_intake")
+        self.assertTrue(lookup.line_ids and items)
+        for records in (lookup, lookup.line_ids, items):
+            with self.subTest(model=records._name), self.assertRaises(AccessError):
+                records.with_user(colleague).read()
+
     def test_access_is_enforced(self) -> None:
         """Không thuộc nhóm Tiếp nhận, hoặc thiếu quyền xem đơn, đều bị chặn."""
         outsider = new_test_user(
