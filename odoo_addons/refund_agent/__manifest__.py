@@ -9,9 +9,12 @@
     "data": [
         "security/groups.xml",
         "security/ir.model.access.csv",
+        "security/rules.xml",
         "data/ir_sequence.xml",
         "views/refund_case_views.xml",
         "views/menus.xml",
+        "views/policy.xml",
+        "views/assessment.xml",
     ],
     "installable": True,
     "application": True,

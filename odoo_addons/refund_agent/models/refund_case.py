@@ -4,7 +4,11 @@ import json
 from typing import Any
 
 from odoo import Command, api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+DECISION_FIELDS = frozenset(
+    {"current_assessment_id", "approved_assessment_id", "cancel_hold", "cancel_version"}
+)
 
 TICKET_STATES: list[tuple[str, str]] = [
     ("draft", "Nháp tiếp nhận"),
@@ -146,6 +150,21 @@ class RefundCase(models.Model):
         copy=False,
         index=True,
     )
+    current_assessment_id = fields.Many2one(
+        "refund.assessment", string="Đánh giá hiện tại", readonly=True, copy=False,
+        ondelete="restrict", check_company=True,
+    )
+    approved_assessment_id = fields.Many2one(
+        "refund.assessment", string="Đánh giá đã duyệt", readonly=True, copy=False,
+        ondelete="restrict", check_company=True,
+    )
+    cancel_hold = fields.Selection(
+        [("none", "Không chặn"), ("requested", "Chờ xét hủy"),
+         ("withdrawn_hold", "Chờ quản lý gỡ giữ")],
+        string="Tạm dừng chi", required=True, default="none", readonly=True, copy=False,
+    )
+    cancel_version = fields.Integer(string="Phiên bản khi xin hủy", readonly=True, copy=False)
+
     version = fields.Integer(
         string="Phiên bản dữ liệu",
         required=True,
@@ -253,6 +272,10 @@ class RefundCase(models.Model):
     def create(self, vals_list: list[dict[str, Any]]) -> "RefundCase":
         prepared_vals: list[dict[str, Any]] = []
         for raw_vals in vals_list:
+            if not self.env.su and any(
+                key in raw_vals or f"default_{key}" in self.env.context for key in DECISION_FIELDS
+            ):
+                raise AccessError("Không được tự đặt kết quả đánh giá hoặc giữ chi.")
             vals = dict(raw_vals)
             line_vals = vals.pop("line_vals", None)
             if line_vals is not None:
@@ -301,6 +324,8 @@ class RefundCase(models.Model):
         return records
 
     def write(self, vals: dict[str, Any]) -> bool:
+        if not self.env.su and DECISION_FIELDS.intersection(vals):
+            raise AccessError("Không được sửa trực tiếp kết quả đánh giá hoặc giữ chi.")
         if "state" in vals and not self.env.context.get("refund_allow_state_write"):
             raise UserError("Không được sửa trực tiếp trạng thái Ticket; hãy dùng hàm chuyển trạng thái.")
         if "version" in vals and not self.env.context.get("refund_internal_version_bump"):
