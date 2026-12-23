@@ -187,7 +187,7 @@ class RefundCaseLine(models.Model):
 
         tracked_keys = LINE_VERSION_TRIGGER_FIELDS.intersection(vals.keys())
         note_changed = "customer_note" in vals
-        if self.env.context.get("refund_creating_case") or (not tracked_keys and not note_changed):
+        if not tracked_keys and not note_changed:
             return bool(super().write(vals))
 
         before_map: dict[int, dict[str, Any]] = {

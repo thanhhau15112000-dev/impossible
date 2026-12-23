@@ -161,6 +161,38 @@ class TestTicketFlow(TransactionCase):
                 "case_id": self.case.id, "version": 1, "event_type": "state_changed",
             })
 
+    def test_edit_always_leaves_history(self) -> None:
+        """Gửi kèm cờ nội bộ cũ cũng không sửa lén được."""
+        case = self.case.with_user(self.users["intake"]).with_context(refund_creating_case=True)
+        case.refund_method = "cash"
+        case.line_ids.reason_code = "wrong_item"
+        self.assertEqual(self.case.version, 3)
+        self.assertEqual(
+            self.case.event_ids.sorted("id").mapped("event_type"),
+            ["created", "data_updated", "line_updated"],
+        )
+
+    def test_change_after_confirmation_needs_new_confirmation(self) -> None:
+        """P0-11, D26: sửa sau khi khách xác nhận hoặc sau duyệt thì phải xác nhận, duyệt lại."""
+        line = self.case.line_id.with_user(self.users["intake"])
+        self._go_to("waiting_approval")
+        line.requested_qty = 2
+        with self.assertRaisesRegex(UserError, "đã thay đổi sau khi khách xác nhận"):
+            self._move("approval", "approved")
+        self._move("intake", "waiting_confirm")
+        self._move("intake", "waiting_approval")
+        self._move("approval", "approved")
+        self.case.with_user(self.users["intake"]).refund_method = "cash"
+        with self.assertRaisesRegex(UserError, "đã thay đổi sau khi khách xác nhận"):
+            self._move("payout", "paid")
+        self._move("intake", "waiting_confirm")
+        with self.assertRaisesRegex(UserError, "chuyển thẳng"):
+            self._move("payout", "paid")
+        self._move("intake", "waiting_approval")
+        self._move("approval", "approved")
+        self._move("payout", "paid")
+        self.assertEqual(self.case.state, "paid")
+
     def test_cancel_needs_reason(self) -> None:
         with self.assertRaisesRegex(UserError, "lý do"):
             self._move("intake", "cancelled", "  ")

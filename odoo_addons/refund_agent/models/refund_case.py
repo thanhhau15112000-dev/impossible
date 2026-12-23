@@ -294,12 +294,7 @@ class RefundCase(models.Model):
             vals.setdefault("created_by_id", self.env.user.id)
             prepared_vals.append(vals)
 
-        records = super(
-            RefundCase,
-            self.with_context(refund_creating_case=True),
-        ).create(prepared_vals)
-        # Gỡ cờ nội bộ để các thao tác write() sau đó vẫn tăng version và ghi event bình thường
-        records = records.with_context(refund_creating_case=False)
+        records = super().create(prepared_vals)
 
         for case in records:
             line = case.line_ids[:1]
@@ -326,7 +321,7 @@ class RefundCase(models.Model):
             raise UserError("Không được sửa trực tiếp phiên bản dữ liệu Ticket.")
 
         tracked_keys = CASE_VERSION_TRIGGER_FIELDS.intersection(vals.keys())
-        if not tracked_keys or self.env.context.get("refund_creating_case"):
+        if not tracked_keys:
             return bool(super().write(vals))
 
         before_map: dict[int, dict[str, Any]] = {
@@ -508,6 +503,9 @@ class RefundCase(models.Model):
                 return "Chưa kiểm hàng xong nên chưa đề xuất hoàn tiền được."
             if self._was_paid():
                 return "Ticket đã chi hoàn. Phần chênh lệch phải lập yêu cầu điều chỉnh riêng."
+        if new_state in ("approved", "paid") and self.version != self._confirmed_version():
+            # D26, P0-11: chỉ duyệt và chi đúng phương án khách đã đồng ý.
+            return "Dữ liệu đã thay đổi sau khi khách xác nhận, cần tính lại và xin xác nhận lại."
         if new_state in ("closed", "cancelled") and self._is_holding_goods():
             return "Cửa hàng còn giữ hàng của khách, cần trả lại hàng trước."
         return ""
@@ -523,7 +521,15 @@ class RefundCase(models.Model):
     def _was_paid(self) -> bool:
         """Ticket đã từng chi hoàn, kể cả khi sau đó đã đóng hoặc mở lại."""
         self.ensure_one()
-        return self.state == "paid" or any(
-            json.loads(event.changes or "{}").get("state", {}).get("new") == "paid"
-            for event in self.event_ids
+        return self.state == "paid" or bool(self._events_entering("paid"))
+
+    def _confirmed_version(self) -> int:
+        """Phiên bản dữ liệu ở lần khách xác nhận gần nhất, chưa xác nhận thì trả 0."""
+        return self._events_entering("waiting_approval")[:1].version
+
+    def _events_entering(self, state: str) -> models.BaseModel:
+        """Các dòng lịch sử chuyển vào một trạng thái, mới nhất trước."""
+        self.ensure_one()
+        return self.event_ids.sorted("id", reverse=True).filtered(
+            lambda event: json.loads(event.changes or "{}").get("state", {}).get("new") == state
         )
