@@ -7,15 +7,20 @@ import pytest
 
 from refund_agent.services.contracts import (
     OrderLookupMatchBy,
+    PermissionDeniedError,
     SessionContext,
     ValidationError,
 )
 from refund_agent.services.order_lookup import (
     MAX_RESULTS,
     OrderRecord,
+    ProductMatch,
+    list_latest_orders,
+    list_orders_of_product,
     mask_name,
     normalize_phone,
     search_orders,
+    search_products,
 )
 
 OLDER = datetime(2026, 12, 10, 8, 0, tzinfo=UTC)
@@ -53,6 +58,18 @@ class FakeReader:
         return tuple(
             o for o in self.orders if o.phone is not None and match(normalize_phone(o.phone))
         )
+
+    def latest_orders(
+        self, company_id: int, matched_by: OrderLookupMatchBy | None, limit: int
+    ) -> tuple[OrderRecord, ...]:
+        return tuple(o for o in self.orders if matched_by != "invoice" or o.invoice_names)
+
+    def find_products(self, company_id: int, text: str, limit: int) -> tuple[ProductMatch, ...]:
+        self.product_text = text
+        return (ProductMatch(3, "SP03", "Chuột", 2),)
+
+    def orders_of_product(self, company_id: int, product_id: int) -> tuple[OrderRecord, ...]:
+        return self.orders if product_id == 3 else ()
 
 
 @pytest.fixture
@@ -326,6 +343,38 @@ def test_guest_cannot_search_by_tail(reader: FakeReader, guest: SessionContext) 
     with pytest.raises(ValidationError, match="đăng nhập"):
         search_orders(reader, guest, "4567", "phone")
     assert all(not by_tail for *_, by_tail in reader.calls)
+
+
+def test_latest_orders_are_masked_and_newest_first(
+    reader: FakeReader, staff: SessionContext
+) -> None:
+    """Chưa gõ gì thì có sẵn đơn mới nhất, che tên, không có đơn công ty khác."""
+    results = list_latest_orders(reader, staff)
+
+    assert [r.order_name for r in results] == ["POS001", "SO001", "POS002"]
+    assert results[0].masked_customer == "N*** V*** A***"
+    assert all(r.is_masked and r.matched_by is None and r.order_id != 9 for r in results)
+    assert [r.order_name for r in list_latest_orders(reader, staff, limit=1)] == ["POS001"]
+    assert [r.order_name for r in list_latest_orders(reader, staff, "invoice")] == ["SO001"]
+
+
+def test_orders_of_product(reader: FakeReader, staff: SessionContext) -> None:
+    """Bấm Xem đơn ở một sản phẩm thì ra các đơn có sản phẩm đó, vẫn che tên."""
+    assert search_products(reader, staff, "  chuột\u200b   không ")[0].order_count == 2
+    assert reader.product_text == "chuột không"
+    results = list_orders_of_product(reader, staff, 3)
+    assert [r.order_name for r in results] == ["POS001", "SO001", "POS002"]
+    assert list_orders_of_product(reader, staff, 4) == ()
+
+
+def test_guest_cannot_browse(reader: FakeReader, guest: SessionContext) -> None:
+    """Khách chưa đăng nhập không được xem lướt danh sách đơn và sản phẩm."""
+    with pytest.raises(PermissionDeniedError):
+        list_latest_orders(reader, guest)
+    with pytest.raises(PermissionDeniedError):
+        search_products(reader, guest, "chuột")
+    with pytest.raises(PermissionDeniedError):
+        list_orders_of_product(reader, guest, 3)
 
 
 def test_results_are_limited_to_newest(staff: SessionContext) -> None:

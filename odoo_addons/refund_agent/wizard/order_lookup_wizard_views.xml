@@ -6,32 +6,58 @@
         <field name="arch" type="xml">
             <form string="Tra cứu đơn">
                 <!-- Bước 1: tìm đơn. Ẩn đi khi đã chọn đơn cho gọn -->
-                <group invisible="selected_id">
-                    <field name="matched_by" widget="radio" options="{'horizontal': true}"/>
-                    <!-- Nhấn Enter trong ô này cũng tìm như bấm nút Tìm -->
-                    <field name="query" placeholder="Nhập các số cuối hoặc nhập đầy đủ"
-                           widget="refund_search_char" options="{'action': 'action_search'}"/>
-                    <field name="has_more" invisible="1"/>
-                    <field name="selected_id" invisible="1"/>
-                </group>
-                <p class="text-muted" invisible="matched_by == 'phone' or selected_id">
-                    Nhập ít nhất 3 ký tự cuối của mã, ví dụ 011 để tìm mã kết thúc bằng 011.
-                </p>
-                <p class="text-muted" invisible="matched_by != 'phone' or selected_id">
-                    Nhập ít nhất 4 số cuối, ví dụ 4567 để tìm số 0901234567.
-                </p>
-                <div class="alert alert-info" role="alert" invisible="not not_found_message">
+                <field name="has_more" invisible="1"/>
+                <field name="is_default_list" invisible="1"/>
+                <field name="selected_id" invisible="1"/>
+                <div invisible="selected_id">
+                    <!-- Bấm một mục thì xóa nội dung cũ và hiện sẵn danh sách của mục đó -->
+                    <field name="matched_by" nolabel="1" class="w-100" widget="refund_search_tabs"
+                           options="{'action': 'action_search', 'clear': 'query'}"/>
+                    <div invisible="matched_by == 'recent'" class="mb-3">
+                        <!-- Nhấn Enter trong ô này cũng tìm như bấm nút Tìm -->
+                        <field name="query" nolabel="1" class="w-100" default_focus="1"
+                               placeholder="Nhập nội dung cần tìm"
+                               widget="refund_search_char" options="{'action': 'action_search'}"/>
+                        <span class="text-muted" invisible="matched_by != 'order_code'">
+                            Nhập mã đơn hoặc ít nhất 3 ký tự cuối, ví dụ 011.
+                        </span>
+                        <span class="text-muted" invisible="matched_by != 'invoice'">
+                            Nhập mã hóa đơn hoặc ít nhất 3 ký tự cuối, ví dụ 00011.
+                        </span>
+                        <span class="text-muted" invisible="matched_by != 'phone'">
+                            Nhập số điện thoại hoặc ít nhất 4 số cuối, ví dụ 4567.
+                        </span>
+                        <span class="text-muted" invisible="matched_by != 'product'">
+                            Nhập một phần tên hoặc mã sản phẩm, ví dụ chuột.
+                        </span>
+                    </div>
+                </div>
+                <div class="alert alert-info" role="alert" invisible="not not_found_message or selected_id">
                     <field name="not_found_message" nolabel="1"/>
                 </div>
-                <div class="alert alert-warning" role="alert" invisible="not has_more or selected_id">
-                    Có nhiều đơn khớp, chỉ hiện 50 đơn mới nhất. Nhập thêm số để thu hẹp.
+                <div class="alert alert-warning" role="alert" invisible="not has_more or is_default_list or viewed_product or selected_id">
+                    Có nhiều kết quả khớp, chỉ hiện 50 kết quả đầu. Nhập thêm ký tự để thu hẹp.
                 </div>
+                <p class="text-muted" invisible="not has_more or not (is_default_list or viewed_product) or selected_id">
+                    Đang hiện 50 kết quả đầu. Còn đơn cũ hơn, hãy tìm theo mã hoặc số điện thoại.
+                </p>
+                <h4 invisible="not viewed_product or selected_id">
+                    Đơn có <field name="viewed_product" class="oe_inline"/>
+                </h4>
+                <field name="item_ids" nolabel="1" invisible="not item_ids or selected_id">
+                    <list create="0" edit="0" delete="0" no_open="1" limit="10">
+                        <field name="name"/>
+                        <field name="order_count" width="90px"/>
+                        <button name="action_view_orders" type="object" string="Xem đơn" class="btn-link"/>
+                    </list>
+                </field>
                 <field name="line_ids" nolabel="1" invisible="not line_ids or selected_id">
-                    <list create="0" edit="0" delete="0" no_open="1">
-                        <field name="source" widget="badge"/>
-                        <field name="order_name"/>
-                        <field name="invoice_names"/>
-                        <field name="purchased_at"/>
+                    <list create="0" edit="0" delete="0" no_open="1" limit="10">
+                        <field name="source" widget="badge" width="90px"/>
+                        <field name="order_name" width="110px"/>
+                        <!-- Đủ rộng để đọc trọn mã, kể cả đơn có thêm phiếu hoàn -->
+                        <field name="invoice_names" width="290px"/>
+                        <field name="purchased_at" width="170px"/>
                         <field name="masked_customer"/>
                         <button name="action_select" type="object" string="Chọn" class="btn-link"/>
                     </list>
@@ -67,22 +93,24 @@
                 <footer>
                     <button name="action_create_tickets" type="object" string="Tạo Ticket" class="btn-primary" invisible="not selected_id" data-hotkey="s"/>
                     <button name="action_back" type="object" string="Quay lại danh sách đơn" class="btn-secondary" invisible="not selected_id"/>
-                    <button name="action_search" type="object" string="Tìm" class="btn-primary" invisible="selected_id" data-hotkey="q"/>
+                    <button name="action_search" type="object" string="Quay lại danh sách sản phẩm" class="btn-secondary" invisible="not viewed_product or selected_id"/>
+                    <button name="action_search" type="object" string="Tìm" class="btn-primary" invisible="selected_id or matched_by == 'recent' or viewed_product" data-hotkey="q"/>
                     <button special="cancel" string="Đóng" class="btn-secondary" data-hotkey="x"/>
                 </footer>
             </form>
         </field>
     </record>
 
-    <record id="refund_order_lookup_action" model="ir.actions.act_window">
+    <!-- Tạo màn hình trước để vừa mở là có đơn gần đây -->
+    <record id="refund_order_lookup_open_action" model="ir.actions.server">
         <field name="name">Tra cứu đơn</field>
-        <field name="res_model">refund.order.lookup</field>
-        <field name="view_mode">form</field>
-        <field name="target">new</field>
-        <field name="context">{'dialog_size': 'extra-large'}</field>
+        <field name="model_id" ref="model_refund_order_lookup"/>
+        <field name="group_ids" eval="[(4, ref('group_refund_intake'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open()</field>
     </record>
 
     <!-- Chỉ nhóm Tiếp nhận thấy menu này -->
     <menuitem id="menu_refund_order_lookup" name="Tra cứu đơn" parent="menu_refund_root"
-              action="refund_order_lookup_action" groups="group_refund_intake" sequence="20"/>
+              action="refund_order_lookup_open_action" groups="group_refund_intake" sequence="20"/>
 </odoo>

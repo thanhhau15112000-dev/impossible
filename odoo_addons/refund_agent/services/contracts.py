@@ -234,7 +234,8 @@ class OrderLookupResult:
     order_name: str
     purchased_at: datetime | None
     masked_customer: str | None
-    matched_by: OrderLookupMatchBy
+    # None khi đơn được liệt kê sẵn hoặc lấy theo sản phẩm, không phải do gõ mã hay SĐT.
+    matched_by: OrderLookupMatchBy | None
     is_masked: bool
     # Mã các hóa đơn của đơn, để người dùng đối chiếu. Trống nếu đơn chưa có hóa đơn.
     invoice_names: tuple[str, ...] = ()

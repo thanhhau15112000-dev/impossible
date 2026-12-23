@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .contracts import OrderLookupMatchBy, OrderSource
-from .order_lookup import OrderRecord
+from .order_lookup import OrderRecord, ProductMatch
 
 # Tên trường dùng để tìm theo từng kiểu, tách riêng cho Sales và POS.
 _SALES_FIELDS: dict[str, tuple[str, ...]] = {
@@ -23,6 +23,16 @@ _POS_FIELDS: dict[str, tuple[str, ...]] = {
 }
 
 
+# Dòng bán thật: bỏ dòng ghi chú, tiền đặt cọc và dòng trả hàng.
+_SALES_LINE: list[Any] = [
+    ("display_type", "=", False),
+    ("is_downpayment", "=", False),
+    ("product_id", "!=", False),
+    ("product_uom_qty", ">", 0),
+]
+_POS_LINE: list[Any] = [("qty", ">", 0)]
+
+
 class OdooOrderReader:
     """Nguồn đơn thật, truyền vào ``search_orders``."""
 
@@ -33,27 +43,107 @@ class OdooOrderReader:
         self, company_id: int, value: str, matched_by: OrderLookupMatchBy, by_tail: bool
     ) -> tuple[OrderRecord, ...]:
         """Tìm đơn đã bán ở cả hai nguồn, chỉ trong công ty được truyền vào."""
-        # Sales: chỉ lấy đơn đã xác nhận, bỏ báo giá và đơn hủy.
-        sales = self._env["sale.order"].search([
-            ("company_id", "=", company_id),
-            ("state", "=", "sale"),
-            *_match_domain(value, matched_by, _SALES_FIELDS, by_tail),
-        ])
-        # POS: bỏ đơn nháp, đơn hủy và phiếu trả hàng.
-        pos = self._env["pos.order"].search([
-            ("company_id", "=", company_id),
-            ("state", "in", ("paid", "done")),
-            ("is_refund", "=", False),
-            *_match_domain(value, matched_by, _POS_FIELDS, by_tail),
-        ])
+        sales, pos = self._search_sold(
+            company_id,
+            _match_domain(value, matched_by, _SALES_FIELDS, by_tail),
+            _match_domain(value, matched_by, _POS_FIELDS, by_tail),
+        )
         if matched_by == "phone" and by_tail:
             # Odoo tìm số nằm ở bất kỳ đâu trong SĐT, nên giữ lại đơn có số ở cuối.
             sales = sales.filtered(lambda order: _phone_ends_with(order, value))
             pos = pos.filtered(lambda order: _phone_ends_with(order, value))
-        return tuple(
-            [_to_record(order, "sales") for order in sales]
-            + [_to_record(order, "pos") for order in pos]
+        return _to_records(sales, pos)
+
+    def latest_orders(
+        self, company_id: int, matched_by: OrderLookupMatchBy | None, limit: int
+    ) -> tuple[OrderRecord, ...]:
+        """Lấy ``limit`` đơn mới nhất của mỗi nguồn, nơi gọi sẽ gộp và cắt bớt."""
+        sales_domain: list[Any] = []
+        pos_domain: list[Any] = []
+        if matched_by == "invoice":
+            # Hóa đơn nháp chưa có mã nên không tính.
+            sales_domain = [("invoice_ids", "any", [("state", "=", "posted")])]
+            pos_domain = [("account_move.state", "=", "posted")]
+        elif matched_by == "phone":
+            sales_domain = pos_domain = [("partner_id.phone", "!=", False)]
+        return _to_records(*self._search_sold(company_id, sales_domain, pos_domain, limit))
+
+    def find_products(self, company_id: int, text: str, limit: int) -> tuple[ProductMatch, ...]:
+        """Gộp sản phẩm từ dòng bán Sales và POS, xếp theo tên."""
+        name_domain: list[Any] = []
+        if text:
+            pattern = _escape_like(text)
+            name_domain = [
+                "|",
+                ("product_id.name", "ilike", pattern),
+                ("product_id.default_code", "ilike", pattern),
+            ]
+        counts: dict[Any, int] = {}
+        for model, domain in (
+            ("sale.order.line", [
+                ("order_id.company_id", "=", company_id),
+                ("order_id.state", "=", "sale"),
+                *_SALES_LINE,
+            ]),
+            ("pos.order.line", [
+                ("order_id.company_id", "=", company_id),
+                ("order_id.state", "in", ("paid", "done")),
+                ("order_id.is_refund", "=", False),
+                *_POS_LINE,
+            ]),
+        ):
+            groups = self._env[model]._read_group(
+                [*domain, *name_domain], ["product_id"], ["order_id:count_distinct"]
+            )
+            for product, count in groups:
+                counts[product] = counts.get(product, 0) + count
+        matches = [
+            ProductMatch(product.id, product.default_code or "", product.name, count)
+            for product, count in counts.items()
+        ]
+        matches.sort(key=lambda match: (match.name.casefold(), match.product_id))
+        return tuple(matches[:limit])
+
+    def orders_of_product(self, company_id: int, product_id: int) -> tuple[OrderRecord, ...]:
+        """Tìm đơn có dòng bán của sản phẩm này."""
+        product = ("product_id", "=", product_id)
+        return _to_records(*self._search_sold(
+            company_id,
+            [("order_line", "any", [product, *_SALES_LINE])],
+            [("lines", "any", [product, *_POS_LINE])],
+        ))
+
+    def _search_sold(
+        self,
+        company_id: int,
+        sales_domain: list[Any],
+        pos_domain: list[Any],
+        limit: int | None = None,
+    ) -> tuple[Any, Any]:
+        """Tìm trong các đơn đã bán của một công ty, mới nhất trước."""
+        # Sales: chỉ lấy đơn đã xác nhận, bỏ báo giá và đơn hủy.
+        sales = self._env["sale.order"].search(
+            [("company_id", "=", company_id), ("state", "=", "sale"), *sales_domain],
+            order="date_order desc, id desc",
+            limit=limit,
         )
+        # POS: bỏ đơn nháp, đơn hủy và phiếu trả hàng.
+        pos = self._env["pos.order"].search(
+            [
+                ("company_id", "=", company_id),
+                ("state", "in", ("paid", "done")),
+                ("is_refund", "=", False),
+                *pos_domain,
+            ],
+            order="date_order desc, id desc",
+            limit=limit,
+        )
+        return sales, pos
+
+
+def _escape_like(text: str) -> str:
+    """Thêm dấu gạch chéo ngược để "%" và "_" được hiểu là chữ thường."""
+    return re.sub(r"([\\%_])", r"\\\1", text)
 
 
 def _match_domain(
@@ -72,8 +162,7 @@ def _match_domain(
         return [("partner_id.phone_mobile_search", "in", [value, f"84{local}", f"+84{local}"])]
     names = fields[matched_by]
     if by_tail:
-        # Thêm dấu gạch chéo ngược trước ký tự đặc biệt để "%" và "_" được hiểu là chữ thường.
-        pattern = "%" + re.sub(r"([\\%_])", r"\\\1", value)
+        pattern = "%" + _escape_like(value)
         if matched_by == "invoice":
             # Bỏ phiếu hoàn (RINV) vì số cuối của nó hay trùng với hóa đơn bán.
             move = names[0].removesuffix(".name")
@@ -86,6 +175,14 @@ def _match_domain(
 def _phone_ends_with(order: Any, tail: str) -> bool:
     """So phần cuối SĐT của khách, chỉ tính chữ số."""
     return re.sub(r"[^0-9]", "", order.partner_id.phone or "").endswith(tail)
+
+
+def _to_records(sales: Any, pos: Any) -> tuple[OrderRecord, ...]:
+    """Gộp đơn hai nguồn, giữ đúng nguồn của từng đơn."""
+    return tuple(
+        [_to_record(order, "sales") for order in sales]
+        + [_to_record(order, "pos") for order in pos]
+    )
 
 
 def _to_record(order: Any, source: OrderSource) -> OrderRecord:

@@ -19,4 +19,5 @@ access_refund_event_admin,refund.event admin,model_refund_event,group_refund_adm
 access_refund_event_report,refund.event report,model_refund_event,group_refund_report,1,0,0,0
 access_refund_order_lookup_intake,refund.order.lookup intake,model_refund_order_lookup,group_refund_intake,1,1,1,1
 access_refund_order_lookup_line_intake,refund.order.lookup.line intake,model_refund_order_lookup_line,group_refund_intake,1,1,1,1
+access_refund_order_lookup_item_intake,refund.order.lookup.item intake,model_refund_order_lookup_item,group_refund_intake,1,1,1,1
 access_refund_order_lookup_product_intake,refund.order.lookup.product intake,model_refund_order_lookup_product,group_refund_intake,1,1,1,1

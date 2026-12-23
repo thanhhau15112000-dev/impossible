@@ -1,6 +1,6 @@
 """Màn hình tra cứu đơn cho nhân viên tiếp nhận (T02.2)."""
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 from ..services import refund_services
@@ -8,12 +8,19 @@ from ..services.contracts import (
     NotFoundError,
     OrderLineData,
     OrderLineRef,
+    OrderLookupResult,
     PermissionDeniedError,
     SessionContext,
     ValidationError,
 )
 from ..services.odoo_order_reader import OdooOrderReader
-from ..services.order_lookup import MAX_RESULTS, search_orders
+from ..services.order_lookup import (
+    MAX_RESULTS,
+    list_latest_orders,
+    list_orders_of_product,
+    search_orders,
+    search_products,
+)
 from ..services.ticket_intake import ReturnChoice, available_quantity, check_choices
 
 
@@ -24,16 +31,30 @@ class RefundOrderLookup(models.TransientModel):
     _description = "Tra cứu đơn hàng"
 
     matched_by = fields.Selection(
-        [("order_code", "Mã đơn"), ("invoice", "Mã hóa đơn"), ("phone", "Số điện thoại")],
+        [
+            ("recent", "Gần đây"),
+            ("order_code", "Mã đơn"),
+            ("invoice", "Mã hóa đơn"),
+            ("phone", "Số điện thoại"),
+            ("product", "Tên sản phẩm"),
+        ],
         string="Tìm theo",
         required=True,
-        default="order_code",
+        default="recent",
     )
-    query = fields.Char(string="Nội dung tìm", required=True)
+    # Để trống thì hiện sẵn các đơn mới nhất.
+    query = fields.Char(string="Nội dung tìm")
     # Chỉ có nội dung khi đã bấm tìm mà không có đơn.
     not_found_message = fields.Char(readonly=True)
-    # Còn đơn khớp nhưng không hiện hết.
+    # Còn kết quả nhưng không hiện hết.
     has_more = fields.Boolean(readonly=True)
+    # Danh sách có sẵn, chưa gõ gì.
+    is_default_list = fields.Boolean(readonly=True)
+    item_ids = fields.One2many(
+        "refund.order.lookup.item", "lookup_id", string="Sản phẩm tìm được", readonly=True
+    )
+    # Sản phẩm vừa bấm Xem đơn. Trống nghĩa là đang ở danh sách sản phẩm.
+    viewed_product = fields.Char(string="Đơn có sản phẩm", readonly=True)
     line_ids = fields.One2many(
         "refund.order.lookup.line", "lookup_id", string="Đơn tìm được", readonly=True
     )
@@ -66,27 +87,73 @@ class RefundOrderLookup(models.TransientModel):
             "context": {"dialog_size": "extra-large"},
         }
 
+    @api.model
+    def action_open(self) -> dict[str, object]:
+        """Mở màn hình từ menu, có sẵn các đơn gần đây."""
+        return self.create({}).action_search()
+
     def action_search(self) -> dict[str, object]:
-        """Tìm đơn rồi mở lại chính màn hình này kèm danh sách kết quả."""
+        """Tìm theo mục đang mở rồi mở lại chính màn hình này kèm kết quả."""
         self.ensure_one()
+        if self.matched_by == "product":
+            return self._show_products()
+        reader, session = OdooOrderReader(self.env), self._session()
+        text = (self.query or "").strip()
+        if self.matched_by == "recent":
+            return self._show_orders(list_latest_orders(reader, session))
+        # Lấy dư một đơn để biết còn kết quả chưa hiện hay không.
+        limit = MAX_RESULTS + 1
+        if not text:
+            return self._show_orders(list_latest_orders(reader, session, self.matched_by, limit))
         try:
-            # Lấy dư một đơn để biết còn kết quả chưa hiện hay không.
-            results = search_orders(
-                OdooOrderReader(self.env),
-                self._session(),
-                self.query or "",
-                self.matched_by,
-                limit=MAX_RESULTS + 1,
+            return self._show_orders(
+                search_orders(reader, session, text, self.matched_by, limit=limit)
             )
         except ValidationError as error:
             # Đổi lỗi nghiệp vụ thành thông báo cho người dùng.
             raise UserError(str(error)) from error
 
-        # Xóa kết quả lần trước, ghi kết quả mới (đã che tên).
+    def _show_products(self) -> dict[str, object]:
+        """Hiện các sản phẩm đã bán khớp tên."""
+        products = search_products(
+            OdooOrderReader(self.env), self._session(), self.query or "", limit=MAX_RESULTS + 1
+        )
+        self._show_orders((), found=bool(products))
+        self.write({
+            "has_more": len(products) > MAX_RESULTS,
+            "item_ids": [
+                fields.Command.create({
+                    "product_id": product.product_id,
+                    "name": f"[{product.code}] {product.name}" if product.code else product.name,
+                    "order_count": product.order_count,
+                })
+                for product in products[:MAX_RESULTS]
+            ],
+        })
+        return self._reopen()
+
+    def _show_orders_of(self, item: "RefundOrderLookupItem") -> dict[str, object]:
+        """Hiện các đơn có sản phẩm vừa bấm."""
+        self.ensure_one()
+        name = item.name
+        results = list_orders_of_product(
+            OdooOrderReader(self.env), self._session(), item.product_id, limit=MAX_RESULTS + 1
+        )
+        self._show_orders(results)
+        self.viewed_product = name
+        return self._reopen()
+
+    def _show_orders(
+        self, results: tuple[OrderLookupResult, ...], found: bool = False
+    ) -> dict[str, object]:
+        """Xóa kết quả lần trước, ghi kết quả mới (đã che tên)."""
         self.write({
             "selected_id": False,
             "product_ids": [fields.Command.clear()],
-            "not_found_message": False if results else self._not_found_message(),
+            "item_ids": [fields.Command.clear()],
+            "viewed_product": False,
+            "not_found_message": False if results or found else self._not_found_message(),
+            "is_default_list": not (self.query or "").strip(),
             "has_more": len(results) > MAX_RESULTS,
             "line_ids": [fields.Command.clear()] + [
                 fields.Command.create({
@@ -198,7 +265,9 @@ class RefundOrderLookup(models.TransientModel):
 
     def _not_found_message(self) -> str:
         """Nêu lại nội dung vừa tìm để người dùng tự đối chiếu."""
-        text = self.query.strip()
+        text = (self.query or "").strip()
+        if not text:
+            return "Chưa có đơn nào."
         # Nội dung quá dài thì cắt bớt cho dễ đọc.
         text = text if len(text) <= 40 else f"{text[:40]}..."
         if self.matched_by == "phone":
@@ -206,6 +275,8 @@ class RefundOrderLookup(models.TransientModel):
                 f"Không tìm thấy đơn nào với số điện thoại {text}. "
                 "Kiểm tra lại từng số, có thể gõ nhầm hoặc đảo thứ tự."
             )
+        if self.matched_by == "product":
+            return f"Không có đơn nào bán sản phẩm tên {text}. Kiểm tra lại tên hoặc gõ ngắn hơn."
         label = "mã hóa đơn" if self.matched_by == "invoice" else "mã đơn"
         return f"Không tìm thấy đơn nào với {label} {text}. Kiểm tra lại mã hoặc đổi kiểu tìm."
 
@@ -234,6 +305,23 @@ class RefundOrderLookupLine(models.TransientModel):
         """Bấm Chọn ở một đơn để xem sản phẩm trong đơn."""
         self.ensure_one()
         return self.lookup_id._open_products(self)
+
+
+class RefundOrderLookupItem(models.TransientModel):
+    """Một sản phẩm đã bán trong mục Tên sản phẩm."""
+
+    _name = "refund.order.lookup.item"
+    _description = "Sản phẩm tìm được khi tra cứu đơn"
+
+    lookup_id = fields.Many2one("refund.order.lookup", required=True, ondelete="cascade")
+    product_id = fields.Integer(string="ID sản phẩm", required=True)
+    name = fields.Char(string="Sản phẩm")
+    order_count = fields.Integer(string="Số đơn")
+
+    def action_view_orders(self) -> dict[str, object]:
+        """Bấm Xem đơn để hiện các đơn có sản phẩm này."""
+        self.ensure_one()
+        return self.lookup_id._show_orders_of(self)
 
 
 class RefundOrderLookupProduct(models.TransientModel):

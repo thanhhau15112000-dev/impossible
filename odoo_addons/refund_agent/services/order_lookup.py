@@ -5,6 +5,7 @@ là bản đọc Odoo khi chạy thật hoặc dữ liệu giả khi kiểm th�
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol, get_args
@@ -13,6 +14,7 @@ from .contracts import (
     OrderLookupMatchBy,
     OrderLookupResult,
     OrderSource,
+    PermissionDeniedError,
     SessionContext,
     ValidationError,
 )
@@ -33,6 +35,8 @@ _PHONE_TAIL = re.compile(r"[0-9]{4,8}")
 MIN_CODE_TAIL = 3
 # Số đơn tối đa trả về trong một lần tìm.
 MAX_RESULTS = 50
+# Số đơn ở mục Gần đây.
+RECENT_RESULTS = 5
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,16 @@ class OrderRecord:
     invoice_names: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class ProductMatch:
+    """Một sản phẩm đã từng bán, kèm số đơn có sản phẩm đó."""
+
+    product_id: int
+    code: str
+    name: str
+    order_count: int
+
+
 class OrderReader(Protocol):
     """Nguồn đọc đơn.
 
@@ -61,6 +75,20 @@ class OrderReader(Protocol):
         self, company_id: int, value: str, matched_by: OrderLookupMatchBy, by_tail: bool
     ) -> tuple[OrderRecord, ...]:
         """Trả mọi đơn Sales và POS trong công ty khớp y nguyên, hoặc khớp phần cuối."""
+        ...
+
+    def latest_orders(
+        self, company_id: int, matched_by: OrderLookupMatchBy | None, limit: int
+    ) -> tuple[OrderRecord, ...]:
+        """Trả ít nhất ``limit`` đơn mới nhất nếu có. Chỉ lấy đơn tìm được theo ``matched_by``."""
+        ...
+
+    def find_products(self, company_id: int, text: str, limit: int) -> tuple[ProductMatch, ...]:
+        """Trả sản phẩm đã bán có tên hoặc mã chứa ``text``, trống thì trả tất cả."""
+        ...
+
+    def orders_of_product(self, company_id: int, product_id: int) -> tuple[OrderRecord, ...]:
+        """Trả mọi đơn đã bán có sản phẩm này."""
         ...
 
 
@@ -107,11 +135,59 @@ def search_orders(
         orders = _find_by_phone(reader, session, value)
     else:
         orders = _find_by_code(reader, session, value, matched_by)
-    # Bước 3: lọc lại theo công ty, phòng khi nguồn trả nhầm.
-    orders = [order for order in orders if order.company_id == session.company_id]
-    # Bước 4: đơn mới nhất lên đầu.
-    orders.sort(key=_newest_first)
-    # Bước 5: che tên và trả mọi đơn khớp, không kèm SĐT.
+    # Bước 3: lọc công ty, sắp xếp và che dữ liệu.
+    return _to_results(orders, session, limit, matched_by, value)
+
+
+def list_latest_orders(
+    reader: OrderReader,
+    session: SessionContext,
+    matched_by: OrderLookupMatchBy | None = None,
+    limit: int = RECENT_RESULTS,
+) -> tuple[OrderLookupResult, ...]:
+    """Các đơn mới nhất, để hiện sẵn khi nhân viên chưa gõ gì.
+
+    Có ``matched_by`` thì chỉ lấy đơn tìm được theo kiểu đó, ví dụ ``invoice`` chỉ
+    lấy đơn đã có hóa đơn.
+    """
+    _require_login(session)
+    orders = reader.latest_orders(session.company_id, matched_by, limit)
+    return _to_results(orders, session, limit)
+
+
+def search_products(
+    reader: OrderReader, session: SessionContext, text: str, limit: int = MAX_RESULTS
+) -> tuple[ProductMatch, ...]:
+    """Tìm sản phẩm đã từng bán theo một phần tên hoặc mã."""
+    _require_login(session)
+    cleaned = " ".join(_INVISIBLE.sub("", text).split())
+    return reader.find_products(session.company_id, cleaned, limit)
+
+
+def list_orders_of_product(
+    reader: OrderReader, session: SessionContext, product_id: int, limit: int = MAX_RESULTS
+) -> tuple[OrderLookupResult, ...]:
+    """Các đơn có một sản phẩm, đơn mới nhất đứng trước."""
+    _require_login(session)
+    return _to_results(reader.orders_of_product(session.company_id, product_id), session, limit)
+
+
+def _require_login(session: SessionContext) -> None:
+    """Danh sách có sẵn chỉ dành cho người đã đăng nhập, người lạ không được xem lướt."""
+    if not session.is_authenticated:
+        raise PermissionDeniedError("Cần đăng nhập để xem danh sách đơn.")
+
+
+def _to_results(
+    orders: Iterable[OrderRecord],
+    session: SessionContext,
+    limit: int,
+    matched_by: OrderLookupMatchBy | None = None,
+    value: str = "",
+) -> tuple[OrderLookupResult, ...]:
+    """Chỉ giữ đơn của công ty trong phiên, mới nhất trước, che tên và không kèm SĐT."""
+    # Lọc lại công ty phòng khi nguồn trả nhầm.
+    own = sorted((o for o in orders if o.company_id == session.company_id), key=_newest_first)
     return tuple(
         OrderLookupResult(
             source=order.source,
@@ -123,12 +199,12 @@ def search_orders(
             is_masked=True,
             invoice_names=_matched_invoices_first(order.invoice_names, value, matched_by),
         )
-        for order in orders[:limit]
+        for order in own[:limit]
     )
 
 
 def _matched_invoices_first(
-    names: tuple[str, ...], value: str, matched_by: OrderLookupMatchBy
+    names: tuple[str, ...], value: str, matched_by: OrderLookupMatchBy | None
 ) -> tuple[str, ...]:
     """Đơn có nhiều hóa đơn thì đưa hóa đơn khớp nội dung tìm lên đầu."""
     if matched_by != "invoice":

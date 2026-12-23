@@ -184,6 +184,76 @@ class TestOrderLookup(TransactionCase):
         self.assertEqual(len(lines), 50)
         self.assertTrue(lines.lookup_id.has_more)
 
+    def _lookup(self, matched_by: str, query: str = "") -> Any:
+        lookup = self.env["refund.order.lookup"].with_user(self.staff).create(
+            {"query": query, "matched_by": matched_by}
+        )
+        lookup.action_search()
+        return lookup
+
+    def test_menu_opens_with_recent_orders(self) -> None:
+        """Vừa mở màn hình là có 5 đơn mới nhất của cả hai nguồn."""
+        for day in range(1, 6):
+            self._pos(self.binh, f"T02-MOI{day}", date_order=f"2099-01-0{day} 08:00:00")
+        self.sale.date_order = "2099-01-06 08:00:00"
+        action = self.env["refund.order.lookup"].with_user(self.staff).action_open()
+        lookup = self.env["refund.order.lookup"].browse(action["res_id"])
+        self.assertEqual(lookup.matched_by, "recent")
+        self.assertEqual(
+            lookup.line_ids.mapped("order_name"),
+            ["T02-SO001", "T02-MOI5", "T02-MOI4", "T02-MOI3", "T02-MOI2"],
+        )
+        self.assertFalse(lookup.has_more)
+
+    def test_empty_query_lists_orders_of_that_kind(self) -> None:
+        """Chưa gõ gì: mục hóa đơn chỉ có đơn đã xuất hóa đơn, mục SĐT chỉ có khách có SĐT."""
+        self.sale.date_order = "2099-01-06 08:00:00"
+        no_phone = self.env["res.partner"].create({"name": "Khách lẻ"})
+        self._pos(no_phone, "T02-LE", date_order="2099-01-07 08:00:00")
+        self.assertEqual(self._lookup("order_code").line_ids[0].order_name, "T02-LE")
+        self.assertEqual(self._lookup("phone").line_ids[0].order_name, "T02-SO001")
+        self.assertNotIn("T02-SO001", self._lookup("invoice").line_ids.mapped("order_name"))
+        self.sale._create_invoices().action_post()
+        lookup = self._lookup("invoice", "   ")
+        self.assertEqual(lookup.line_ids[0].order_name, "T02-SO001")
+        self.assertTrue(lookup.is_default_list)
+        self.assertTrue(all(lookup.line_ids.mapped("invoice_names")))
+
+    def test_product_name_lists_products_then_orders(self) -> None:
+        """Tìm một phần tên ra sản phẩm đã bán, bấm Xem đơn ra đơn có sản phẩm đó."""
+        self.product.write({"name": "Chuột T02 100%", "default_code": "T02-SP"})
+        self.env["product.product"].create({"name": "Chuột T02 chưa bán"})
+        self.env["pos.order.line"].create({
+            "order_id": self.pos.id, "product_id": self.product.id, "qty": 1,
+            "price_unit": 450000, "price_subtotal": 450000, "price_subtotal_incl": 450000,
+        })
+        # Báo giá chưa phải đơn đã bán nên không tính.
+        self._sale(self.binh, "T02-QUOTE")
+        for query in ("t02 100", "T02-SP", "100%"):
+            with self.subTest(query=query):
+                items = self._lookup("product", query).item_ids
+                self.assertEqual(
+                    [(i.name, i.order_count) for i in items], [("[T02-SP] Chuột T02 100%", 2)]
+                )
+        self.assertFalse(self._lookup("product", "T02_100").item_ids)
+        lookup = items.lookup_id
+        items.action_view_orders()
+        self.assertEqual(lookup.line_ids.mapped("order_name"), ["T02-POS001", "T02-SO001"])
+        self.assertEqual(lookup.viewed_product, "[T02-SP] Chuột T02 100%")
+        # Quay lại thì hiện danh sách sản phẩm như trước.
+        lookup.action_search()
+        self.assertEqual(len(lookup.item_ids), 1)
+        self.assertFalse(lookup.line_ids or lookup.viewed_product)
+
+    def test_changing_tab_clears_old_results(self) -> None:
+        """Từ mục sản phẩm sang mục khác thì không còn danh sách sản phẩm."""
+        lookup = self._lookup("product")
+        self.assertTrue(lookup.item_ids)
+        lookup.write({"matched_by": "recent", "query": False})
+        lookup.action_search()
+        self.assertTrue(lookup.line_ids)
+        self.assertFalse(lookup.item_ids)
+
     def test_private_data_is_masked(self) -> None:
         """Kết quả chỉ có tên đã che, không có tên thật và SĐT."""
         lines = self._search("0901234567", "phone")
@@ -235,6 +305,7 @@ class TestOrderLookup(TransactionCase):
             ("4576", "phone", "số điện thoại 4576"),
             ("999999", "invoice", "mã hóa đơn 999999"),
             ("999999", "order_code", "mã đơn 999999"),
+            ("không có hàng này", "product", "sản phẩm tên không có hàng này"),
         ):
             with self.subTest(query=query, matched_by=matched_by):
                 lookup = self.env["refund.order.lookup"].with_user(self.staff).create(
@@ -287,5 +358,8 @@ class TestOrderLookup(TransactionCase):
             groups="base.group_user,refund_agent.group_refund_intake",
         )
         for user in (outsider, intake_only):
-            with self.subTest(user=user.login), self.assertRaises(AccessError):
-                self._search("T02-SO001", "order_code", user)
+            with self.subTest(user=user.login):
+                with self.assertRaises(AccessError):
+                    self._search("T02-SO001", "order_code", user)
+                with self.assertRaises(AccessError):
+                    self.env["refund.order.lookup"].with_user(user).action_open()
