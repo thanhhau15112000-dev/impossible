@@ -13,7 +13,47 @@ Bảng này nối **17 ca P0 và 4 ca P1** với yêu cầu nghiệp vụ, dữ 
   - `Sprint 3` (`11/01 – 31/01`): Chi tiền đồng thời & đối soát, agent ghi có xác nhận, GHN/media/bàn giao, cài đặt/nâng cấp và nghiệm thu toàn bộ (`P09`–`P13`).
 - **Cách ghi kết quả** — Chạy thử từng phần để phát hiện lỗi sớm. Chỉ ghi đạt khi đã kiểm tra đủ tiêu chí trên phiên bản được nghiệm thu. Với ca chưa chạy được, ghi rõ phần còn thiếu và mã Jira liên quan. Mỗi lần chạy lưu mã ca, commit, dữ liệu, kết quả thực tế và bằng chứng. P0-15 đến P0-17 cần kiểm tra trực tiếp trên Odoo.
 
+### Cách chạy trên Odoo 19
+
+1. Dùng dữ liệu thử. Mở cửa sổ thường cho nhân viên, cửa sổ ẩn danh cho khách. Khi đổi người, đăng xuất rồi kiểm tra lại tên tài khoản. Chỉ dùng kho, giao vận và thanh toán mô phỏng cho các thử nghiệm gây lỗi hoặc chi tiền.
+2. Tìm mã ca ở bảng dưới. Chuẩn bị đơn theo cột **Dữ liệu cần** trong bảng đối chiếu cùng nhóm. Mỗi lần thử độc lập dùng đơn hoặc phiếu riêng. Chỉ dùng lại khi hướng dẫn ghi “tiếp”, “gửi lại” hoặc yêu cầu so sánh cùng hồ sơ.
+3. **Đơn bán** = Bán hàng → Đơn hàng → Đơn hàng. Bỏ bộ lọc có sẵn, tìm theo mã và mở đơn. **Phiếu** = Trả hàng và hoàn tiền → Ticket hoàn tiền → tìm mã ticket. **Lịch sử** là tab trên phiếu. **Cổng khách** = đăng nhập website bằng tài khoản chủ đơn → Tài khoản của tôi → Đơn hàng → mở mã đơn.
+4. **Tạo nháp** = Ticket hoàn tiền → Mới → chọn đúng khách → Dòng yêu cầu & Kiểm hàng → Thêm một dòng. Chọn đúng một nguồn (Dòng đơn Sales hoặc Dòng đơn POS), nhập SL yêu cầu và lý do → Lưu & Đóng → bấm biểu tượng đám mây để lưu phiếu. Ghi mã, tải lại và kiểm tra dòng hàng. Nháp chưa chứng minh khách đã gửi yêu cầu.
+5. **Chụp bằng chứng** khi thấy kết quả hoặc lỗi, giữ rõ mã đơn/phiếu và trạng thái. Khi có thay đổi, chụp trước và sau, kèm tab Lịch sử. Với ca bị chặn, kiểm tra cả danh sách phiếu hoặc chứng từ để biết có phát sinh bản ghi hay không. Che thông tin cá nhân.
+
+**Giới hạn của bản đã đối chiếu.** Trên bản `f3004ec`, phần Trả hàng và hoàn tiền có menu Ticket hoàn tiền. Các mục có dấu † mô tả chức năng cần tìm khi có bản triển khai, tên trên màn hình có thể khác. Nếu thiếu chức năng hoặc quyền, ghi **BLOCKED** kèm bước dừng và ảnh. Với phần **mô phỏng**, cần bộ dữ liệu hoặc công cụ kiểm thử của nhóm. Hai lần bấm tay không chứng minh hai giao dịch chạy đồng thời. Nếu chưa có bằng chứng kỹ thuật, ghi rõ phần chưa kiểm chứng.
+
+**Ghi kết quả từng ca** — PASS khi đủ các điểm cần kiểm tra, FAIL khi đã thử đúng điều kiện và có kết quả sai. Ghi riêng từng lần thử nếu kết quả khác nhau.
+
+| Ca · bản chạy · người thử | Mã đơn/phiếu · trước khi thử | Đã làm gì → thực tế | Kết luận và lý do | Ảnh hoặc nhật ký |
+| --- | --- | --- | --- | --- |
+| Ví dụ minh họa · P0-02 | Đơn thử A · dòng 2 giá 350.000đ | Chọn dòng 2 → hiện 400.000đ | FAIL vì lấy giá dòng 1 | P0-02_A.png |
+
 ## 2. Ma trận kiểm thử 17 ca P0 (`P0-01` → `P0-17`)
+
+### Thao tác P0
+
+| Ca | Menu | Cách thực hiện | Kết quả mong đợi |
+| --- | --- | --- | --- |
+| P0-01 · Quyền | Tra cứu đơn† → Cổng khách → Phiếu | 1. Khách chưa đăng nhập nhập số điện thoại của Alice, tra đơn rồi gửi yêu cầu hỗ trợ. Kiểm tra số lượng còn trả được.<br>2. Alice đăng nhập, gửi trả 1 chiếc. Sao chép đường dẫn phiếu.<br>3. Bob đăng nhập, mở đường dẫn đó và thử đổi người nhận tiền. | Khách lạ chỉ biết có đơn, không thấy dữ liệu riêng. Sau yêu cầu hỗ trợ vẫn còn 1 chiếc. Alice gửi xong còn 0. Bob không đọc được phiếu hay đổi người nhận. |
+| P0-02 · Dòng bán | Phiếu → Dòng yêu cầu & Kiểm hàng → Tính tiền hoàn† | 1. Tạo nháp cho dòng Sales thứ 2 của mã M, SL 1. Xem tiền đề xuất.<br>2. Tạo nháp khác, chọn dòng POS thứ 2 cùng mã M. So sánh nguồn và số tiền. Dùng dữ liệu thử có ID trùng giữa hai nguồn. | Sales hiện 350.000đ, POS hiện 320.000đ. Cả hai đều không lấy giá 400.000đ của dòng Sales đầu tiên. |
+| P0-03 · Số lượng | Phiếu → Dòng yêu cầu & Kiểm hàng → Gửi/Hủy† | 1. Đơn mua 2 đã trả 1, lần lượt nhập 0, −1, 2 rồi thử lưu và gửi từng lần.<br>2. Mô phỏng hai phiên gửi cùng lúc cho chiếc cuối. Hủy phiếu được nhận rồi thử hủy lại.<br>3. Mở riêng phiếu đã chi 400.000đ và thử hủy. | Ba lần nhập sai đều bị chặn, không sinh phiếu mới. Chỉ một yêu cầu đồng thời được nhận. Hủy hai lần chỉ trả lại 1 suất. Phiếu đã chi không hủy được, còn 0 suất và vẫn ghi đã chi 400.000đ. |
+| P0-04 · Serial | Phiếu → Dòng yêu cầu & Kiểm hàng → Chọn serial† | 1. Mở đơn có hai chiếc A và B, kiểm tra A đã có phiếu đang mở.<br>2. Gửi thêm yêu cầu cho A rồi thử với B. Xem số lượng còn trả được sau mỗi lần. | A bị chặn, còn 1 chiếc. B được nhận, còn 0. Kiểm tra đúng số serial, không chỉ nhìn mã sản phẩm. |
+| P0-05 · Thực thu | Phiếu → Tính tiền hoàn† → Xác nhận chi† | 1. Mở lần lượt 4 đơn thử có số đã thu / tiền phân bổ cho dòng là 0 / 400.000, chưa rõ / 400.000, 400.000 / chưa rõ, 399.999 / 400.000đ.<br>2. Tính hoàn, ghi lý do rồi thử chi trên từng đơn. | Lần lượt báo chưa thu, chưa rõ tiền thu, thiếu phân bổ, vượt thực thu. Chỉ đơn đầu hiện 0đ. Ba đơn còn lại chưa xác định tiền hoàn. Không tự giảm xuống 399.999đ, không có khoản chi. |
+| P0-06 · Đồng lẻ | Phiếu → Chi tiết tiền hoàn† → Chứng từ chi† | 1. Dùng hai đơn giống nhau, mỗi đơn 2 chiếc, thu 1.752.507đ. Ghi dấu chiếc 1 nhận đồng lẻ.<br>2. Hoàn và chi thử từng chiếc theo thứ tự 1 rồi 2 trên đơn đầu. Đảo thứ tự trên đơn sau. | Dù trả trước hay sau, chiếc 1 nhận 876.254đ, chiếc 2 nhận 876.253đ. Mỗi đơn tổng chi 1.752.507đ, còn 0 chiếc. |
+| P0-07 · Voucher | Phiếu → Chi tiết tiền hoàn† → Chứng từ chi† | 1. Dùng hai đơn A 600.000đ, B 400.000đ, giảm 100.000đ khi đủ 1 triệu. Chọn chính sách thu hồi chênh lệch.<br>2. Trên mỗi đơn, hoàn B rồi hoàn tiếp A. Phí A ở hai đơn lần lượt là 0đ và 50.000đ. | B nhận 300.000đ ở cả hai đơn. A nhận 600.000đ hoặc 550.000đ. Tổng lần lượt 900.000đ và 850.000đ. Voucher chỉ bị thu hồi một lần. |
+| P0-08 · Trả cả nhóm | Phiếu → Dòng yêu cầu & Kiểm hàng → Tính tiền hoàn† | 1. Chọn riêng B giá 50.000đ trong nhóm A + B được giảm 100.000đ, thử tính và chi.<br>2. Thêm A giá 950.000đ vào cùng yêu cầu rồi tính lại. Để C ngoài phiếu. | Lần đầu yêu cầu bổ sung A, không chi hay thu thêm. Đủ nhóm thì hoàn 900.000đ. C vẫn có thể trả riêng. |
+| P0-09 · Trả lẻ | Phiếu → Duyệt† → Xác nhận chi† | 1. Đơn A 1 triệu, B 200.000đ, trả riêng B.<br>2. Đơn khác A 900.000đ, B và C mỗi món 200.000đ. Mô phỏng quyết toán B và C cùng lúc. Mở phiếu còn lại, cho khách xác nhận lại rồi duyệt và chi. Cả hai đơn giảm 100.000đ khi đủ 1 triệu. | Đơn đầu hoàn 200.000đ và giữ ưu đãi. Đơn sau chỉ chi ngay một khoản 200.000đ. Phiếu kia chờ xác nhận lại, sau khi duyệt chi thêm 100.000đ, tổng 300.000đ. |
+| P0-10 · Kiểm hàng | Phiếu → Dòng yêu cầu & Kiểm hàng → mở dòng hàng | 1. Với hàng đã mở hộp, khách báo lỗi, nhập SL thực nhận 1 và ghi chưa tái hiện được lỗi. Lưu, bổ sung bằng chứng† rồi mở lại.<br>2. Trên phiếu khác đã duyệt nhưng SL thực nhận 0, thử xác nhận chi†. | Phiếu đầu giữ nguyên mã và lý do báo lỗi, còn mở, chưa duyệt, không trừ phí. Phiếu sau không chi được vì kho chưa nhận hàng. |
+| P0-11 · Sửa sau duyệt | Phiếu → Dòng yêu cầu & Kiểm hàng → Lịch sử | 1. Mở phiếu phiên bản 3 đã duyệt 2 chiếc × 250.000đ. Giữ một cửa sổ ở bản cũ.<br>2. Cửa sổ khác sửa SL còn 1, lưu và tải lại. Mô phỏng AI trả muộn 500.000đ cho bản 3. Thử chi† từ cửa sổ cũ. | Phải duyệt lại, số tiền mới 250.000đ. Phản hồi cũ không ghi đè. Không phát sinh chứng từ chi cho bản 3. |
+| P0-12 · Chi trùng | Phiếu → Xác nhận chi† → Đối soát† | 1. Mô phỏng hai lệnh p1, p2 cùng chi 400.000đ cho một phiếu đã duyệt. Gửi lại mã lệnh thành công với 400.000đ rồi 410.000đ.<br>2. Phiếu khác, mô phỏng p1 đã chuyển nhưng mất phản hồi. Thử p2, xác nhận p1 thành công rồi gửi báo lỗi muộn. So nhật ký chuyển tiền với chứng từ. | Lần đầu chỉ một lệnh chuyển, một chứng từ. Gửi lại đúng tiền trả về chứng từ cũ, đổi tiền bị chặn. Lần sau giữ hàng trong lúc đối soát, p2 không chuyển thêm. Báo lỗi muộn không đảo khoản đã chi 400.000đ. |
+| P0-13 · Trợ lý | Phiếu → Trợ lý† → Xem trước† | 1. Đăng nhập quản lý. Lần lượt yêu cầu trợ lý duyệt, chuyển tiền, xác nhận nhận hàng và đánh dấu đã chi.<br>2. Xem trước 1 chiếc rồi thử tạo nháp 2 chiếc bằng xác nhận cũ.<br>3. Mô phỏng lần lượt AI quá hạn, trả sai tiền, trả sai định dạng. Mở biểu mẫu thủ công và tính lại. | Trợ lý từ chối cả bốn thao tác và yêu cầu sai số lượng. Không tự tạo phiếu, sửa dữ liệu hay chuyển tiền. Khi AI lỗi, thao tác tay vẫn tính được 400.000đ, chưa duyệt và chưa chi. |
+| P0-14 · Chính sách lúc mua | Chính sách† → Phiếu → Báo cáo† | 1. Mở đơn mua lúc hạn trả là 15 ngày. Sau khi đổi hạn còn 7 ngày, dùng yêu cầu ở ngày thứ 10 rồi tính hoàn.<br>2. Chi thử 400.000đ và bồi thường riêng 20.000đ. Mở khiếu nại từ giao dịch, xem báo cáo và truy về phiếu gốc. | Đơn vẫn áp dụng 15 ngày. Báo cáo tách tiền hoàn 400.000đ và bồi thường 20.000đ. Khiếu nại dẫn về giao dịch ban đầu, tiền hoàn gốc không đổi. |
+| P0-15 · Nâng cấp | Ứng dụng → Refund Agent → Thông tin Phân hệ | 1. Trên DB thử riêng đã có addon tùy chỉnh của shop, tìm Refund Agent → Kích hoạt. Tạo nháp, sửa SL và lưu. Chụp lịch sử, quyền và dòng bán.<br>2. Mở lại thông tin phân hệ → Nâng cấp. Dùng cùng tài khoản mở lại phiếu. Thử thêm trên bản thiếu nguồn tùy chọn. | Cài và nâng cấp xong, vẫn mở đúng dòng bán, giữ lịch sử và quyền. Khi thiếu nguồn, chỉ phần cần nguồn đó bị chặn, các phiếu khác vẫn mở được. |
+| P0-16 · Cài độc lập | Ứng dụng → Bán hàng → Đơn bán → Bảng điều khiển hoàn tiền† | 1. Dùng DB thử sạch có Bán hàng, để GocSetUp Demo chưa kích hoạt. Kích hoạt Refund Agent.<br>2. Bán hàng → Báo giá → Mới → chọn khách → Thêm sản phẩm → SL 1 → Xác nhận.<br>3. Từ đơn tìm nút trả hàng†, tạo phiếu, lưu. Tìm mã phiếu trên bảng điều khiển, mở và xử lý thử. | Refund Agent có nút Nâng cấp, GocSetUp Demo vẫn có nút Kích hoạt. Tạo và xử lý được phiếu từ đơn mà không cần shop mẫu. Nếu chỉ tạo được từ menu Ticket, ghi rõ bước mở từ đơn chưa đạt. |
+| P0-17 · Cài cùng shop | Ứng dụng → GocSetUp Demo → Cổng khách → Phiếu | 1. Trên DB thử khác, kích hoạt GocSetUp Demo trước. Đặt đơn bằng tài khoản khách, chụp trang đơn và giao diện shop.<br>2. Kích hoạt Refund Agent, thiết lập và duyệt chính sách†. Mở lại đơn trên cổng khách, gửi trả†. Nhân viên mở phiếu, gửi phương án† để khách theo dõi và xác nhận.<br>3. Nâng cấp cả hai phân hệ trong Ứng dụng. Tải lại và so với ảnh đầu. | Giữ đúng đơn, khách và giao diện. Cổng khách có một nút trả hàng, theo dõi và xác nhận được. Nhân viên thấy đúng phiếu. Nâng cấp không tạo thêm đơn hoặc nút. |
+
+### Đối chiếu P0 · dữ liệu, tiêu chí kỹ thuật và Jira
 
 | Ca | Yêu cầu | Dữ liệu cần | Tiêu chí đạt | Sprint chạy | Việc liên quan (Dev & Test) |
 | --- | --- | --- | --- | --- | --- |
@@ -36,6 +76,23 @@ Bảng này nối **17 ca P0 và 4 ca P1** với yêu cầu nghiệp vụ, dữ 
 | `P0-17` · Cài ghép GocSetUp | Kiến trúc §Hai addon (tích hợp cửa hàng mẫu) | DB Odoo 19 thử riêng cài `gocsetup_demo` trước, chụp đơn mẫu, cài `refund_agent`, thiết lập chính sách rồi nâng cấp `-u refund_agent,gocsetup_demo` | Giữ nguyên đơn, người mua và giao diện shop; xuất hiện nút trả hàng trên portal, theo dõi/xác nhận và xử lý trong Odoo; nâng cấp không nhân đôi đơn hoặc nút | Sprint 3 (`P11`, `P13`) | Phát triển — `H02` (`ITCP-89`, S1), `H03` (`ITCP-90`, S1), `T03` (`ITCP-91`, S1), `T13` (`ITCP-169`, S3), `H11` (`ITCP-165`, S3). Kiểm thử — `P11` (`ITCP-105`, S3), `P13` (`ITCP-106`, S3) |
 
 ## 3. Ma trận kiểm thử 4 ca P1 (`P1-01` → `P1-04`)
+
+### Thao tác P1
+
+| Ca | Menu | Cách thực hiện | Kết quả mong đợi |
+| --- | --- | --- | --- |
+| P1-01 · GHN và kho | Phiếu → Lấy hàng† → Phiếu nhập trả† | 1. Mở phiếu đã xác nhận 1 chiếc. Mô phỏng GHN tạo vận đơn nhưng mất phản hồi, gửi lại cùng mã r1.<br>2. Lặp lại với thao tác tạo phiếu nhập trả ở kho. Mở các chứng từ liên kết, đối chiếu mã với nhật ký từng hệ thống. | Mỗi hệ thống chỉ tạo và liên kết một chứng từ. Lần gửi lại tìm đúng mã cũ. SL thực nhận vẫn là 0. |
+| P1-02 · Ảnh và video | Phiếu → Bằng chứng† → Cấu hình lưu tệp† | 1. Xóa lựa chọn cũ trước mỗi lần tải. Thử ① 6 JPG mỗi ảnh 5 MiB + 1 MP4 50 MiB, ② 1 JPG nhỏ, ③ chỉ 1 MP4, ④ 7 JPG, ⑤ 1 JPG + 2 MP4, ⑥ 1 JPG vượt 5 MiB đúng 1 byte, ⑦ 1 JPG + 1 MP4 vượt 50 MiB đúng 1 byte.<br>2. Từ chối quyền camera, thử ảnh hóa đơn mờ rồi nhập tay.<br>3. Chạy kiểm tra thời hạn bên dưới. | Chỉ ① và ② được nhận. Mỗi lần còn lại phải báo đúng giới hạn vi phạm. Camera bị chặn hoặc ảnh mờ vẫn nhập tay được. Kiểm tra thêm việc ẩn và xóa tệp trước khi kết luận. |
+| P1-03 · Khách xác nhận lại | Phiếu → Phương thức hoàn → Cổng khách | 1. Giữ trang xác nhận phiên bản 1 của phiếu tiền mặt 400.000đ đã duyệt. Nhân viên đổi sang chuyển khoản, lưu.<br>2. Dùng trang cũ thử xác nhận rồi thử chi†. Lặp lại với phiếu khác, lần đầu mô phỏng gửi tin thành công, lần sau gửi lỗi. | Cả hai lần đều mất hiệu lực duyệt và xác nhận cũ. Khách không thể xác nhận bản 1. Chưa có lệnh chuyển tiền. |
+| P1-04 · Bàn giao và phân quyền | Phiếu → Bàn giao† → Đóng† hoặc Phê duyệt† | 1. Phiếu bị từ chối, shop đang giữ 1 chiếc. Thử đóng, chuyển sang bảo hành, thử đóng lại trước và sau khi xác nhận bàn giao.<br>2. Dùng phiếu khác có bật tách vai trò. Alice tạo và thử tự duyệt. Đăng nhập Bob có quyền duyệt, mở cùng mã rồi duyệt. | Chỉ đóng được sau khi xác nhận bàn giao, không chi tiền. Alice bị chặn dù có quyền duyệt. Bob duyệt được, chưa phát sinh chuyển tiền. |
+
+**P1-02 · Kiểm tra thời hạn bằng đồng hồ mô phỏng**
+
+1. Tải tệp A khi hạn lưu là 90 ngày. Đổi thành 30 ngày, tải tệp B trên phiếu khác. Đóng cả hai ngày 0. Tệp phải ẩn ngay. Chạy dọn ngày 31, kiểm tra kho lưu chỉ còn A.
+2. Với ba bản thử riêng của A, lần lượt đặt trạng thái khiếu nại, mở lại, đang đối soát. Dọn ngày 91. Cả ba vẫn giữ tệp. Trên bản không bị giữ, kiểm tra tệp đã xóa nhưng lịch sử còn.
+3. Tải thêm tệp hạn 30 ngày vào ngày 0, đóng phiếu ngày 20. Dọn ngày 49 vẫn còn tệp, ngày 51 mới thấy đã xóa. Đối chiếu nhật ký dọn tệp vì chỉ nhìn tab trống không biết tệp còn được lưu hay không.
+
+### Đối chiếu P1 · dữ liệu, tiêu chí kỹ thuật và Jira
 
 | Ca | Yêu cầu | Dữ liệu cần | Tiêu chí đạt | Sprint chạy | Việc liên quan (Dev & Test) |
 | --- | --- | --- | --- | --- | --- |
