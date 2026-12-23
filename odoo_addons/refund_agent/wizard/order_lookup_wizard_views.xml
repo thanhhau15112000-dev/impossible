@@ -1,0 +1,88 @@
+<odoo>
+    <!-- Màn hình: ô nhập ở trên, danh sách đơn ở dưới -->
+    <record id="refund_order_lookup_view_form" model="ir.ui.view">
+        <field name="name">refund.order.lookup.form</field>
+        <field name="model">refund.order.lookup</field>
+        <field name="arch" type="xml">
+            <form string="Tra cứu đơn">
+                <!-- Bước 1: tìm đơn. Ẩn đi khi đã chọn đơn cho gọn -->
+                <group invisible="selected_id">
+                    <field name="matched_by" widget="radio" options="{'horizontal': true}"/>
+                    <!-- Nhấn Enter trong ô này cũng tìm như bấm nút Tìm -->
+                    <field name="query" placeholder="Nhập các số cuối hoặc nhập đầy đủ"
+                           widget="refund_search_char" options="{'action': 'action_search'}"/>
+                    <field name="has_more" invisible="1"/>
+                    <field name="selected_id" invisible="1"/>
+                </group>
+                <p class="text-muted" invisible="matched_by == 'phone' or selected_id">
+                    Nhập ít nhất 3 ký tự cuối của mã, ví dụ 011 để tìm mã kết thúc bằng 011.
+                </p>
+                <p class="text-muted" invisible="matched_by != 'phone' or selected_id">
+                    Nhập ít nhất 4 số cuối, ví dụ 4567 để tìm số 0901234567.
+                </p>
+                <div class="alert alert-info" role="alert" invisible="not not_found_message">
+                    <field name="not_found_message" nolabel="1"/>
+                </div>
+                <div class="alert alert-warning" role="alert" invisible="not has_more or selected_id">
+                    Có nhiều đơn khớp, chỉ hiện 50 đơn mới nhất. Nhập thêm số để thu hẹp.
+                </div>
+                <field name="line_ids" nolabel="1" invisible="not line_ids or selected_id">
+                    <list create="0" edit="0" delete="0" no_open="1">
+                        <field name="source" widget="badge"/>
+                        <field name="order_name"/>
+                        <field name="invoice_names"/>
+                        <field name="purchased_at"/>
+                        <field name="masked_customer"/>
+                        <button name="action_select" type="object" string="Chọn" class="btn-link"/>
+                    </list>
+                </field>
+                <!-- Bước 2: chọn sản phẩm cần trả trong đơn -->
+                <div invisible="not selected_id">
+                    <h3>
+                        Đơn <field name="selected_name" class="oe_inline"/>
+                        <field name="selected_source" widget="badge" class="ms-2"/>
+                        <span class="badge text-bg-warning ms-2">Chưa xác minh</span>
+                    </h3>
+                    <p class="text-muted">
+                        Khách <field name="selected_customer" class="oe_inline"/>.
+                        Tick sản phẩm cần trả, mỗi sản phẩm sẽ thành một Ticket nháp.
+                    </p>
+                    <field name="product_ids" nolabel="1">
+                        <list create="0" delete="0" editable="bottom" decoration-muted="available_qty == 0">
+                            <field name="order_line_id" column_invisible="1"/>
+                            <field name="chosen" width="55px" readonly="available_qty == 0"/>
+                            <field name="product_code" width="70px"/>
+                            <field name="product_name" width="230px"/>
+                            <field name="paid_amount" width="110px"/>
+                            <field name="ordered_qty" width="70px"/>
+                            <field name="returned_qty" width="85px" optional="hide"/>
+                            <field name="held_qty" width="95px" optional="hide"/>
+                            <field name="available_qty" width="90px"/>
+                            <field name="return_qty" width="65px" readonly="not chosen"/>
+                            <field name="reason_code" width="140px" readonly="not chosen"/>
+                            <field name="customer_note" readonly="not chosen"/>
+                        </list>
+                    </field>
+                </div>
+                <footer>
+                    <button name="action_create_tickets" type="object" string="Tạo Ticket" class="btn-primary" invisible="not selected_id" data-hotkey="s"/>
+                    <button name="action_back" type="object" string="Quay lại danh sách đơn" class="btn-secondary" invisible="not selected_id"/>
+                    <button name="action_search" type="object" string="Tìm" class="btn-primary" invisible="selected_id" data-hotkey="q"/>
+                    <button special="cancel" string="Đóng" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="refund_order_lookup_action" model="ir.actions.act_window">
+        <field name="name">Tra cứu đơn</field>
+        <field name="res_model">refund.order.lookup</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="context">{'dialog_size': 'extra-large'}</field>
+    </record>
+
+    <!-- Chỉ nhóm Tiếp nhận thấy menu này -->
+    <menuitem id="menu_refund_order_lookup" name="Tra cứu đơn" parent="menu_refund_root"
+              action="refund_order_lookup_action" groups="group_refund_intake" sequence="20"/>
+</odoo>

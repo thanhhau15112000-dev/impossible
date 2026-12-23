@@ -236,6 +236,8 @@ class OrderLookupResult:
     masked_customer: str | None
     matched_by: OrderLookupMatchBy
     is_masked: bool
+    # Mã các hóa đơn của đơn, để người dùng đối chiếu. Trống nếu đơn chưa có hóa đơn.
+    invoice_names: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require_utc("purchased_at", self.purchased_at)

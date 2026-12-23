@@ -12,7 +12,11 @@
         "data/ir_sequence.xml",
         "views/refund_case_views.xml",
         "views/menus.xml",
+        "wizard/order_lookup_wizard_views.xml",
     ],
+    "assets": {
+        "web.assets_backend": ["refund_agent/static/src/**/*"],
+    },
     "installable": True,
     "application": True,
 }

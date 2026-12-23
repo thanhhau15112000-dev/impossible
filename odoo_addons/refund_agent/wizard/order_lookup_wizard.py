@@ -1,0 +1,261 @@
+"""Màn hình tra cứu đơn cho nhân viên tiếp nhận (T02.2)."""
+
+from odoo import fields, models
+from odoo.exceptions import UserError
+
+from ..services import refund_services
+from ..services.contracts import (
+    NotFoundError,
+    OrderLineData,
+    OrderLineRef,
+    PermissionDeniedError,
+    SessionContext,
+    ValidationError,
+)
+from ..services.odoo_order_reader import OdooOrderReader
+from ..services.order_lookup import MAX_RESULTS, search_orders
+from ..services.ticket_intake import ReturnChoice, available_quantity, check_choices
+
+
+class RefundOrderLookup(models.TransientModel):
+    """Ô nhập và danh sách đơn tìm được. Dữ liệu tạm, Odoo tự dọn."""
+
+    _name = "refund.order.lookup"
+    _description = "Tra cứu đơn hàng"
+
+    matched_by = fields.Selection(
+        [("order_code", "Mã đơn"), ("invoice", "Mã hóa đơn"), ("phone", "Số điện thoại")],
+        string="Tìm theo",
+        required=True,
+        default="order_code",
+    )
+    query = fields.Char(string="Nội dung tìm", required=True)
+    # Chỉ có nội dung khi đã bấm tìm mà không có đơn.
+    not_found_message = fields.Char(readonly=True)
+    # Còn đơn khớp nhưng không hiện hết.
+    has_more = fields.Boolean(readonly=True)
+    line_ids = fields.One2many(
+        "refund.order.lookup.line", "lookup_id", string="Đơn tìm được", readonly=True
+    )
+    # Đơn đang được chọn để lấy sản phẩm. Trống nghĩa là đang ở bước tìm đơn.
+    selected_id = fields.Many2one(
+        "refund.order.lookup.line", string="Đơn đã chọn", readonly=True, ondelete="set null"
+    )
+    selected_name = fields.Char(related="selected_id.order_name", string="Mã đơn đã chọn")
+    selected_source = fields.Selection(related="selected_id.source", string="Nguồn đơn")
+    selected_customer = fields.Char(related="selected_id.masked_customer", string="Khách hàng")
+    product_ids = fields.One2many(
+        "refund.order.lookup.product", "lookup_id", string="Sản phẩm trong đơn"
+    )
+
+    def _session(self) -> SessionContext:
+        """Người dùng và công ty lấy từ phiên Odoo, không lấy từ ô nhập."""
+        return SessionContext(
+            user_id=self.env.uid, company_id=self.env.company.id, is_authenticated=True
+        )
+
+    def _reopen(self) -> dict[str, object]:
+        """Mở lại chính màn hình này để hiện dữ liệu mới."""
+        return {
+            "type": "ir.actions.act_window",
+            "name": "Tra cứu đơn",
+            "res_model": self._name,
+            "res_id": self.id,
+            "view_mode": "form",
+            "target": "new",
+            "context": {"dialog_size": "extra-large"},
+        }
+
+    def action_search(self) -> dict[str, object]:
+        """Tìm đơn rồi mở lại chính màn hình này kèm danh sách kết quả."""
+        self.ensure_one()
+        try:
+            # Lấy dư một đơn để biết còn kết quả chưa hiện hay không.
+            results = search_orders(
+                OdooOrderReader(self.env),
+                self._session(),
+                self.query or "",
+                self.matched_by,
+                limit=MAX_RESULTS + 1,
+            )
+        except ValidationError as error:
+            # Đổi lỗi nghiệp vụ thành thông báo cho người dùng.
+            raise UserError(str(error)) from error
+
+        # Xóa kết quả lần trước, ghi kết quả mới (đã che tên).
+        self.write({
+            "selected_id": False,
+            "product_ids": [fields.Command.clear()],
+            "not_found_message": False if results else self._not_found_message(),
+            "has_more": len(results) > MAX_RESULTS,
+            "line_ids": [fields.Command.clear()] + [
+                fields.Command.create({
+                    "source": result.source,
+                    "order_id": result.order_id,
+                    "order_name": result.order_name,
+                    "invoice_names": ", ".join(result.invoice_names),
+                    # Odoo chỉ nhận giờ UTC không gắn múi giờ.
+                    "purchased_at": result.purchased_at
+                    and result.purchased_at.replace(tzinfo=None),
+                    "masked_customer": result.masked_customer,
+                })
+                for result in results[:MAX_RESULTS]
+            ],
+        })
+        return self._reopen()
+
+    def _read_products(self, order: "RefundOrderLookupLine") -> tuple[OrderLineData, ...]:
+        """Đọc sản phẩm của đơn qua dịch vụ H05-A, đổi lỗi thành thông báo dễ hiểu."""
+        try:
+            return refund_services.read_order_lines(
+                self._session(), order.source, order.order_id
+            )
+        except NotImplementedError as error:
+            raise UserError("Chức năng đọc sản phẩm trong đơn (H05-A) chưa sẵn sàng.") from error
+        except (NotFoundError, PermissionDeniedError) as error:
+            # Không nói rõ là thiếu quyền hay không có đơn, để không lộ thông tin.
+            raise UserError("Không mở được đơn này. Hãy tìm lại đơn.") from error
+
+    def _open_products(self, order: "RefundOrderLookupLine") -> dict[str, object]:
+        """Chuyển sang bước chọn sản phẩm của đơn vừa bấm."""
+        self.ensure_one()
+        self.write({
+            "selected_id": order.id,
+            "product_ids": [fields.Command.clear()] + [
+                fields.Command.create({
+                    "order_line_id": line.line_ref.line_id,
+                    "product_code": line.product_code,
+                    "product_name": line.product_name,
+                    "ordered_qty": line.ordered_qty,
+                    "returned_qty": line.returned_qty,
+                    "held_qty": line.held_qty,
+                    "available_qty": available_quantity(line),
+                    "paid_amount": _format_amount(line.net_paid_amount),
+                })
+                for line in self._read_products(order)
+            ],
+        })
+        return self._reopen()
+
+    def action_back(self) -> dict[str, object]:
+        """Quay lại danh sách đơn vừa tìm."""
+        self.ensure_one()
+        self.write({"selected_id": False, "product_ids": [fields.Command.clear()]})
+        return self._reopen()
+
+    def action_create_tickets(self) -> dict[str, object]:
+        """Tạo Ticket nháp cho từng sản phẩm đã chọn, rồi mở Ticket vừa tạo."""
+        self.ensure_one()
+        order = self.selected_id
+        if not order:
+            raise UserError("Cần chọn đơn trước.")
+        choices = [
+            ReturnChoice(
+                OrderLineRef(order.source, order.order_id, product.order_line_id),
+                product.return_qty,
+                product.reason_code or None,
+                product.customer_note or "",
+            )
+            for product in self.product_ids
+            if product.chosen
+        ]
+        try:
+            # Đọc lại đơn vì số lượng có thể đã đổi trong lúc nhân viên đang chọn.
+            check_choices(self._read_products(order), choices)
+        except ValidationError as error:
+            raise UserError(str(error)) from error
+
+        source_field = "sale_line_id" if order.source == "sales" else "pos_line_id"
+        # Để trống khách hàng: chỉ điền sau khi xác minh chủ đơn.
+        cases = self.env["refund.case"].create([
+            {
+                "company_id": self.env.company.id,
+                "intake_channel": "counter",
+                "line_vals": {
+                    source_field: choice.line_ref.line_id,
+                    "requested_qty": choice.quantity,
+                    "reason_code": choice.reason_code,
+                    "customer_note": choice.note,
+                },
+            }
+            for choice in choices
+        ])
+        # Xóa lựa chọn để không tạo trùng nếu bấm lại.
+        self.write({"selected_id": False, "product_ids": [fields.Command.clear()]})
+        action: dict[str, object] = {
+            "type": "ir.actions.act_window",
+            "name": "Ticket vừa tạo",
+            "res_model": "refund.case",
+            "target": "current",
+        }
+        if len(cases) == 1:
+            return {**action, "res_id": cases.id, "views": [(False, "form")]}
+        return {
+            **action,
+            "domain": [("id", "in", cases.ids)],
+            "views": [(False, "list"), (False, "form")],
+        }
+
+    def _not_found_message(self) -> str:
+        """Nêu lại nội dung vừa tìm để người dùng tự đối chiếu."""
+        text = self.query.strip()
+        # Nội dung quá dài thì cắt bớt cho dễ đọc.
+        text = text if len(text) <= 40 else f"{text[:40]}..."
+        if self.matched_by == "phone":
+            return (
+                f"Không tìm thấy đơn nào với số điện thoại {text}. "
+                "Kiểm tra lại từng số, có thể gõ nhầm hoặc đảo thứ tự."
+            )
+        label = "mã hóa đơn" if self.matched_by == "invoice" else "mã đơn"
+        return f"Không tìm thấy đơn nào với {label} {text}. Kiểm tra lại mã hoặc đổi kiểu tìm."
+
+
+def _format_amount(amount: int | None) -> str:
+    """Hiện tiền kiểu ``450.000 ₫``. Chưa biết thì ghi rõ, không ghi 0."""
+    return "Chưa rõ" if amount is None else f"{amount:,} ₫".replace(",", ".")
+
+
+class RefundOrderLookupLine(models.TransientModel):
+    """Một đơn trong danh sách kết quả."""
+
+    _name = "refund.order.lookup.line"
+    _description = "Kết quả tra cứu đơn hàng"
+
+    lookup_id = fields.Many2one("refund.order.lookup", required=True, ondelete="cascade")
+    source = fields.Selection([("sales", "Sales"), ("pos", "POS")], string="Nguồn", required=True)
+    # Chỉ là số ID, phải đi cùng source vì Sales và POS có thể trùng ID.
+    order_id = fields.Integer(string="ID đơn", required=True)
+    order_name = fields.Char(string="Mã đơn")
+    invoice_names = fields.Char(string="Mã hóa đơn")
+    purchased_at = fields.Datetime(string="Ngày mua")
+    masked_customer = fields.Char(string="Khách hàng")
+
+    def action_select(self) -> dict[str, object]:
+        """Bấm Chọn ở một đơn để xem sản phẩm trong đơn."""
+        self.ensure_one()
+        return self.lookup_id._open_products(self)
+
+
+class RefundOrderLookupProduct(models.TransientModel):
+    """Một dòng sản phẩm của đơn đã chọn, để tick và nhập số lượng trả."""
+
+    _name = "refund.order.lookup.product"
+    _description = "Sản phẩm trong đơn tra cứu"
+
+    lookup_id = fields.Many2one("refund.order.lookup", required=True, ondelete="cascade")
+    # ID của dòng bán gốc, dùng để phân biệt hai dòng cùng sản phẩm.
+    order_line_id = fields.Integer(string="ID dòng", required=True, readonly=True)
+    product_code = fields.Char(string="Mã", readonly=True)
+    product_name = fields.Char(string="Sản phẩm", readonly=True)
+    ordered_qty = fields.Integer(string="SL mua", readonly=True)
+    returned_qty = fields.Integer(string="SL đã trả", readonly=True)
+    held_qty = fields.Integer(string="SL đang giữ", readonly=True)
+    available_qty = fields.Integer(string="SL còn lại", readonly=True)
+    paid_amount = fields.Char(string="Tiền mua", readonly=True)
+    chosen = fields.Boolean(string="Chọn")
+    return_qty = fields.Integer(string="SL trả", default=1)
+    reason_code = fields.Selection(
+        selection=lambda self: self.env["refund.case.line"]._fields["reason_code"].selection,
+        string="Lý do",
+    )
+    customer_note = fields.Char(string="Ghi chú")
