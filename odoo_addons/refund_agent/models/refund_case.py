@@ -190,6 +190,18 @@ class RefundCase(models.Model):
         compute="_compute_line_summary",
         store=True,
     )
+    # Thông tin đơn gốc để xem, lọc và gom nhóm (T01). Đọc bằng quyền nội bộ vì nhóm
+    # Phê duyệt, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
+    order_name = fields.Char(
+        string="Mã đơn", compute="_compute_order_info", store=True, index=True
+    )
+    product_id = fields.Many2one(
+        "product.product", string="Sản phẩm", compute="_compute_order_info", store=True, index=True
+    )
+    purchased_at = fields.Datetime(
+        string="Ngày mua", compute="_compute_purchased_at", compute_sudo=True
+    )
+    customer_display = fields.Char(string="Khách", compute="_compute_customer_display")
     event_ids = fields.One2many(
         "refund.event",
         "case_id",
@@ -227,6 +239,30 @@ class RefundCase(models.Model):
                 case.requested_qty = 0
                 case.reason_code = False
                 case.inspection_state = False
+
+    @api.depends(
+        "line_ids.sale_line_id.order_id.name",
+        "line_ids.sale_line_id.product_id",
+        "line_ids.pos_line_id.order_id.name",
+        "line_ids.pos_line_id.product_id",
+    )
+    def _compute_order_info(self) -> None:
+        for case in self:
+            source = case.line_ids[:1].sale_line_id or case.line_ids[:1].pos_line_id
+            case.order_name = source.order_id.name
+            case.product_id = source.product_id
+
+    @api.depends("line_ids.sale_line_id", "line_ids.pos_line_id")
+    def _compute_purchased_at(self) -> None:
+        for case in self:
+            source = case.line_ids[:1].sale_line_id or case.line_ids[:1].pos_line_id
+            case.purchased_at = source.order_id.date_order
+
+    @api.depends("partner_id.name")
+    def _compute_customer_display(self) -> None:
+        """D05: chưa xác minh chủ đơn thì không lấy tên khách từ đơn gốc ra xem."""
+        for case in self:
+            case.customer_display = case.partner_id.name or "Chưa xác minh"
 
     @api.model
     def _next_case_name(self, company_id: int) -> str:
