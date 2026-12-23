@@ -1,4 +1,5 @@
 import { useEffect } from "@odoo/owl";
+import { browser } from "@web/core/browser/browser";
 import { registry } from "@web/core/registry";
 import { CharField, charField } from "@web/views/fields/char/char_field";
 import { runAction } from "./run_action";
@@ -19,7 +20,12 @@ export class RefundSearchCharField extends CharField {
                 }
                 const onKeydown = (ev) => this.onKeydown(ev);
                 input.addEventListener("keydown", onKeydown);
-                return () => input.removeEventListener("keydown", onKeydown);
+                // Đặt con trỏ sẵn để gõ được ngay. Phải chờ vì hộp thoại tự chọn nút đầu tiên khi mở.
+                const timer = browser.setTimeout(() => input.focus());
+                return () => {
+                    browser.clearTimeout(timer);
+                    input.removeEventListener("keydown", onKeydown);
+                };
             },
             () => [this.input.el]
         );

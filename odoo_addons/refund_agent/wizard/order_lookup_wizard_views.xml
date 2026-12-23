@@ -15,7 +15,7 @@
                            options="{'action': 'action_search', 'clear': 'query'}"/>
                     <div invisible="matched_by == 'recent'" class="mb-3">
                         <!-- Nhấn Enter trong ô này cũng tìm như bấm nút Tìm -->
-                        <field name="query" nolabel="1" class="w-100" default_focus="1"
+                        <field name="query" nolabel="1" class="w-100"
                                placeholder="Nhập nội dung cần tìm"
                                widget="refund_search_char" options="{'action': 'action_search'}"/>
                         <span class="text-muted" invisible="matched_by != 'order_code'">
