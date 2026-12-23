@@ -1,0 +1,108 @@
+.refund_products {
+    container: refund-products / inline-size;
+}
+
+@container refund-products (max-width: 1110px) {
+    .refund_products .o_list_renderer {
+        .o_list_table, tbody {
+            display: block;
+            width: 100% !important;
+            min-width: 0 !important;
+        }
+        thead, tfoot, tbody > tr:not(.o_data_row) {
+            display: none;
+        }
+        tr.o_data_row {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-areas:
+                "title title title price"
+                "code code code price"
+                "bought returned held remaining"
+                "qty reason reason reason"
+                "note note note note";
+            padding: 12px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border-color, #dee2e6);
+            border-radius: 8px;
+            height: auto !important;
+            position: relative;
+            &:has(input[type="checkbox"]:checked) {
+                border-color: var(--o-brand-primary, #71639e);
+            }
+            > td.o_data_cell {
+                width: auto !important;
+                min-width: 0 !important;
+                max-width: none !important;
+                height: auto !important;
+                padding: 5px 6px !important;
+                text-align: left !important;
+                white-space: normal;
+                overflow-wrap: anywhere;
+                border: 0;
+                box-shadow: none;
+                background: transparent;
+                &::before {
+                    display: block;
+                    font-size: .88em;
+                    font-weight: 400;
+                    color: var(--body-color, inherit);
+                    opacity: .8;
+                }
+                &[name="chosen"] {
+                    position: absolute;
+                    top: 12px;
+                    left: 10px;
+                    z-index: 1;
+                }
+                &[name="product_name"] {
+                    grid-area: title;
+                    font-weight: 600;
+                    padding: 5px 4px 0 34px !important;
+                }
+                &[name="product_code"] {
+                    grid-area: code;
+                    padding: 0 4px 8px 34px !important;
+                    opacity: .75;
+                }
+                &[name="paid_amount"] {
+                    grid-area: price;
+                    text-align: right !important;
+                    &::before { content: "Thành tiền"; }
+                }
+                &[name="ordered_qty"] { grid-area: bought; &::before { content: "Đã mua"; } }
+                &[name="returned_qty"] { grid-area: returned; &::before { content: "Đã trả"; } }
+                &[name="held_qty"] { grid-area: held; &::before { content: "Đang xử lý"; } }
+                &[name="available_qty"] {
+                    grid-area: remaining;
+                    font-weight: 700;
+                    background: rgba(0, 143, 128, .09);
+                    border-radius: 5px;
+                    &::before { content: "Còn lại"; }
+                }
+                &[name="return_qty"] { grid-area: qty; &::before { content: "SL muốn trả"; } }
+                &[name="reason_code"] { grid-area: reason; &::before { content: "Lý do"; } }
+                &[name="customer_note"] { grid-area: note; &::before { content: "Ghi chú"; } }
+                &:is([name="return_qty"],[name="reason_code"],[name="customer_note"]) {
+                    margin-top: 5px;
+                    border-bottom: 1px solid var(--border-color, #dee2e6);
+                }
+                .o_field_widget { max-width: 100%; }
+            }
+            &:not(:has(input[type="checkbox"]:checked)) > td:is([name="return_qty"],[name="reason_code"],[name="customer_note"]) {
+                display: none;
+            }
+        }
+    }
+}
+@container refund-products (max-width: 460px) {
+    .refund_products .o_list_renderer tr.o_data_row {
+        grid-template-areas:
+            "title title title title"
+            "code code price price"
+            "bought bought returned returned"
+            "held held remaining remaining"
+            "qty qty reason reason"
+            "note note note note";
+    }
+}

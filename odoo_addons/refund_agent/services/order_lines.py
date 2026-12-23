@@ -20,6 +20,7 @@ def build_order_line(
     returned_qty: float,
     held_qty: float,
     discounted_line_amount: float,
+    product_category: str | None = None,
 ) -> OrderLineData:
     """Nhận tổng dòng bằng VND và số lượng theo cùng đơn vị bán."""
     ordered = _whole_number(ordered_qty)
@@ -38,6 +39,7 @@ def build_order_line(
         order_name=order_name,
         product_code=product_code,
         product_name=product_name,
+        product_category=product_category,
         ordered_qty=ordered,
         delivered_qty=delivered,
         returned_qty=returned,

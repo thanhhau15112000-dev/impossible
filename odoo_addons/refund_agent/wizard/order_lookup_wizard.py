@@ -212,6 +212,8 @@ class RefundOrderLookup(models.TransientModel):
             return refund_services.read_order_lines(
                 self._session(), order.source, order.order_id
             )
+        except NotImplementedError as error:
+            raise UserError("Dịch vụ đọc đơn chưa sẵn sàng. Hãy thử lại sau.") from error
         except ValidationError as error:
             raise UserError(str(error)) from error
         except (NotFoundError, PermissionDeniedError) as error:

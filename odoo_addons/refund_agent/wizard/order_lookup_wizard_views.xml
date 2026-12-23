@@ -67,7 +67,7 @@
                     </h3>
                     <p class="text-muted">
                         Khách <field name="selected_customer" class="oe_inline"/>.
-                        Tick sản phẩm cần trả, mỗi sản phẩm sẽ thành một Ticket nháp.
+                        Chọn sản phẩm cần trả. Mỗi dòng được chọn sẽ tạo một Ticket nháp.
                     </p>
                     <div class="mb-3 p-3 bg-light rounded border">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
@@ -99,7 +99,7 @@
                             <small class="text-muted">Số tiền được hoàn lần này còn tùy sản phẩm và chính sách trả hàng.</small>
                         </div>
                     </div>
-                    <field name="product_ids" nolabel="1">
+                    <field name="product_ids" nolabel="1" class="refund_products w-100">
                         <list create="0" delete="0" editable="bottom" decoration-muted="available_qty == 0">
                             <field name="order_line_id" column_invisible="1"/>
                             <field name="chosen" width="55px" readonly="available_qty == 0"/>
@@ -107,8 +107,8 @@
                             <field name="product_name" width="230px"/>
                             <field name="paid_amount" width="110px"/>
                             <field name="ordered_qty" width="70px"/>
-                            <field name="returned_qty" width="85px" optional="show"/>
-                            <field name="held_qty" width="95px" optional="show"/>
+                            <field name="returned_qty" width="85px"/>
+                            <field name="held_qty" width="95px"/>
                             <field name="available_qty" width="90px"/>
                             <field name="return_qty" width="65px" readonly="not chosen"/>
                             <field name="reason_code" width="140px" readonly="not chosen"/>
