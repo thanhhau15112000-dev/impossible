@@ -13,9 +13,10 @@ Dùng đơn laptop và chuột, chuột 450.000đ giảm 50.000đ. Kho đã nh�
 | Kế toán | Mở đề nghị chi, chưa xác nhận | Đề nghị 400.000đ, chưa có giao dịch thực hiện |
 | Khách | Xin hủy vì muốn lấy lại chuột | Có giờ tiếp nhận, chưa báo hủy xong |
 | Kế toán | Bấm chi từ màn hình đã mở trước đó | Lệnh bị từ chối, số lần gửi tiền vẫn bằng 0, hồ sơ chỉ rõ ai đang xử lý |
-| Quản lý và kho | Xác nhận hủy, thử kết thúc trước khi trả hàng | Hồ sơ còn mở. Chuột chưa được tính là có thể yêu cầu trả lần nữa |
+| Quản lý | Đồng ý cho hủy, thử kết thúc trước khi kho trả hàng | Hồ sơ còn mở. Chuột chưa được tính là có thể yêu cầu trả lần nữa |
 | Kho và khách | Bàn giao đúng chuột và phụ kiện, xác nhận nhận lại | Có biên bản, không phát sinh lần nhập kho thứ hai |
-| Nhân viên có quyền | Hoàn tất hủy rồi thử gửi lại thao tác | Một lần giải phóng số lượng, không còn lệnh được chi, không xuất hiện giao dịch 0đ. Laptop giữ nguyên |
+| Nhân viên tiếp nhận | Thử kết thúc hủy sau khi đã bàn giao và xử lý xong phí | Hệ thống từ chối, vẫn chặn chi và chưa giải phóng số lượng |
+| Quản lý | Xác nhận chưa chi, hoàn tất hủy rồi thử gửi lại thao tác | Một lần giải phóng số lượng, không còn lệnh được chi, không xuất hiện giao dịch 0đ. Laptop giữ nguyên |
 
 Đảo thứ tự bằng cách cho kế toán bắt đầu chuyển trước, giả lập mất phản hồi, rồi khách xin hủy. Lúc này cần chứng minh **không tạo lần chi thứ hai**, thay vì đòi số lượt chi bằng 0. Kiểm tra riêng hai kết quả ở K09 và K10.
 

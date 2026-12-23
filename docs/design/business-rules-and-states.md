@@ -101,7 +101,7 @@ stateDiagram-v2
 
     approved --> waiting_confirm : Dữ liệu thay đổi sau duyệt -> tính lại, xin xác nhận và duyệt lại (D26, P0-11)
     approved --> paid : Chứng từ chi refund.payout thành công (D28, D32)
-    approved --> cancelled : Hủy trước khi chi nếu không có chứng từ đang xử lý/đối soát (bắt buộc lý do, giải phóng SL)
+    approved --> cancelled : Chỉ Quản lý kết thúc hủy khi xác minh chưa chi, đã xong hàng, vận chuyển, phí và đối soát (bắt buộc lý do, giải phóng SL)
 
     paid --> closed : Hoàn tất nghĩa vụ hàng và tiền (D33)
     closed --> reopened : Khiếu nại hoặc cần đối soát lại (D14 dừng xóa media, D34)

@@ -19,7 +19,7 @@
 2. **Dừng chi trước khi chờ quản lý.** Nếu chưa bắt đầu chi, ghi nhận yêu cầu và chặn chi cùng lúc. Đưa khoản này ra khỏi danh sách được chi, vẫn hiển thị trong mục cần xử lý. Chặn cả lệnh từ màn hình cũ, danh sách chi nhiều khoản và lần thử lại. Thông báo cho kế toán, kho và người duyệt. Thông báo lỗi vẫn giữ chặn.
 3. **Kiểm tra hàng.** Nhân viên kho tách riêng chuột, kiểm tra đúng số sê-ri và phụ kiện. Không đưa hàng trở lại kệ bán. Quản lý xác nhận cho hủy sau duyệt. Nếu không thể trả nguyên trạng, chuyển giải quyết tranh chấp và giữ chặn chi.
 4. **Bàn giao.** Khách chọn nhận tại quầy hoặc giao lại theo phương án đã thống nhất. Ghi người nhận, thời điểm, bằng chứng và phí. Chưa giao được thì hồ sơ còn mở, vẫn giữ số lượng và tiền dành cho hồ sơ.
-5. **Kết thúc.** Khi chắc chắn chưa chi, hết nghĩa vụ hàng và phí, người có quyền hủy hiệu lực phương án, thu hồi yêu cầu gửi kế toán, giải phóng phần chưa hoàn đúng một lần và lưu lịch sử. Khách nhận xác nhận “Đã hủy hoàn tiền”. Không tạo chứng từ chi 0đ.
+5. **Kết thúc.** Khi chắc chắn chưa chi, hết nghĩa vụ hàng và phí, chỉ Quản lý được hủy hiệu lực phương án, thu hồi yêu cầu gửi kế toán, giải phóng phần chưa hoàn đúng một lần và lưu lịch sử. Khách nhận xác nhận “Đã hủy hoàn tiền”. Không tạo chứng từ chi 0đ.
 
 Trong lúc chờ, khách thấy **“Đã nhận yêu cầu hủy, đang chờ trả hàng”** và kế toán thấy **“Tạm dừng chi do khách yêu cầu hủy”**. Nếu giao dịch đã bắt đầu, cả hai thấy **“Đang kiểm tra kết quả chi, chưa xác nhận hủy”**. Đây là thông tin bổ sung trên hồ sơ, giữ nguyên 11 trạng thái Q01.
 
@@ -32,7 +32,7 @@ Trong lúc chờ, khách thấy **“Đã nhận yêu cầu hủy, đang chờ t
 | Đã đặt GHN, chưa lấy | Tiếp nhận đề nghị ngừng lấy, kiểm tra kết quả với GHN. Nếu mất phản hồi, tra vận đơn cũ | Chỉ kết thúc khi biết chưa lấy và không còn lệnh lấy, phí đã xử lý |
 | GHN đã lấy hoặc hàng đang về kho | Tiếp nhận hỏi khả năng giao lại. Nếu không thể đổi hướng, kho nhận và lập biên bản trước khi gửi trả | Theo dõi đến khi nhận lại. Thất lạc, hư hỏng hoặc khách từ chối nhận thì chuyển quản lý |
 | Đã kiểm hàng, đang chờ khách hoặc chờ duyệt | Ngừng xin xác nhận, chặn duyệt, thu hồi liên kết xác nhận cũ. Kho kiểm tra hàng cần trả | Khách có thể hủy trước duyệt sau khi xong nghĩa vụ hàng |
-| Đã duyệt, đã gửi kế toán, chưa thực hiện | Giữ chi ngay. Nhân viên có quyền xác nhận hủy sau duyệt. Nếu chưa rõ kế toán có giao tiền mặt hay chưa, kiểm quỹ và biên nhận | Ngừng chỉ thị chi, đối chiếu hàng, ghi lý do. Không xóa lần duyệt ban đầu |
+| Đã duyệt, đã gửi kế toán, chưa thực hiện | Giữ chi ngay. Chỉ Quản lý được xác nhận và kết thúc hủy sau duyệt theo C6. Nếu chưa rõ kế toán có giao tiền mặt hay chưa, kiểm quỹ và biên nhận | Ngừng chỉ thị chi, đối chiếu hàng, ghi lý do. Không xóa lần duyệt ban đầu |
 | Đang thực hiện hoặc mất phản hồi | Kế toán tra lần giao dịch cũ. Không lập lần khác, không giao trả sản phẩm lần nữa | Chờ kết luận có bằng chứng. Chưa rõ thì chuyển người phụ trách đối soát |
 | Xác minh giao dịch thất bại | Kế toán ghi thất bại. Nếu có yêu cầu hủy thì tiếp tục giữ chi, xử lý như chưa chi | Không tự chi lại. Chỉ thử lại nếu hết chặn và phương án còn hợp lệ |
 | Tiền đã trao hoặc chuyển thành công, kể cả phản hồi đến muộn | Báo khách đã chi, giữ nguyên giao dịch. Nếu khách vẫn yêu cầu nhận lại hàng, quản lý mở hồ sơ điều chỉnh liên kết | Không hủy hồi tố, không tự thu tiền khách, không trả thêm hàng khi chưa thống nhất điều chỉnh |
@@ -42,7 +42,7 @@ Trong lúc chờ, khách thấy **“Đã nhận yêu cầu hủy, đang chờ t
 
 - **Ai được ghi nhận trước?** Dùng cùng một bước kiểm tra và ghi quyết định trên hồ sơ trước khi xuất tiền. Nếu đã giữ chi thì từ chối lệnh chi. Nếu kế toán đã ghi bắt đầu giao tiền hoặc gửi lệnh thì tiếp nhận yêu cầu hủy để đối soát. Không dựa vào lúc mở màn hình, thời gian gửi email hay lời báo miệng.
 - **Không chắc đã gửi lệnh chưa?** Giữ cả tiền và số lượng. Tra mã yêu cầu cũ, kiểm biên nhận và người giao tiền. Không đánh dấu thất bại vì hết thời gian chờ. Kết quả đến muộn trái với bằng chứng đã xác nhận phải được quản lý kiểm tra, không ghi lùi lần thành công.
-- **Khách rút yêu cầu hủy hoặc quản lý từ chối hủy?** Ghi lý do và báo khách. Không tự chi tiếp. Nếu đã giao lại hàng, không dùng kết quả nhập kho cũ để hoàn. Nếu hàng còn tại kho, xác minh lại mong muốn của khách, người nhận, quỹ và giá trị còn được hoàn. Yêu cầu khách xác nhận và duyệt lại trước khi cho phép chi. Chỉ người có quyền mới được gỡ chặn sau khi đủ căn cứ.
+- **Khách rút yêu cầu hủy hoặc quản lý từ chối hủy?** Ghi lý do và báo khách. Không tự chi tiếp. Nếu đã giao lại hàng, không dùng kết quả nhập kho cũ để hoàn. Nếu hàng còn tại kho, xác minh lại mong muốn của khách, người nhận, quỹ và giá trị còn được hoàn. Yêu cầu khách xác nhận và duyệt lại trước khi cho phép chi. Chỉ Quản lý được gỡ chặn khi đủ điều kiện theo C6.
 - **Hủy một phần?** Mỗi dòng có hồ sơ riêng. Nếu giảm từ hai chiếc xuống một, ghi rõ chiếc trả lại cho khách, kiểm tra giao nhận từng chiếc, tính lại ưu đãi của các hồ sơ bị ảnh hưởng và xin xác nhận lại. Không hủy cả đơn hoặc giải phóng chiếc đang tranh chấp.
 - **Khách im lặng?** Giữ chặn, ghi người chịu trách nhiệm và ngày liên hệ tiếp. Quá hạn chuyển quản lý. Không tự coi im lặng là đồng ý trả phí, đồng ý nhận tiền hoặc bỏ hàng.
 
