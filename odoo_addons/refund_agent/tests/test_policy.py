@@ -145,9 +145,13 @@ class TestPolicy(TransactionCase):
             0,
             0,
         )
+        case = self.env["refund.case"].with_user(self.reader).create({
+            "intake_channel": "counter",
+            "line_vals": {"sale_line_id": ref.line_id, "requested_qty": 1, "reason_code": "damaged"},
+        })
         ticket = TicketSnapshot(
-            1,
-            "TEST-1",
+            case.id,
+            case.name,
             company,
             partner,
             1,
@@ -155,7 +159,7 @@ class TestPolicy(TransactionCase):
             1,
             1,
             1,
-            "defect",
+            case.line_ids.reason_code,
             "inspected",
             requested_at=date,
             inspection=InspectionResult("inspected", "defect"),
@@ -169,6 +173,31 @@ class TestPolicy(TransactionCase):
         first = ledger._record_from_snapshots(ticket, order)
         second = ledger._record_from_snapshots(ticket, order)
         self.assertNotEqual(first.id, second.id)
+        approver = new_test_user(
+            self.env, login="assessment_approver",
+            groups="base.group_user,refund_agent.group_refund_approval",
+        )
+        with self.assertRaises(UserError):
+            first._attach_to_case(case)
+        second._attach_to_case(case)
+        self.assertEqual(case.current_assessment_id, second)
+        with self.assertRaises(AccessError):
+            second._attach_to_case(case, approved=True)
+        with self.assertRaises(AccessError):
+            case.write({"approved_assessment_id": second.id})
+        with self.assertRaises(AccessError):
+            case.write({"cancel_hold": "none"})
+        with self.assertRaises(AccessError):
+            case.with_user(approver).check_access("write")
+        approval = second.with_user(approver)
+        case.sudo().write({"cancel_hold": "requested", "cancel_version": case.version})
+        with self.assertRaises(UserError):
+            approval._attach_to_case(case, approved=True)
+        self.assertFalse(case.approved_assessment_id)
+        case.sudo().write({"cancel_hold": "none", "cancel_version": 0})
+        approval._attach_to_case(case, approved=True)
+        self.assertEqual(case.approved_assessment_id, second)
+        self.assertEqual(case.version, ticket.version)
         self.assertEqual(first.sudo().evidence["calculation"]["refund_amount"], 400000)
         with self.assertRaises(AccessError):
             first.read(["evidence"])

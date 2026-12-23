@@ -106,6 +106,14 @@ class SettlementState:
     fees_open: bool = False
     handoff_confirmed: bool = False
     receiver_verified: bool = False
+    cancel_reason: str = ""
+    adjustment_required: bool = False
+
+    def __post_init__(self) -> None:
+        # K10 also applies when reconstructing a snapshot after a delayed response.
+        if self.payout == "succeeded" and self.cancel_hold == "requested":
+            object.__setattr__(self, "cancel_hold", "none")
+            object.__setattr__(self, "adjustment_required", True)
 
     @property
     def goods_clear(self) -> bool:
@@ -130,6 +138,7 @@ class SettlementState:
                 self,
                 cancel_hold="requested",
                 cancel_version=version,
+                cancel_reason=reason.strip(),
                 previously_approved=self.previously_approved or self.approved_version is not None,
             )
         )
@@ -137,12 +146,24 @@ class SettlementState:
             return held, "reconcile"
         return held, "hold_for_manager" if held.previously_approved else "hold_for_review"
 
+    def reconcile_payout(self, result: Literal["succeeded", "failed"]) -> "SettlementState":
+        """K10. Apply the verified outcome once, retaining the request for D34."""
+        if result not in ("succeeded", "failed"):
+            raise ValidationError("Chưa xác định kết quả chi.")
+        if self.payout == result:
+            return self
+        if self.payout not in ("pending", "reconciling"):
+            raise ValidationError("Không có giao dịch đang chờ kết quả.")
+        return replace(self, payout=result)
+
     def finish_cancel(self, *, authorized: bool, manager_authorized: bool) -> str:
         """Caller finalizes a non-terminal Ticket and releases its units exactly once."""
-        if not authorized or self.cancel_hold != "requested":
+        if not authorized:
             return "denied"
-        if self.payout == "succeeded":
+        if self.payout == "succeeded" and self.adjustment_required:
             return "linked_adjustment"
+        if self.cancel_hold != "requested":
+            return "denied"
         if self.payout in ("pending", "reconciling"):
             return "reconcile"
         if (

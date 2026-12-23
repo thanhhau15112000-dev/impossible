@@ -20,6 +20,14 @@ def quote(t: TicketSnapshot, order: OrderSnapshot, shop: int = 0) -> RefundCalcu
     return calculate_refund(t, order, p, check_eligibility(t, order, p, NOW))
 
 
+def test_damaged_ticket_uses_defect_eligibility_and_fees() -> None:
+    t, order = scenario("RC01")
+    damaged = replace(t, reason_code="damaged")
+    assert quote(damaged, order).refund_amount == 400_000
+    damaged = replace(damaged, missing_box=True, missing_accessories=1)
+    assert quote(damaged, order) == quote(replace(damaged, reason_code="defect"), order)
+
+
 def test_missing_payment_and_allocation() -> None:
     t, order = scenario("RC01")
     unknown = replace(order, total_collected_amount=None, collected_status="unknown")

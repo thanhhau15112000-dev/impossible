@@ -8,7 +8,7 @@ from .contracts import (
     TicketSnapshot,
     ValidationError,
 )
-from .eligibility import clause, selected_line
+from .eligibility import DEFECT_OR_WRONG_ITEM, clause, selected_line
 from .policy import number
 
 
@@ -28,7 +28,7 @@ def unit_value(total: int, quantity: int, positions: tuple[int, ...]) -> int:
 
 
 def _fees(t: TicketSnapshot, policy: PolicySnapshot, base: int) -> tuple[tuple[str, int], ...]:
-    defect = t.reason_code in ("defect", "hong", "wrong_item", "sai_sp")
+    defect = t.reason_code in DEFECT_OR_WRONG_ITEM
     rates: list[tuple[str, int]] = []
     if (
         t.reason_code in ("doi_y", "change_of_mind")

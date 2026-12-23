@@ -131,9 +131,13 @@ class RefundAssessment(models.Model):
         self.ensure_one()
         case.ensure_one()
         self.check_access("read")
-        case.check_access("write")
         if case._name != "refund.case":
             raise UserError("Sai loại hồ sơ.")
+        # Use the actor's environment even when the caller passed a privileged record.
+        case = case.with_env(self.env)
+        if approved and not self.env.user.has_group("refund_agent.group_refund_approval"):
+            raise AccessError("Thiếu quyền duyệt.")
+        case.check_access("read" if approved else "write")
         # K07: lock before re-reading the case, never after taking a payout lock.
         self.env.cr.execute("SELECT id FROM refund_case WHERE id = %s FOR UPDATE", [case.id])
         if not self.env.cr.fetchone():
@@ -153,13 +157,11 @@ class RefundAssessment(models.Model):
         if approved:
             if approval_block(case.cancel_hold, case.cancel_version, self.case_version):
                 raise UserError("Đang xét hủy hoặc phương án chưa được lập lại.")
-            if not self.env.user.has_group("refund_agent.group_refund_approval"):
-                raise AccessError("Thiếu quyền duyệt.")
             if case.current_assessment_id != self or not self.evidence["settlement"]["total"]:
                 raise UserError("Phương án không còn hiệu lực.")
-            case.write({"approved_assessment_id": self.id})
+            case.sudo().write({"approved_assessment_id": self.id})
         else:
-            case.write({"current_assessment_id": self.id, "approved_assessment_id": False})
+            case.sudo().write({"current_assessment_id": self.id, "approved_assessment_id": False})
 
     def write(self, vals):
         raise AccessError("Không sửa bản đánh giá. Hãy đánh giá lại.")

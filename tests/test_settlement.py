@@ -104,12 +104,31 @@ def test_k05_request_never_finishes_or_allows_approval() -> None:
     assert state.finish_cancel(authorized=True, manager_authorized=True) == "denied"
 
 
+@pytest.mark.parametrize("status", ["pending", "reconciling"])
+def test_k10_cancel_before_successful_reconciliation(status: PayoutStatus) -> None:
+    state = SettlementState(1, 2, payout=status)
+    held, action = state.request_cancel(version=1, owner_verified=True, reason="Lấy lại chuột")
+    assert action == "reconcile" and not held.can_close()
+    paid = held.reconcile_payout("succeeded")
+    assert replace(held, payout="succeeded") == paid
+    assert paid.cancel_hold == "none" and paid.can_close()
+    assert paid.cancel_version == 1 and paid.cancel_reason == "Lấy lại chuột"
+    assert paid.adjustment_required and dispute_target(7, paid.payout) == ("linked_adjustment", 7)
+    assert paid.finish_cancel(authorized=True, manager_authorized=True) == "linked_adjustment"
+    assert paid.reconcile_payout("succeeded") is paid
+    assert not replace(paid, dispute=True).can_close()
+    assert not replace(paid, fees_open=True).can_close()
+    assert not state.reconcile_payout("succeeded").adjustment_required
+    failed = held.reconcile_payout("failed")
+    assert failed.cancel_hold == "requested" and not failed.can_close()
+
+
 def test_k07_payment_started_first_then_reconciled() -> None:
     state = SettlementState(1, 2, payout="pending")
     held, action = state.request_cancel(version=1, owner_verified=True, reason="Đổi ý")
     assert action == "reconcile"
     assert (
-        replace(held, payout="succeeded").finish_cancel(authorized=True, manager_authorized=True)
+        held.reconcile_payout("succeeded").finish_cancel(authorized=True, manager_authorized=True)
         == "linked_adjustment"
     )
     failed = replace(held, payout="failed", approved_version=None)

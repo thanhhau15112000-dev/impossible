@@ -15,6 +15,7 @@ from .contracts import (
 )
 from .policy import number
 
+DEFECT_OR_WRONG_ITEM = ("damaged", "defect", "hong", "sai_sp", "wrong_item")
 SHOP_ZONE = timezone(timedelta(hours=7))
 
 
@@ -150,7 +151,7 @@ def evaluate(
     if condition == "loi_nguoi_dung" or (inspection and inspection.misuse_detected):
         record("misuse", False, clause(p, "2.5", "D20"), "Cần báo giá trước khi sửa.")
         return result("ineligible", "paid_repair", "misuse")
-    if t.reason_code in ("defect", "hong", "sai_sp", "wrong_item"):
+    if t.reason_code in DEFECT_OR_WRONG_ITEM:
         if checked and condition not in ("loi_nsx", "giao_sai", "defect", "wrong_item"):
             return need("inspection", "D11c")
         if not checked and not condition:
