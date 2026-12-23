@@ -18,6 +18,29 @@ from ..services.pos_collection import PosPayment, reconcile_pos_collection
 from ..services.sales_collection import SalesCollection, reconcile_sales_collection
 
 
+# Chỉ các nhóm đã đối chiếu với danh mục GocSetUp mới áp dụng chính sách thường.
+_STANDARD_CATEGORIES = {
+    "Bàn phím", "Lót chuột gaming", "Giá treo tai nghe", "Webcam", "Máng quản lý dây",
+    "Tấm lót bàn", "Bình giữ nhiệt", "Chuột", "Kệ nâng màn hình", "Arm màn hình",
+    "Đèn bàn", "Bàn nâng hạ", "Ghế công thái học", "Tựa tay bàn phím", "Giá treo laptop",
+    "Khay để đồ", "Kẹp cốc bàn", "Gác chân", "Kẹp dây từ tính",
+}
+
+
+def _refund_category(product: Any) -> str | None:
+    category = product.categ_id
+    if category.name in ("in_ear", "wearable", "software_key", "account_device"):
+        return category.name
+    if category.parent_id.name != "Góc Setup":
+        return None
+    if category.name in _STANDARD_CATEGORIES:
+        return "thuong"
+    # Tai nghe chụp tai. Không suy rộng sang các mẫu nhét tai cùng danh mục.
+    if category.name == "Tai nghe" and product.default_code == "GS-07" and product.name == "Zone Vibe 100":
+        return "thuong"
+    return None
+
+
 class RefundOrderSource(models.AbstractModel):
     _name = "refund.order.source"
     _description = "Đọc dòng đơn hàng Sales và POS"
@@ -435,6 +458,7 @@ class RefundOrderSource(models.AbstractModel):
             order_name=order.name,
             product_code=line.product_id.default_code or "",
             product_name=line.product_id.name,
+            product_category=_refund_category(line.product_id),
             ordered_qty=line.product_uom_qty if sales else line.qty,
             delivered_qty=line.qty_delivered if sales else None,
             discounted_line_amount=line.price_total if sales else line.price_subtotal_incl,

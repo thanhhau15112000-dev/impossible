@@ -11,7 +11,10 @@ class TestOrderSource(TransactionCase):
     def setUp(self) -> None:
         super().setUp()
         self.session = self.env["refund.order.source"]._session()
-        product = self.env["product.product"].create({"name": "H05 Mouse"})
+        categories = self.env["product.category"]
+        parent = categories.create({"name": "Góc Setup"})
+        category = categories.create({"name": "Chuột", "parent_id": parent.id})
+        product = self.env["product.product"].create({"name": "H05 Mouse", "categ_id": category.id})
         self.order = self.env["sale.order"].create({
             "partner_id": self.env.user.partner_id.id,
             "pricelist_id": self.env["product.pricelist"].create({
@@ -32,10 +35,18 @@ class TestOrderSource(TransactionCase):
         self.assertEqual([line.discounted_line_amount for line in lines], [200000, 400000])
         self.assertNotEqual(lines[0].line_ref, lines[1].line_ref)
         self.assertIsNone(lines[0].net_paid_amount)
+        self.assertEqual(lines[0].product_category, "thuong")
         with self.assertRaises(PermissionDeniedError):
             read_order_lines(replace(self.session, company_id=-1), "sales", self.order.id)
         with self.assertRaises(ValidationError):
             read_order_lines(self.session, "sales", True)
+
+    def test_category_requires_evidence(self) -> None:
+        product = self.order.order_line[1].product_id
+        for name, expected in (("Tai nghe", None), ("in_ear", "in_ear"), ("Khác", None)):
+            product.categ_id.name = name
+            lines = read_order_lines(self.session, "sales", self.order.id)
+            self.assertEqual(lines[0].product_category, expected)
 
     def test_sales_history_before_delivery(self) -> None:
         reader = self.env["refund.order.source"]
@@ -101,6 +112,7 @@ class TestOrderSource(TransactionCase):
             snapshot = read_order_snapshot(self.session, "pos", order.id)
             self.assertEqual(snapshot.total_collected_amount, expected)
             self.assertEqual(snapshot.lines[0].net_paid_amount, expected)
+            self.assertEqual(snapshot.lines[0].product_category, "thuong")
             self.assertEqual(snapshot.already_refunded_amount, 0)
             self.assertIsNotNone(snapshot.purchased_at)
 
