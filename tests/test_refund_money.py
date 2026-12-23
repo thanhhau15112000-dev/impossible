@@ -12,6 +12,7 @@ from refund_agent.services import (
 )
 from refund_agent.services.contracts import Promotion, RefundHistoryEntry
 from refund_agent.services.refund_calc import unit_value
+from refund_agent.services.settlement import SettlementState, plan
 from test_refund_cases import NOW, sample, scenario
 
 
@@ -46,6 +47,53 @@ def test_d19_change_of_mind_conflicts_with_inspection(reason: str, condition: st
         result = calculate_refund(conflict, order, policy, assessment)
         assert result.blocked_reason == "inspection_mismatch"
         assert result.refund_amount is None and not result.deductions
+
+
+@pytest.mark.parametrize(
+    "reason,matching,conflicting",
+    [
+        ("wrong_item", "giao_sai", "loi_nsx"),
+        ("sai_sp", "wrong_item", "defect"),
+        ("damaged", "loi_nsx", "giao_sai"),
+        ("defect", "defect", "wrong_item"),
+        ("hong", "damaged", "giao_sai"),
+    ],
+)
+def test_d19_distinguishes_wrong_item_from_defect(
+    reason: str, matching: str, conflicting: str
+) -> None:
+    t, order = scenario("RC01")
+    assert t.inspection
+    policy = sample()
+    correct = replace(
+        t,
+        reason_code=reason,
+        inspection=replace(t.inspection, condition_code=matching),
+        state="approved",
+        customer_confirmed_version=t.version,
+        refund_method="bank_transfer",
+    )
+    previous = check_eligibility(correct, order, policy, NOW)
+    amount = calculate_refund(correct, order, policy, previous)
+    proposal = plan(correct, policy, amount)
+    state = SettlementState(t.version, 2, shop_holds_item=True, receiver_verified=True)
+    assert previous.status == "eligible" and proposal.total == 400_000
+    assert state.payment_block(correct, policy, proposal, cashier_id=3, authorized=True) is None
+
+    conflict = replace(correct, inspection=replace(t.inspection, condition_code=conflicting))
+    check = check_eligibility(conflict, order, policy, NOW)
+    assert (check.status, check.route, check.eligible) == ("needs_review", "review", None)
+    assert check.criteria[-1].clause_ref == "D19"
+    for assessment in (previous, check):
+        result = calculate_refund(conflict, order, policy, assessment)
+        assert result.blocked_reason == "inspection_mismatch"
+        assert result.refund_amount is None and not result.deductions
+        assert plan(conflict, policy, result).total is None
+    assert plan(conflict, policy, amount).total is None
+    assert (
+        state.payment_block(conflict, policy, proposal, cashier_id=3, authorized=True)
+        == "inspection_mismatch"
+    )
 
 
 def test_missing_payment_and_allocation() -> None:

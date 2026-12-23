@@ -12,6 +12,7 @@ from .contracts import (
     TicketSnapshot,
     ValidationError,
 )
+from .eligibility import inspection_mismatch
 from .policy import number
 
 
@@ -42,6 +43,8 @@ def plan(
         or result.policy_version != policy.version
     ):
         return SettlementPlan(None, (), None, "stale_context")
+    if inspection_mismatch(ticket):
+        return SettlementPlan(None, (), None, "inspection_mismatch")
     if (
         result.amount_status != "known"
         or result.blocked_reason
@@ -249,6 +252,8 @@ class SettlementState:
             return "check_existing_payment"
         if self.cancel_hold != "none" or self.dispute:
             return "hold"
+        if inspection_mismatch(t):
+            return "inspection_mismatch"
         if not self.receiver_verified or self.shipment_open or self.fees_open:
             return "verification"
         if (

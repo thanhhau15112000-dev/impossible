@@ -15,19 +15,26 @@ from .contracts import (
 )
 from .policy import number
 
-DEFECT_OR_WRONG_ITEM = ("damaged", "defect", "hong", "sai_sp", "wrong_item")
+DEFECT_REASONS = ("damaged", "defect", "hong")
+WRONG_ITEM_REASONS = ("sai_sp", "wrong_item")
+DEFECT_OR_WRONG_ITEM = DEFECT_REASONS + WRONG_ITEM_REASONS
 CHANGE_OF_MIND = ("doi_y", "change_of_mind")
-CONFIRMED_FAULT = ("loi_nsx", "defect", "damaged", "giao_sai", "wrong_item")
+CONFIRMED_DEFECT = ("loi_nsx", "defect", "damaged")
+CONFIRMED_WRONG_ITEM = ("giao_sai", "wrong_item")
+CONFIRMED_FAULT = CONFIRMED_DEFECT + CONFIRMED_WRONG_ITEM
 SHOP_ZONE = timezone(timedelta(hours=7))
 
 
 def inspection_mismatch(ticket: TicketSnapshot) -> bool:
     inspection = ticket.inspection
+    if not inspection or inspection.state != "inspected":
+        return False
+    reason = ticket.reason_code
+    condition = inspection.condition_code
     return (
-        ticket.reason_code in CHANGE_OF_MIND
-        and inspection is not None
-        and inspection.state == "inspected"
-        and inspection.condition_code in CONFIRMED_FAULT
+        (reason in CHANGE_OF_MIND and condition in CONFIRMED_FAULT)
+        or (reason in DEFECT_REASONS and condition in CONFIRMED_WRONG_ITEM)
+        or (reason in WRONG_ITEM_REASONS and condition in CONFIRMED_DEFECT)
     )
 
 
@@ -140,12 +147,18 @@ def evaluate(
     if not isinstance(special, dict):
         return need("special_categories", "D11a")
     if inspection_mismatch(t):
+        claim = "đổi ý"
+        if t.reason_code in DEFECT_REASONS:
+            claim = "hàng lỗi"
+        elif t.reason_code in WRONG_ITEM_REASONS:
+            claim = "giao sai"
+        finding = "giao sai" if condition in CONFIRMED_WRONG_ITEM else "hàng lỗi"
         record(
             "inspection",
             None,
             "D19",
-            "Khách khai đổi ý nhưng kho ghi nhận hàng lỗi hoặc giao sai. "
-            "Cần nhân viên xác minh trước khi tính phí.",
+            f"Khách khai {claim} nhưng kho ghi nhận {finding}. "
+            "Cần nhân viên xác minh trước khi tính tiền hoàn.",
         )
         return result("needs_review", "review", "inspection_mismatch")
     category = line.product_category
