@@ -14,6 +14,8 @@ Tài liệu này là đầu ra của **Q04 (`ITCP-152`)**, cung cấp **hai bộ
 
 ## 1. So sánh hai bộ chính sách mẫu
 
+**Cách nạp demo đề xuất (#24).** Trên cùng Odoo, tạo hai công ty. Chọn GocSetUp khi nhập `GOCSETUP-V1`, chuyển sang TechMart trước khi nhập `TECHMART-V1`. Kiểm tra tên công ty trên từng bản nháp trước khi duyệt. Giữ ngày hiệu lực gốc của cả hai mẫu. Mỗi dòng bán chỉ khớp một bản theo công ty của đơn, ngày mua, kênh và sản phẩm. Không có bản hoặc có nhiều bản phù hợp thì dừng để xác minh. Thử ngày 10 ở cả hai công ty để đối chiếu kết quả.
+
 File máy đọc được nằm ở [sample-policies.json](sample-policies.json) để Hậu nạp trực tiếp vào `H03` (`gocsetup_demo`) và dùng cho `pytest` ở `Q03` / `P06`.
 
 | Tham số cấu hình | Bộ 1: `GOCSETUP-V1` (Mẫu chuẩn) | Bộ 2: `TECHMART-V1` (Đối chứng) | Ý nghĩa kiểm chứng |

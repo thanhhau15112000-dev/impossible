@@ -4,6 +4,13 @@
 
 Đây là các kịch bản kiểm tra bổ sung, chưa phải kết quả chạy trên Odoo. Các bước giữ chi theo [quyết định C6](design/refund-policies.md#chot). Mỗi ca dùng bản sao độc lập, chi mô phỏng. Ghi mã ca, người thử, kết quả thực tế, bằng chứng đã che dữ liệu riêng và việc còn vướng. Nếu không đủ chức năng, ghi “chưa chạy”.
 
+## Đối chiếu trước khi nghiệm thu
+
+- #21 · ITCP-234 (đề xuất). Thử 4.999.999đ và 5.000.000đ ở GocSetUp, 1.999.999đ và 2.000.000đ ở TechMart. Trưởng ca chỉ duyệt dưới ngưỡng khi không có ngoại lệ. Bồi thường dù chỉ 1đ cần quản lý.
+- #22 · ITCP-163 (đề xuất). Hàng lỗi ngày 10 được xét đổi ở GocSetUp và xét hoàn ở TechMart. Giữ quyền chọn của khách nếu có nhiều hướng hợp lệ.
+- #23 · ITCP-171. Từ chối khi kho giữ hàng, thử tạo hồ sơ trùng sê-ri phải bị chặn. Bàn giao và xử lý hết nghĩa vụ khi chưa chi, đóng hai lần chỉ giải phóng một lần. Đóng sau chi không phục hồi quyền hoàn.
+- #27 · Giữ riêng lời khách và kết luận kho. Nếu một bên báo lỗi và bên kia báo giao sai, hoặc khách đổi ý nhưng kho thấy lỗi hay giao sai, nhân viên xác minh và đánh giá lại. Chưa xác minh thì chặn tính phí, đề xuất tiền và dùng phương án cũ. Chưa tái hiện lỗi theo D11c thì giữ hồ sơ mở.
+
 ## Demo chính với mentor
 
 Dùng đơn laptop và chuột, chuột 450.000đ giảm 50.000đ. Kho đã nhận đúng một chuột, khách đã đồng ý hoàn 400.000đ, quản lý đã duyệt. Mở hai phiên riêng của khách và kế toán, giữ nguyên màn hình kế toán sau khi mở.
