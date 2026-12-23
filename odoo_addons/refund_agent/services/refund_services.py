@@ -1,9 +1,10 @@
 """Khung chữ ký hàm cho các dịch vụ hoàn tiền (H01).
 
-Tất cả hàm hiện chỉ khai báo giao diện và báo ``NotImplementedError``.
 Chi tiết chủ sở hữu, quyền đọc/ghi và xử lý lỗi xem tại ``docs/contracts.md``.
 """
 
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from .contracts import (
@@ -20,8 +21,18 @@ from .contracts import (
     RefundMethod,
     ReservationResult,
     SessionContext,
+    PermissionDeniedError,
     TicketSnapshot,
 )
+
+
+@dataclass(frozen=True, kw_only=True)
+class OrderReadSession(SessionContext):
+    """Phiên do Odoo tạo, gắn với hàm đọc của chính người đang đăng nhập."""
+
+    reader: Callable[[SessionContext, OrderSource, int], tuple[OrderLineData, ...]] = field(
+        repr=False, compare=False
+    )
 
 
 def read_order_lines(
@@ -33,7 +44,9 @@ def read_order_lines(
 
     Quyền: chỉ đọc. Kiểm tra công ty và quyền trên phiên Odoo trước khi trả dữ liệu.
     """
-    raise NotImplementedError("H05-A chưa triển khai read_order_lines.")
+    if not isinstance(session, OrderReadSession) or not session.is_authenticated:
+        raise PermissionDeniedError("Cần phiên Odoo có quyền đọc đơn hàng.")
+    return session.reader(session, source, order_id)
 
 
 def read_order_snapshot(

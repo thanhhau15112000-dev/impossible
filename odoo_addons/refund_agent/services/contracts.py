@@ -6,7 +6,7 @@ Quy ước xuyên suốt:
 - Phân biệt chưa biết (``None`` / ``"unknown"``) với ``0`` đồng đã xác minh.
 - Phân biệt thiếu dữ liệu (``status="missing_data"``, ``eligible=None``) với
   không đủ điều kiện (``status="ineligible"``, ``eligible=False``).
-- Nhận diện dòng bán bằng ``OrderLineRef(source, order_id, line_id)`` để
+- Nhận diện dòng đơn hàng bằng ``OrderLineRef(source, order_id, line_id)`` để
   tránh nhầm giữa Sales và POS khi trùng ID số.
 """
 
@@ -94,7 +94,7 @@ class SessionContext:
 
 @dataclass(frozen=True)
 class OrderLineRef:
-    """Khóa nhận diện dòng bán gốc theo nguồn và ID dòng."""
+    """Khóa nhận diện dòng đơn hàng gốc theo nguồn và ID dòng."""
 
     source: OrderSource
     order_id: int
@@ -103,7 +103,7 @@ class OrderLineRef:
 
 @dataclass(frozen=True)
 class OrderLineData:
-    """Dữ liệu một dòng bán phục vụ kiểm tra điều kiện, số lượng và tính tiền."""
+    """Dữ liệu một dòng đơn hàng phục vụ kiểm tra điều kiện, số lượng và tính tiền."""
 
     line_ref: OrderLineRef
     order_name: str
@@ -112,6 +112,7 @@ class OrderLineData:
     ordered_qty: int
     delivered_qty: int | None
     returned_qty: int
+    # Đang xử lý. Không thể yêu cầu trả lại cùng số lượng này.
     held_qty: int
     net_paid_amount: int | None
     amount_status: AmountStatus
@@ -119,8 +120,11 @@ class OrderLineData:
     serial_numbers: tuple[str, ...] = ()
     promo_group_id: str | None = None
     policy_version: str | None = None
+    # Tổng cả dòng sau giảm, gồm thuế. Không chứng minh khách đã trả tiền.
+    discounted_line_amount: int | None = None
 
     def __post_init__(self) -> None:
+        _require_vnd_int("discounted_line_amount", self.discounted_line_amount)
         _require_amount_status_match(
             self.amount_status,
             "net_paid_amount",
@@ -130,7 +134,7 @@ class OrderLineData:
 
 @dataclass(frozen=True)
 class PaymentEvidence:
-    """Căn cứ thu tiền và phần phân bổ cho từng dòng bán gốc."""
+    """Căn cứ thu tiền và phần phân bổ cho từng dòng đơn hàng gốc."""
 
     source_key: str
     collected_amount: int | None
@@ -150,7 +154,7 @@ class PaymentEvidence:
 
 @dataclass(frozen=True)
 class RefundHistoryEntry:
-    """Khoản hoàn đã chi hoặc đang giữ/chờ đối soát theo nguồn thu và dòng bán.
+    """Khoản hoàn đã chi hoặc đang giữ/chờ đối soát theo nguồn thu và dòng đơn hàng.
 
     Tách tiền hoàn hàng (``refund_amount``) khỏi bồi thường thêm (``extra_refund``)
     theo D24. Chỉ ghi các khoản tiêu thụ trần hoàn hoặc đang giữ đối soát.
@@ -175,7 +179,7 @@ class RefundHistoryEntry:
 
 @dataclass(frozen=True)
 class OrderSnapshot:
-    """Ảnh chụp đơn hàng đầy đủ gồm dòng bán, thanh toán và lịch sử hoàn.
+    """Ảnh chụp đơn hàng đầy đủ gồm dòng đơn hàng, thanh toán và lịch sử hoàn.
 
     Quy ước mốc thời gian (UTC): ``purchased_at`` là mốc mua (dùng cho POS),
     ``received_at`` là mốc giao/nhận hàng (dùng cho Sales). Hai mốc này tách
@@ -365,7 +369,7 @@ class RefundCalculation:
 
 @dataclass(frozen=True)
 class ReservationResult:
-    """Kết quả giữ số lượng trên dòng bán gốc theo D31."""
+    """Kết quả giữ số lượng trên dòng đơn hàng gốc theo D31."""
 
     ticket_id: int
     ticket_version: int
