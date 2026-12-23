@@ -81,6 +81,47 @@ def test_legacy_calculation_requires_recalculation() -> None:
     assert plan(ticket, policy, quote(ticket, order)).total == 400_000
 
 
+def test_rejection_keeps_units_until_clear_and_never_restores_paid_units() -> None:
+    clear = SettlementState(handoff_confirmed=True)
+    assert clear.release_on_rejection(reserved=True, unpaid_verified=True)
+    assert not clear.release_on_rejection(reserved=False, unpaid_verified=True)
+    assert not clear.release_on_rejection(reserved=True, unpaid_verified=False)
+    for blocked in (
+        replace(clear, shop_holds_item=True), replace(clear, fees_open=True),
+        replace(clear, shipment_open=True), replace(clear, dispute=True),
+        replace(clear, payout="pending"), replace(clear, payout="reconciling"),
+        replace(clear, payout="succeeded"),
+    ):
+        assert not blocked.release_on_rejection(reserved=True, unpaid_verified=True)
+
+
+@pytest.mark.parametrize("shop,threshold", [(0, 5000000), (1, 2000000)])
+def test_authority_threshold(shop: int, threshold: int) -> None:
+    t, order = scenario("RC01")
+    p = sample(shop)
+    result = replace(quote(t, order, shop), cap_amount=threshold)
+    assert plan(t, p, replace(result, refund_amount=threshold - 1)).approver == "shift_lead"
+    assert plan(t, p, replace(result, refund_amount=threshold)).approver == "manager"
+    assert plan(t, p, replace(result, extra_refund=1)).approver == "manager"
+
+
+def test_unconfirmed_fault_blocks_old_amount() -> None:
+    t, order = scenario("RC01")
+    t = replace(t, state="approved", customer_confirmed_version=1, refund_method="bank_transfer")
+    assert t.inspection
+    p = sample()
+    result = quote(t, order)
+    proposal = plan(t, p, result)
+    state = SettlementState(1, 2, shop_holds_item=True, receiver_verified=True)
+    for inspection in (
+        replace(t.inspection, state="fault_not_reproduced"),
+        replace(t.inspection, condition_code="fault_not_reproduced"),
+    ):
+        changed = replace(t, inspection=inspection)
+        assert plan(changed, p, result).total is None
+        assert state.payment_block(changed, p, proposal, cashier_id=3, authorized=True) == "receipt"
+
+
 def test_alert_and_compensation() -> None:
     ticket, order = scenario("RC01")
     t = replace(ticket, recent_refunds=2)

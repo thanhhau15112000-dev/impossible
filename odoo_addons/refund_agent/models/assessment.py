@@ -138,11 +138,7 @@ class RefundAssessment(models.Model):
         if approved and not self.env.user.has_group("refund_agent.group_refund_approval"):
             raise AccessError("Thiếu quyền duyệt.")
         case.check_access("read" if approved else "write")
-        # K07: lock before re-reading the case, never after taking a payout lock.
-        self.env.cr.execute("SELECT id FROM refund_case WHERE id = %s FOR UPDATE", [case.id])
-        if not self.env.cr.fetchone():
-            raise UserError("Không tìm thấy hồ sơ.")
-        case.invalidate_recordset()
+        case._lock_decision()
         if (
             case.company_id != self.company_id
             or case.id != self.case_id
@@ -159,9 +155,27 @@ class RefundAssessment(models.Model):
                 raise UserError("Đang xét hủy hoặc phương án chưa được lập lại.")
             if case.current_assessment_id != self or not self.evidence["settlement"]["total"]:
                 raise UserError("Phương án không còn hiệu lực.")
-            case.sudo().write({"approved_assessment_id": self.id})
+            level = self.evidence["settlement"].get("approver")
+            if level != "shift_lead" and (
+                level != "manager" or not self.env.user.has_group("refund_agent.group_refund_manager")
+            ):
+                raise AccessError("Cần quản lý nghiệp vụ duyệt ngoại lệ hoặc khoản vượt hạn mức.")
+            if case.approved_assessment_id == self:
+                return
+            values = {"approved_assessment_id": self.id, "refund_approver_id": self.env.uid,
+                      "previously_approved": True}
         else:
-            case.sudo().write({"current_assessment_id": self.id, "approved_assessment_id": False})
+            if case.current_assessment_id == self:
+                return
+            values = {"current_assessment_id": self.id, "approved_assessment_id": False,
+                      "refund_approver_id": False}
+        changes = {
+            key: {"old": case[key].id, "new": value}
+            for key, value in values.items() if key != "previously_approved"
+        }
+        case.sudo().write(values)
+        case._log_event("assessment_approved" if approved else "assessment_attached",
+                        changes, rule_code="D28" if approved else "Q07")
 
     def write(self, vals):
         raise AccessError("Không sửa bản đánh giá. Hãy đánh giá lại.")

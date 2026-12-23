@@ -1,5 +1,8 @@
 import json
 from datetime import UTC, datetime
+from dataclasses import replace
+
+from ..services.settlement import SettlementState
 
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
@@ -207,6 +210,59 @@ class TestPolicy(TransactionCase):
         with self.assertRaises(AccessError):
             ledger.with_user(self.reader).create({"amount_display": "900000"})
 
+        case._transition_state("draft", "approved")
+        case._check_payout_assessment(second.id, 400000)
+        with self.assertRaises(UserError):
+            case._check_payout_assessment(second.id, 600000)
+        manager = new_test_user(
+            self.env, login="q07_manager",
+            groups="base.group_user,refund_agent.group_refund_manager",
+        )
+        replacement = ledger._record_from_snapshots(replace(ticket, extra_refund=200000), order)
+        replacement._attach_to_case(case)
+        self.assertFalse(case.approved_assessment_id)
+        self.assertTrue(case.previously_approved)
+        with self.assertRaises(UserError):
+            case._check_payout_assessment(second.id, 400000)
+        self.assertEqual(replacement.sudo().evidence["settlement"]["total"], 600000)
+        with self.assertRaises(AccessError):
+            replacement.with_user(approver)._attach_to_case(case, approved=True)
+        replacement.with_user(manager)._attach_to_case(case, approved=True)
+
+        def facts(record):
+            return SettlementState(shop_holds_item=True, receiver_verified=True)
+
+        args = dict(read_state=facts, reason="Đổi ý", expected_version=ticket.version)
+        self.assertEqual(case._apply_cancel_decision("request", owner_verified=True, **args),
+                         "hold_for_manager")
+        case.invalidate_recordset()
+        self.assertEqual(case.cancel_hold, "requested")
+        self.assertEqual(case.refund_approver_id, manager)
+        case._apply_cancel_decision("withdraw", owner_verified=True, **args)
+        case.invalidate_recordset()
+        self.assertTrue(case.previously_approved)
+        self.assertFalse(case.approved_assessment_id)
+        self.assertEqual(case.cancel_hold, "withdrawn_hold")
+        self.assertEqual(case.version, ticket.version + 1)
+        with self.assertRaises(UserError):
+            replacement.with_user(manager)._attach_to_case(case, approved=True)
+        fresh = ledger._record_from_snapshots(replace(ticket, version=case.version), order)
+        fresh._attach_to_case(case)
+        fresh.with_user(approver)._attach_to_case(case, approved=True)
+        self.assertEqual(case.cancel_hold, "withdrawn_hold")
+        args.update(expected_version=case.version, reason="Kiểm tra lại", confirmed_assessment_id=fresh.id)
+        with self.assertRaises(AccessError):
+            case.with_user(approver)._apply_cancel_decision("release", **args)
+        case.with_user(manager)._apply_cancel_decision("release", **args)
+        case.invalidate_recordset()
+        self.assertEqual(case.cancel_hold, "none")
+        self.assertTrue(case.previously_approved)
+        self.assertEqual(case.event_ids.filtered(lambda e: e.event_type == "cancel_release").actor_id,
+                         manager)
+        self.assertEqual(case.event_ids.filtered(lambda e: e.event_type == "cancel_request").reason,
+                         "Đổi ý")
+        self.assertEqual(len(case.event_ids.filtered(lambda e: e.event_type == "assessment_approved")), 3)
+
     def test_stopped_policy_keeps_history(self):
         policy = self.draft()
         policy.action_approve()
@@ -214,6 +270,30 @@ class TestPolicy(TransactionCase):
         self.assertEqual(self.lookup().policy_id, policy.id)
         self.order.date_order = "2099-01-01 00:00:00"
         self.assertIn("policy_at_purchase", self.lookup().missing_data)
+
+    def test_same_dates_in_separate_companies(self):
+        p = self.draft()
+        p.action_approve()
+        other = self.env["res.company"].create({"name": "TechMart QA"})
+        q = p.with_company(other).copy({
+            "company_id": other.id, "version": "1", "code": "TECHMART-V1", "refund_days": 15,
+        })
+        q.action_approve()
+        order = self.env["sale.order"].with_company(other).create({
+            "partner_id": other.partner_id.id, "date_order": self.order.date_order,
+        })
+        line = self.env["sale.order.line"].with_company(other).create({
+            "order_id": order.id, "product_id": self.product.id, "price_unit": 400000,
+        })
+        ref = OrderLineRef("sales", order.id, line.id)
+        snapshot = get_policy(
+            self.policy.with_company(other)._session(), ref, "defect",
+            order.date_order.replace(tzinfo=UTC),
+        )
+        self.assertEqual(snapshot.return_window_days, 15)
+        self.assertEqual(self.lookup().return_window_days, 7)
+        with self.assertRaises(AccessError):
+            self.policy._read_policy(ref, "defect", order.date_order.replace(tzinfo=UTC))
 
     def test_scope_permissions_and_overlap(self):
         draft = self.draft()

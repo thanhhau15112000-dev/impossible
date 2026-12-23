@@ -43,6 +43,11 @@ def plan(
         or result.policy_version != policy.version
     ):
         return SettlementPlan(None, (), None, "stale_context")
+    if ticket.inspection and (
+        ticket.inspection.state == "fault_not_reproduced"
+        or ticket.inspection.condition_code == "fault_not_reproduced"
+    ):
+        return SettlementPlan(None, (), None, "fault_not_reproduced")
     if inspection_mismatch(ticket):
         return SettlementPlan(None, (), None, "inspection_mismatch")
     if (
@@ -225,6 +230,14 @@ class SettlementState:
             raise ValidationError("Chưa đủ điều kiện gỡ tạm dừng chi.")
         return replace(self, cancel_hold="none", cancel_version=None, previously_approved=False)
 
+    def release_on_rejection(self, *, reserved: bool, unpaid_verified: bool) -> bool:
+        """D31/D33. T05 reads reserved under the sale-line lock and consumes it once."""
+        return (
+            reserved and unpaid_verified
+            and self.payout in (None, "failed")
+            and self.can_close(unpaid_verified=True)
+        )
+
     def can_close(self, *, unpaid_verified: bool = False) -> bool:
         return (
             not self.dispute
@@ -271,6 +284,7 @@ class SettlementState:
         if (
             not t.inspection
             or t.inspection.state != "inspected"
+            or t.inspection.condition_code == "fault_not_reproduced"
             or t.received_qty != t.requested_qty
             or not self.shop_holds_item
         ):

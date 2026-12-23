@@ -53,6 +53,14 @@
                             <field name="verification_ref"/>
                         </group>
                     </group>
+                    <group string="Đánh giá và giữ chi" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
+                        <field name="current_assessment_id"/>
+                        <field name="approved_assessment_id"/>
+                        <field name="refund_approver_id"/>
+                        <field name="previously_approved"/>
+                        <field name="cancel_hold"/>
+                        <field name="cancel_version"/>
+                    </group>
                     <notebook>
                         <page string="Dòng yêu cầu &amp; Kiểm hàng" name="request_line">
                             <field name="line_ids" mode="list,form">

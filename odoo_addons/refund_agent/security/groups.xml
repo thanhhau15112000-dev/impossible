@@ -8,6 +8,10 @@
     <record id="group_refund_approval" model="res.groups">
         <field name="name">Hoàn tiền / Phê duyệt</field>
     </record>
+    <record id="group_refund_manager" model="res.groups">
+        <field name="name">Hoàn tiền / Quản lý nghiệp vụ</field>
+        <field name="implied_ids" eval="[(4, ref('group_refund_approval'))]"/>
+    </record>
     <record id="group_refund_payout" model="res.groups">
         <field name="name">Hoàn tiền / Xác nhận chi</field>
     </record>
