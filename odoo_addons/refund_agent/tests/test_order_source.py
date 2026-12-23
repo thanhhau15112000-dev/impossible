@@ -1,9 +1,9 @@
 from dataclasses import replace
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.tests import TransactionCase, tagged
 
-from ..services import PermissionDeniedError, ValidationError, read_order_lines
+from ..services import NotFoundError, PermissionDeniedError, ValidationError, read_order_lines, read_order_snapshot
 
 
 @tagged("post_install", "-at_install")
@@ -36,6 +36,73 @@ class TestOrderSource(TransactionCase):
             read_order_lines(replace(self.session, company_id=-1), "sales", self.order.id)
         with self.assertRaises(ValidationError):
             read_order_lines(self.session, "sales", True)
+
+    def test_sales_history_before_delivery(self) -> None:
+        reader = self.env["refund.order.source"]
+        self.assertEqual(reader._read_sales_history(self.order.id), (None, ()))
+        with self.assertRaises(PermissionDeniedError):
+            reader.with_user(self.env.ref("base.public_user"))._read_sales_history(self.order.id)
+        with self.assertRaises(ValidationError):
+            reader._read_sales_history(False)
+
+    def test_sales_collection(self) -> None:
+        reader = self.env["refund.order.source"]
+        snapshot = read_order_snapshot(self.session, "sales", self.order.id)
+        self.assertIsNone(snapshot.total_collected_amount)
+        self.assertIsNone(snapshot.received_at)
+        with self.assertRaises(PermissionDeniedError):
+            read_order_snapshot(replace(self.session, company_id=-1), "sales", self.order.id)
+        self.assertIsNone(reader._read_sales_collection(self.order.id).total_collected_amount)
+        with self.assertRaises(PermissionDeniedError):
+            reader.with_user(self.env.ref("base.public_user"))._read_sales_collection(self.order.id)
+        invoice = self.order._create_invoices()
+        self.assertIsNone(reader._read_sales_collection(self.order.id).total_collected_amount)
+        invoice.action_post()
+        result = reader._read_sales_collection(self.order.id)
+        self.assertEqual(result.collected_status, "known")
+        self.assertEqual(result.total_collected_amount, 0)
+        snapshot = read_order_snapshot(self.session, "sales", self.order.id)
+        self.assertEqual(snapshot.total_collected_amount, 0)
+        self.assertEqual(snapshot.already_refunded_amount, 0)
+        self.assertTrue(all(line.net_paid_amount == 0 for line in snapshot.lines))
+
+    def test_pos_collection(self) -> None:
+        config = self.env["pos.config"].create({"name": "H05 POS"})
+        deferred = self.env["pos.payment.method"].create({
+            "name": "H05 pay later", "split_transactions": True, "journal_id": False,
+        })
+        journal = self.env["account.journal"].create({
+            "name": "H05 Cash", "type": "cash", "code": "H05C",
+        })
+        cash = self.env["pos.payment.method"].create({
+            "name": "H05 Cash", "journal_id": journal.id,
+        })
+        config.payment_method_ids = [Command.set([cash.id, deferred.id])]
+        session = self.env["pos.session"].create({"config_id": config.id})
+        session.action_pos_session_open()
+        for method, expected in [(deferred, 0), (cash, 890000)]:
+            order = self.env["pos.order"].create({
+                "session_id": session.id, "partner_id": self.order.partner_id.id,
+                "amount_tax": 0, "amount_total": 890000, "amount_paid": 0, "amount_return": 0,
+                "lines": [Command.create({
+                    "product_id": self.order.order_line[1].product_id.id,
+                    "qty": 1, "price_unit": 890000, "tax_ids": [Command.clear()],
+                    "price_subtotal": 890000, "price_subtotal_incl": 890000,
+                })],
+            })
+            with self.assertRaises(NotFoundError):
+                read_order_snapshot(self.session, "pos", order.id)
+            order.add_payment({
+                "pos_order_id": order.id,
+                "amount": 890000, "payment_method_id": method.id,
+                "payment_date": fields.Datetime.now(),
+            })
+            order.action_pos_order_paid()
+            snapshot = read_order_snapshot(self.session, "pos", order.id)
+            self.assertEqual(snapshot.total_collected_amount, expected)
+            self.assertEqual(snapshot.lines[0].net_paid_amount, expected)
+            self.assertEqual(snapshot.already_refunded_amount, 0)
+            self.assertIsNotNone(snapshot.purchased_at)
 
     def test_ticket_progress(self) -> None:
         case = self.env["refund.case"].create({"line_vals": {

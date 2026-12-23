@@ -33,6 +33,9 @@ class OrderReadSession(SessionContext):
     reader: Callable[[SessionContext, OrderSource, int], tuple[OrderLineData, ...]] = field(
         repr=False, compare=False
     )
+    snapshot_reader: Callable[[SessionContext, OrderSource, int], OrderSnapshot] | None = field(
+        default=None, repr=False, compare=False
+    )
 
 
 def read_order_lines(
@@ -58,7 +61,10 @@ def read_order_snapshot(
 
     Quyền: chỉ đọc. Phân biệt tiền chưa rõ (``None``) với ``0`` đồng đã xác minh.
     """
-    raise NotImplementedError("H05 chưa triển khai read_order_snapshot.")
+    if (source not in ("sales", "pos") or not isinstance(session, OrderReadSession)
+            or not session.is_authenticated or session.snapshot_reader is None):
+        raise PermissionDeniedError("Cần phiên Odoo có quyền đọc đơn hàng.")
+    return session.snapshot_reader(session, source, order_id)
 
 
 def lookup_order(

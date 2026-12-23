@@ -689,7 +689,7 @@ def test_all_service_stubs_raise_not_implemented() -> None:
 
     with pytest.raises(PermissionDeniedError):
         read_order_lines(session, "sales", 1)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(PermissionDeniedError):
         read_order_snapshot(session, "sales", 1)
     with pytest.raises(NotImplementedError):
         lookup_order(session, "SO001", "order_code")
