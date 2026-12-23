@@ -10,6 +10,8 @@ from ..services import NotFoundError, PermissionDeniedError, ValidationError, re
 class TestOrderSource(TransactionCase):
     def setUp(self) -> None:
         super().setUp()
+        self.vnd = self.env.ref("base.VND")
+        self.vnd.active = True
         self.session = self.env["refund.order.source"]._session()
         categories = self.env["product.category"]
         parent = categories.create({"name": "Góc Setup"})
@@ -18,7 +20,7 @@ class TestOrderSource(TransactionCase):
         self.order = self.env["sale.order"].create({
             "partner_id": self.env.user.partner_id.id,
             "pricelist_id": self.env["product.pricelist"].create({
-                "name": "H05 VND", "currency_id": self.env.ref("base.VND").id,
+                "name": "H05 VND", "currency_id": self.vnd.id,
             }).id,
             "order_line": [
                 Command.create({"display_type": "line_note", "name": "Ghi chú"}),
@@ -78,12 +80,15 @@ class TestOrderSource(TransactionCase):
         self.assertTrue(all(line.net_paid_amount == 0 for line in snapshot.lines))
 
     def test_pos_collection(self) -> None:
-        config = self.env["pos.config"].create({"name": "H05 POS"})
+        sales = self.env["account.journal"].create({
+            "name": "H05 Sales", "type": "sale", "code": "H05S", "currency_id": self.vnd.id,
+        })
+        config = self.env["pos.config"].create({"name": "H05 POS", "journal_id": sales.id})
         deferred = self.env["pos.payment.method"].create({
             "name": "H05 pay later", "split_transactions": True, "journal_id": False,
         })
         journal = self.env["account.journal"].create({
-            "name": "H05 Cash", "type": "cash", "code": "H05C",
+            "name": "H05 Cash", "type": "cash", "code": "H05C", "currency_id": self.vnd.id,
         })
         cash = self.env["pos.payment.method"].create({
             "name": "H05 Cash", "journal_id": journal.id,
