@@ -36,6 +36,39 @@ def test_separate_roles_and_limits() -> None:
     assert state.payment_block(t, combined, proposal, cashier_id=2, authorized=True) is None
 
 
+def test_reject_cross_ticket_and_stale_calculations() -> None:
+    t, order = scenario("RC01")
+    other, other_order = scenario("RC16")
+    other = replace(other, ticket_id=16)
+    p = sample()
+    result = quote(t, order)
+    assert result.refund_amount == 400_000
+    assert quote(other, other_order).refund_amount == 2_790_000
+    for target, policy in (
+        (other, p),
+        (replace(t, ticket_id=16), p),
+        (replace(t, line_ref=other.line_ref), p),
+        (replace(t, version=t.version + 1), p),
+        (t, replace(p, policy_id=55)),
+        (t, replace(p, version="new")),
+    ):
+        target = replace(
+            target,
+            state="approved",
+            customer_confirmed_version=target.version,
+            refund_method="bank_transfer",
+        )
+        state = SettlementState(target.version, 2, shop_holds_item=True, receiver_verified=True)
+        wrong = plan(target, policy, result)
+        assert wrong.total is None and not wrong.methods and wrong.approver is None
+        assert wrong.warning == "stale_context"
+        original = plan(t, p, result)
+        for proposal in (wrong, original):
+            assert state.payment_block(
+                target, policy, proposal, cashier_id=3, authorized=True
+            ) == "stale_plan"
+
+
 def test_alert_and_compensation() -> None:
     ticket, order = scenario("RC01")
     t = replace(ticket, recent_refunds=2)

@@ -1,5 +1,7 @@
 """Q05/Q06. Whole VND, original unit positions and shared voucher balance."""
 
+from dataclasses import replace
+
 from .contracts import (
     EligibilityResult,
     OrderSnapshot,
@@ -8,7 +10,13 @@ from .contracts import (
     TicketSnapshot,
     ValidationError,
 )
-from .eligibility import DEFECT_OR_WRONG_ITEM, clause, selected_line
+from .eligibility import (
+    CHANGE_OF_MIND,
+    DEFECT_OR_WRONG_ITEM,
+    clause,
+    inspection_mismatch,
+    selected_line,
+)
 from .policy import number
 
 
@@ -31,7 +39,7 @@ def _fees(t: TicketSnapshot, policy: PolicySnapshot, base: int) -> tuple[tuple[s
     defect = t.reason_code in DEFECT_OR_WRONG_ITEM
     rates: list[tuple[str, int]] = []
     if (
-        t.reason_code in ("doi_y", "change_of_mind")
+        t.reason_code in CHANGE_OF_MIND
         and t.inspection
         and t.inspection.seal_status == "broken"
     ):
@@ -61,11 +69,23 @@ def _fees(t: TicketSnapshot, policy: PolicySnapshot, base: int) -> tuple[tuple[s
 def calculate(
     t: TicketSnapshot, order: OrderSnapshot, p: PolicySnapshot, eligibility: EligibilityResult
 ) -> RefundCalculation:
+    return replace(
+        _calculate(t, order, p, eligibility),
+        ticket_id=t.ticket_id,
+        ticket_version=t.version,
+        line_ref=t.line_ref,
+        policy_id=p.policy_id,
+        policy_version=p.version,
+    )
+
+
+def _calculate(
+    t: TicketSnapshot, order: OrderSnapshot, p: PolicySnapshot, eligibility: EligibilityResult
+) -> RefundCalculation:
     def stop(reason: str, cap: int | None = None) -> RefundCalculation:
         return RefundCalculation(
             "unknown",
             None,
-            policy_version=p.version,
             cap_amount=cap,
             blocked_reason=reason,
             missing_data=(reason,),
@@ -89,6 +109,8 @@ def calculate(
         or t.state in ("closed", "cancelled", "paid")
     ):
         return stop("stale_context")
+    if inspection_mismatch(t):
+        return stop("inspection_mismatch")
     if (
         order.total_collected_amount == 0
         and not order.refund_history
@@ -102,7 +124,6 @@ def calculate(
             "known",
             0,
             cap_amount=0,
-            policy_version=p.version,
             basis_refs=(clause(p, "6.1", "D13"),),
             blocked_reason="unpaid",
         )
@@ -244,7 +265,6 @@ def calculate(
                 return RefundCalculation(
                     "not_applicable",
                     None,
-                    policy_version=p.version,
                     missing_items=group.kept_lines,
                     blocked_reason="full_group",
                 )
@@ -270,7 +290,6 @@ def calculate(
         fees,
         cap,
         consumed,
-        p.version,
-        tuple(c.clause_ref for c in eligibility.criteria if c.clause_ref)
+        basis_refs=tuple(c.clause_ref for c in eligibility.criteria if c.clause_ref)
         + tuple(code for code, _ in fees),
     )

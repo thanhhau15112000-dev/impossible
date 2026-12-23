@@ -385,6 +385,10 @@ class RefundCalculation:
     missing_data: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
     blocked_reason: str | None = None
+    ticket_id: int | None = None
+    ticket_version: int | None = None
+    policy_id: int | None = None
+    line_ref: OrderLineRef | None = None
 
     def __post_init__(self) -> None:
         _require_amount_status_match(

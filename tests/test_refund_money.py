@@ -28,6 +28,26 @@ def test_damaged_ticket_uses_defect_eligibility_and_fees() -> None:
     assert quote(damaged, order) == quote(replace(damaged, reason_code="defect"), order)
 
 
+@pytest.mark.parametrize("reason", ["doi_y", "change_of_mind"])
+@pytest.mark.parametrize("condition", ["loi_nsx", "defect", "giao_sai", "wrong_item"])
+def test_d19_change_of_mind_conflicts_with_inspection(reason: str, condition: str) -> None:
+    t, order = scenario("RC01")
+    assert t.inspection
+    opened = replace(t.inspection, seal_status="broken", condition_code="khong_loi_da_mo")
+    normal = replace(t, reason_code=reason, inspection=opened)
+    policy = sample()
+    previous = check_eligibility(normal, order, policy, NOW)
+    assert quote(normal, order).refund_amount == 360_000
+    conflict = replace(normal, inspection=replace(opened, condition_code=condition))
+    check = check_eligibility(conflict, order, policy, NOW)
+    assert (check.status, check.route) == ("needs_review", "review")
+    assert check.criteria[-1].clause_ref == "D19"
+    for assessment in (check, previous):
+        result = calculate_refund(conflict, order, policy, assessment)
+        assert result.blocked_reason == "inspection_mismatch"
+        assert result.refund_amount is None and not result.deductions
+
+
 def test_missing_payment_and_allocation() -> None:
     t, order = scenario("RC01")
     unknown = replace(order, total_collected_amount=None, collected_status="unknown")

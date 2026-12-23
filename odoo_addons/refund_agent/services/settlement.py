@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from .contracts import (
+    OrderLineRef,
     PayoutStatus,
     PolicySnapshot,
     RefundCalculation,
@@ -23,6 +24,8 @@ class SettlementPlan:
     ticket_id: int | None = None
     ticket_version: int | None = None
     policy_id: int | None = None
+    policy_version: str | None = None
+    line_ref: OrderLineRef | None = None
 
 
 def plan(
@@ -32,11 +35,18 @@ def plan(
     cash_balance: int | None = None,
 ) -> SettlementPlan:
     if (
+        result.ticket_id != ticket.ticket_id
+        or result.ticket_version != ticket.version
+        or result.line_ref != ticket.line_ref
+        or result.policy_id != policy.policy_id
+        or result.policy_version != policy.version
+    ):
+        return SettlementPlan(None, (), None, "stale_context")
+    if (
         result.amount_status != "known"
         or result.blocked_reason
         or not result.refund_amount
         or result.refund_amount < 0
-        or result.policy_version != policy.version
         or ticket.company_id != policy.company_id
         or result.cap_amount is None
         or result.refund_amount > result.cap_amount
@@ -70,9 +80,11 @@ def plan(
         tuple(methods),
         "manager" if manager else "shift_lead",
         "frequency" if frequent else None,
-        ticket.ticket_id,
-        ticket.version,
-        policy.policy_id,
+        result.ticket_id,
+        result.ticket_version,
+        result.policy_id,
+        result.policy_version,
+        result.line_ref,
     )
 
 
@@ -258,10 +270,12 @@ class SettlementState:
             or not self.shop_holds_item
         ):
             return "receipt"
-        if (proposal.ticket_id, proposal.ticket_version, proposal.policy_id) != (
-            t.ticket_id,
-            t.version,
-            policy.policy_id,
+        if (
+            proposal.ticket_id != t.ticket_id
+            or proposal.ticket_version != t.version
+            or proposal.line_ref != t.line_ref
+            or proposal.policy_id != policy.policy_id
+            or proposal.policy_version != policy.version
         ):
             return "stale_plan"
         if not proposal.total or t.refund_method not in proposal.methods:

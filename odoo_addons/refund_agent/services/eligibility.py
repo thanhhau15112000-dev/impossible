@@ -16,7 +16,19 @@ from .contracts import (
 from .policy import number
 
 DEFECT_OR_WRONG_ITEM = ("damaged", "defect", "hong", "sai_sp", "wrong_item")
+CHANGE_OF_MIND = ("doi_y", "change_of_mind")
+CONFIRMED_FAULT = ("loi_nsx", "defect", "damaged", "giao_sai", "wrong_item")
 SHOP_ZONE = timezone(timedelta(hours=7))
+
+
+def inspection_mismatch(ticket: TicketSnapshot) -> bool:
+    inspection = ticket.inspection
+    return (
+        ticket.reason_code in CHANGE_OF_MIND
+        and inspection is not None
+        and inspection.state == "inspected"
+        and inspection.condition_code in CONFIRMED_FAULT
+    )
 
 
 def selected_line(ticket: TicketSnapshot, order: OrderSnapshot) -> OrderLineData | None:
@@ -127,6 +139,15 @@ def evaluate(
     special = p.parameters.get("special_categories")
     if not isinstance(special, dict):
         return need("special_categories", "D11a")
+    if inspection_mismatch(t):
+        record(
+            "inspection",
+            None,
+            "D19",
+            "Khách khai đổi ý nhưng kho ghi nhận hàng lỗi hoặc giao sai. "
+            "Cần nhân viên xác minh trước khi tính phí.",
+        )
+        return result("needs_review", "review", "inspection_mismatch")
     category = line.product_category
     if not category:
         return need("category", "D11a")
@@ -152,7 +173,7 @@ def evaluate(
         record("misuse", False, clause(p, "2.5", "D20"), "Cần báo giá trước khi sửa.")
         return result("ineligible", "paid_repair", "misuse")
     if t.reason_code in DEFECT_OR_WRONG_ITEM:
-        if checked and condition not in ("loi_nsx", "giao_sai", "defect", "wrong_item"):
+        if checked and condition not in CONFIRMED_FAULT:
             return need("inspection", "D11c")
         if not checked and not condition:
             return need("claimed_condition", "D11a")
@@ -175,7 +196,7 @@ def evaluate(
             )
             return result("ineligible", "repair" if t.warranty_valid else "paid_repair", "warranty")
         record("defect", True, clause(p, "2.1", "D11a"), "Trong hạn hoàn do lỗi hoặc giao sai.")
-    elif t.reason_code in ("doi_y", "change_of_mind", "khong_nhu_mo_ta", "not_as_described"):
+    elif t.reason_code in CHANGE_OF_MIND or t.reason_code in ("khong_nhu_mo_ta", "not_as_described"):
         if not within:
             record("change", False, clause(p, "2.3", "D11a"), "Quá hạn hoàn.")
             return result("ineligible", "reject", "expired")
