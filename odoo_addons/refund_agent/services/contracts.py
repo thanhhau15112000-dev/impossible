@@ -371,7 +371,12 @@ class EligibilityResult:
 
 @dataclass(frozen=True)
 class RefundCalculation:
-    """Kết quả tính đề xuất hoàn tiền, tách bồi thường riêng theo D24."""
+    """Kết quả tính đề xuất hoàn tiền, tách bồi thường riêng theo D24.
+
+    Q05 ghi lại Ticket, dòng bán và chính sách cùng phiên bản Ticket và chính sách.
+    Giá trị mặc định None cho phép đọc kết quả cũ. Q09 chỉ lập phương án chi
+    khi cả năm trường khớp với dữ liệu đang xét.
+    """
 
     amount_status: AmountStatus
     refund_amount: int | None

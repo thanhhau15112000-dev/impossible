@@ -25,6 +25,8 @@ Tài liệu này hướng dẫn cách gọi các dịch vụ dùng chung giữa 
 - **Lịch sử hoàn và phân bổ nguồn thu (H05 → Q05):** `PaymentEvidence.line_ref` cho phép một `source_key` phân bổ cho nhiều `OrderLineRef`. `RefundHistoryEntry` gắn từng khoản đã hoàn (`"refunded"`) hoặc đang giữ/chờ đối soát (`"pending"`, `"reconciling"`) với `payment_source_key` và `line_ref`, đồng thời tách `refund_amount` khỏi `extra_refund` (D24).
 - **Trạng thái chi duy nhất (T09, D32):** `PayoutResult` chỉ dùng `status` (`"pending"`, `"reconciling"`, `"succeeded"`, `"failed"`); không có cờ `reconciling` riêng. Dùng `status == "reconciling"` để nhận biết giao dịch cần đối soát.
 - **Nhận diện dòng bán:** luôn dùng `OrderLineRef(source, order_id, line_id)` với `source` là `"sales"` hoặc `"pos"`. Không dùng riêng `line_id` hoặc `product_code`.
+- **Từ tính tiền đến lập phương án chi (Q05 → Q09).** `calculate_refund()` gắn `ticket_id`, `ticket_version`, `line_ref`, `policy_id` và `policy_version` vào mọi `RefundCalculation`. Truyền nguyên kết quả này cho `plan()`. Nếu thiếu trường định danh hoặc có giá trị khác với Ticket và chính sách đang xét, `plan()` trả cảnh báo `stale_context` và không đề xuất chi.
+- **Trước khi chi.** `payment_block()` đối chiếu lại năm trường trên phương án chi. Nếu không khớp, hàm trả `stale_plan`. Khi gặp `stale_context` hoặc `stale_plan`, đọc lại dữ liệu và tính lại từ đầu. Không điền định danh hiện tại vào kết quả cũ.
 - **Phiên và công ty:** lấy `SessionContext` từ phiên Odoo. Không tin danh tính, công ty hoặc quyền do prompt AI hay client tự truyền.
 - **Chính sách lúc mua:** không hardcode ngưỡng ngày trả, tỷ lệ phí hoặc TTL của một cửa hàng vào lõi. Mọi tham số đến từ `PolicySnapshot`.
 

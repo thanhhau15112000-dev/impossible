@@ -69,6 +69,18 @@ def test_reject_cross_ticket_and_stale_calculations() -> None:
             ) == "stale_plan"
 
 
+def test_legacy_calculation_requires_recalculation() -> None:
+    ticket, order = scenario("RC01")
+    policy = sample()
+    legacy = replace(
+        quote(ticket, order), ticket_id=None, ticket_version=None, line_ref=None, policy_id=None
+    )
+    proposal = plan(ticket, policy, legacy)
+    assert proposal.warning == "stale_context"
+    assert proposal.total is None and not proposal.methods and proposal.approver is None
+    assert plan(ticket, policy, quote(ticket, order)).total == 400_000
+
+
 def test_alert_and_compensation() -> None:
     ticket, order = scenario("RC01")
     t = replace(ticket, recent_refunds=2)
