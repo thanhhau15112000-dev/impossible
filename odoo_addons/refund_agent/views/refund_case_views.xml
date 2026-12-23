@@ -17,7 +17,7 @@
                        decoration-warning="state in ('waiting_return', 'inspected', 'waiting_confirm', 'waiting_approval')"
                        decoration-success="state in ('approved', 'paid')"
                        decoration-muted="state in ('closed', 'cancelled')"/>
-                <field name="requested_at"/>
+                <field name="requested_at" string="Thời điểm yêu cầu"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
                 <field name="purchase_channel" optional="hide"/>
                 <field name="inspection_state" optional="hide"/>
@@ -46,7 +46,7 @@
                             <field name="order_name"/>
                             <field name="purchase_channel" readonly="1"/>
                             <field name="purchased_at"/>
-                            <field name="product_id"/>
+                            <field name="product_id" options="{'no_open': True}"/>
                             <field name="requested_qty"/>
                             <field name="reason_code"/>
                         </group>
@@ -54,20 +54,10 @@
                             <field name="customer_display"/>
                             <field name="intake_channel" readonly="1"/>
                             <field name="refund_method"/>
+                            <field name="created_by_id" readonly="1"/>
+                            <field name="requested_at" string="Thời điểm yêu cầu" readonly="1"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="company_id" readonly="1" groups="base.group_multi_company"/>
-                        </group>
-                    </group>
-                    <group>
-                        <group string="Xác minh &amp; Phiên bản">
-                            <field name="created_by_id" readonly="1"/>
-                            <field name="requested_at" readonly="1"/>
-                            <field name="version" readonly="1"/>
-                            <field name="partner_id"/>
-                            <field name="verification_method"/>
-                            <field name="verified_by_id"/>
-                            <field name="verified_at"/>
-                            <field name="verification_ref"/>
                         </group>
                     </group>
                     <notebook>
@@ -94,7 +84,7 @@
                                             <field name="eligible_qty"/>
                                             <field name="condition_code"/>
                                             <field name="inspected_by_id"/>
-                                            <field name="inspected_at"/>
+                                            <field name="inspected_at" string="Thời điểm kiểm"/>
                                             <field name="serial_status"/>
                                             <field name="account_logout_status"/>
                                             <field name="activation_status"/>
@@ -106,10 +96,24 @@
                                 </form>
                             </field>
                         </page>
+                        <page string="Xác minh" name="verification">
+                            <group>
+                                <group>
+                                    <field name="partner_id"/>
+                                    <field name="verification_method"/>
+                                    <field name="verification_ref"/>
+                                </group>
+                                <group>
+                                    <field name="verified_by_id"/>
+                                    <field name="verified_at" string="Thời điểm xác minh"/>
+                                    <field name="version" readonly="1"/>
+                                </group>
+                            </group>
+                        </page>
                         <page string="Lịch sử" name="events">
                             <field name="event_ids" readonly="1">
                                 <list string="Sự kiện" create="0" edit="0" delete="0" no_open="1">
-                                    <field name="occurred_at"/>
+                                    <field name="occurred_at" string="Thời điểm"/>
                                     <field name="version" optional="hide"/>
                                     <field name="event_label"/>
                                     <field name="actor_id"/>
