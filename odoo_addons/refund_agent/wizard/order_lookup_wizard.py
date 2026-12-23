@@ -1,6 +1,6 @@
 """Màn hình tra cứu đơn cho nhân viên tiếp nhận (T02.2)."""
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 from ..services import refund_services
@@ -13,7 +13,7 @@ from ..services.contracts import (
     ValidationError,
 )
 from ..services.odoo_order_reader import OdooOrderReader
-from ..services.order_lookup import MAX_RESULTS, search_orders
+from ..services.order_lookup import MAX_RESULTS, mask_name, search_orders
 from ..services.ticket_intake import ReturnChoice, available_quantity, check_choices
 
 
@@ -24,12 +24,13 @@ class RefundOrderLookup(models.TransientModel):
     _description = "Tra cứu đơn hàng"
 
     matched_by = fields.Selection(
-        [("order_code", "Mã đơn"), ("invoice", "Mã hóa đơn"), ("phone", "Số điện thoại")],
+        [("recent", "Gần đây"), ("order_code", "Mã đơn"), ("invoice", "Mã hóa đơn"), ("phone", "Số điện thoại"),
+         ("product_name", "Tên sản phẩm")],
         string="Tìm theo",
         required=True,
         default="order_code",
     )
-    query = fields.Char(string="Nội dung tìm", required=True)
+    query = fields.Char(string="Nội dung tìm")
     # Chỉ có nội dung khi đã bấm tìm mà không có đơn.
     not_found_message = fields.Char(readonly=True)
     # Còn đơn khớp nhưng không hiện hết.
@@ -48,11 +49,108 @@ class RefundOrderLookup(models.TransientModel):
         "refund.order.lookup.product", "lookup_id", string="Sản phẩm trong đơn"
     )
 
+    catalog_ids = fields.One2many("refund.lookup.item", "lookup_id", readonly=True)
+    filter_product_id = fields.Many2one("product.product", readonly=True)
+
+    def action_catalog(self) -> dict[str, object]:
+        self.ensure_one()
+        product_ids = set()
+        for model, conditions in (
+            ("sale.order.line", [("order_id.state", "=", "sale"), ("product_uom_qty", ">", 0),
+                                 ("display_type", "=", False), ("is_downpayment", "=", False)]),
+            ("pos.order.line", [("order_id.state", "in", ["paid", "done"]), ("qty", ">", 0),
+                                ("order_id.is_refund", "=", False), ("refunded_orderline_id", "=", False)]),
+        ):
+            lines = self.env[model]
+            if not lines.has_access("read") or not self.env[model[:-5]].has_access("read"):
+                continue
+            groups = lines._read_group(
+                [("order_id.company_id", "=", self.env.company.id), *conditions], ["product_id"]
+            )
+            product_ids.update(product.id for (product,) in groups if product)
+        domain = [("id", "in", list(product_ids))]
+        text = (self.query or "").strip()
+        if text:
+            domain.append(("name", "ilike", text.replace("\\", "\\\\").replace("_", "\\_").replace("%", "\\%")))
+        products = self.env["product.product"].with_context(active_test=False).search(
+            domain, order="name, id"
+        )
+        self.write({
+            "filter_product_id": False, "line_ids": [fields.Command.clear()],
+            "has_more": False, "not_found_message": False if products else "Không tìm thấy sản phẩm.",
+            "catalog_ids": [fields.Command.clear()] + [
+                fields.Command.create({"product_id": product.id, "label": product.display_name})
+                for product in products
+            ],
+        })
+        return self._reopen()
+
+    @api.model
+    def action_open_recent(self) -> dict[str, object]:
+        return self.create({"matched_by": "recent"})._browse_orders()
+
+    def action_tab(self) -> dict[str, object]:
+        self.ensure_one()
+        self.write({"matched_by": self.env.context["lookup_tab"], "query": False, "filter_product_id": False})
+        return self._browse_orders()
+
+    def _browse_orders(self) -> dict[str, object]:
+        if self.matched_by == "product_name" and not self.filter_product_id:
+            return self.action_catalog()
+        limit = 5 if self.matched_by == "recent" else MAX_RESULTS
+        rows = []
+        for source, model, domain in (
+            ("sales", "sale.order", [("state", "=", "sale")]),
+            ("pos", "pos.order", [("state", "in", ["paid", "done"]), ("is_refund", "=", False)]),
+        ):
+            orders = self.env[model]
+            if not orders.has_access("read"):
+                continue
+            if self.matched_by == "invoice":
+                field = "invoice_ids" if source == "sales" else "account_move"
+                domain.append((field + ".name", "not in", [False, "/"]))
+            elif self.matched_by == "phone":
+                domain.append(("partner_id.phone", "!=", False))
+            elif self.matched_by == "product_name":
+                field = "order_line" if source == "sales" else "lines"
+                sales = source == "sales"
+                domain.append((field, "any", [
+                    ("product_id", "=", self.filter_product_id.id),
+                    ("product_uom_qty" if sales else "qty", ">", 0),
+                    ("is_downpayment" if sales else "refunded_orderline_id", "=", False),
+                ]))
+            for order in orders.search(
+                [("company_id", "=", self.env.company.id), *domain],
+                order="date_order desc, id desc", limit=None if self.filter_product_id else limit + 1,
+            ):
+                row = {
+                    "source": source, "order_id": order.id, "order_name": order.name,
+                    "purchased_at": order.date_order,
+                    "masked_customer": mask_name(order.partner_id.name or None),
+                }
+                if self.matched_by == "invoice":
+                    invoices = order.invoice_ids if source == "sales" else order.account_move
+                    names = [inv.name for inv in invoices if inv.name and inv.name != "/"]
+                    if not names:
+                        continue
+                    row["invoice_names"] = ", ".join(names)
+                rows.append(row)
+        rows.sort(key=lambda row: row["purchased_at"], reverse=True)
+        if self.filter_product_id:
+            limit = len(rows)
+        self.write({
+            "selected_id": False,
+            "not_found_message": False if rows else "Chưa có đơn phù hợp.",
+            "has_more": self.matched_by != "recent" and len(rows) > limit,
+            "line_ids": [fields.Command.clear()] + [
+                fields.Command.create(row) for row in rows[:limit]
+            ],
+        })
+        return self._reopen()
+
     def _session(self) -> SessionContext:
         """Người dùng và công ty lấy từ phiên Odoo, không lấy từ ô nhập."""
-        return SessionContext(
-            user_id=self.env.uid, company_id=self.env.company.id, is_authenticated=True
-        )
+        return self.env["refund.order.source"]._session()
 
     def _reopen(self) -> dict[str, object]:
         """Mở lại chính màn hình này để hiện dữ liệu mới."""
@@ -69,6 +167,10 @@ class RefundOrderLookup(models.TransientModel):
     def action_search(self) -> dict[str, object]:
         """Tìm đơn rồi mở lại chính màn hình này kèm danh sách kết quả."""
         self.ensure_one()
+        if self.matched_by == "product_name":
+            return self.action_catalog()
+        if self.matched_by == "recent" or not (self.query or "").strip():
+            return self._browse_orders()
         try:
             # Lấy dư một đơn để biết còn kết quả chưa hiện hay không.
             results = search_orders(
@@ -110,11 +212,52 @@ class RefundOrderLookup(models.TransientModel):
             return refund_services.read_order_lines(
                 self._session(), order.source, order.order_id
             )
-        except NotImplementedError as error:
-            raise UserError("Chức năng đọc sản phẩm trong đơn (H05-A) chưa sẵn sàng.") from error
+        except ValidationError as error:
+            raise UserError(str(error)) from error
         except (NotFoundError, PermissionDeniedError) as error:
             # Không nói rõ là thiếu quyền hay không có đơn, để không lộ thông tin.
             raise UserError("Không mở được đơn này. Hãy tìm lại đơn.") from error
+
+    payment_date_text = fields.Char(compute="_compute_payment_summary")
+    collected_text = fields.Char(compute="_compute_payment_summary")
+    refunded_text = fields.Char(compute="_compute_payment_summary")
+    pending_text = fields.Char(compute="_compute_payment_summary")
+    balance_text = fields.Char(compute="_compute_payment_summary")
+    payment_error = fields.Char(compute="_compute_payment_summary")
+
+    @api.depends("selected_id")
+    def _compute_payment_summary(self) -> None:
+        for wizard in self:
+            wizard.payment_date_text = False
+            wizard.collected_text = False
+            wizard.refunded_text = False
+            wizard.pending_text = False
+            wizard.balance_text = False
+            wizard.payment_error = False
+            order = wizard.selected_id
+            if not order:
+                continue
+            try:
+                data = refund_services.read_order_snapshot(
+                    wizard._session(), order.source, order.order_id
+                )
+            except PermissionDeniedError:
+                wizard.payment_error = "Không có quyền xem chứng từ."
+                continue
+            except (NotFoundError, ValidationError) as error:
+                raise UserError(str(error)) from error
+            paid = data.total_collected_amount
+            refunded = data.already_refunded_amount
+            pending = data.pending_refund_amount
+            balance = None if None in (paid, refunded, pending) else paid - refunded - pending
+            stamp = data.purchased_at if data.source == "pos" else data.received_at
+            wizard.payment_date_text = (fields.Datetime.context_timestamp(
+                wizard, stamp.replace(tzinfo=None)
+            ).strftime("%d/%m/%Y") if stamp else "Chưa rõ")
+            wizard.collected_text = _format_amount(paid)
+            wizard.refunded_text = _format_amount(refunded)
+            wizard.pending_text = _format_amount(pending)
+            wizard.balance_text = _format_amount(balance)
 
     def _open_products(self, order: "RefundOrderLookupLine") -> dict[str, object]:
         """Chuyển sang bước chọn sản phẩm của đơn vừa bấm."""
@@ -130,7 +273,7 @@ class RefundOrderLookup(models.TransientModel):
                     "returned_qty": line.returned_qty,
                     "held_qty": line.held_qty,
                     "available_qty": available_quantity(line),
-                    "paid_amount": _format_amount(line.net_paid_amount),
+                    "paid_amount": _format_amount(line.discounted_line_amount if line.discounted_line_amount is not None else line.net_paid_amount),
                 })
                 for line in self._read_products(order)
             ],
@@ -201,6 +344,8 @@ class RefundOrderLookup(models.TransientModel):
         text = self.query.strip()
         # Nội dung quá dài thì cắt bớt cho dễ đọc.
         text = text if len(text) <= 40 else f"{text[:40]}..."
+        if self.matched_by == "product_name":
+            return f"Không tìm thấy đơn có sản phẩm tên chứa “{text}”. Thử nhập tên ngắn hơn."
         if self.matched_by == "phone":
             return (
                 f"Không tìm thấy đơn nào với số điện thoại {text}. "
@@ -230,6 +375,22 @@ class RefundOrderLookupLine(models.TransientModel):
     purchased_at = fields.Datetime(string="Ngày mua")
     masked_customer = fields.Char(string="Khách hàng")
 
+    tab_detail = fields.Char(compute="_compute_tab_detail", string="Chi tiết")
+
+    @api.depends("lookup_id.matched_by", "source", "order_id")
+    def _compute_tab_detail(self) -> None:
+        for row in self:
+            row.tab_detail = False
+            mode = row.lookup_id.matched_by
+            if mode != "phone":
+                continue
+            sales = row.source == "sales"
+            order = self.env["sale.order" if sales else "pos.order"].browse(row.order_id)
+            if not order or order.company_id != self.env.company:
+                continue
+            digits = "".join(c for c in (order.partner_id.phone or "") if c.isdigit())
+            row.tab_detail = "•••• " + digits[-4:] if len(digits) > 4 else "••••"
+
     def action_select(self) -> dict[str, object]:
         """Bấm Chọn ở một đơn để xem sản phẩm trong đơn."""
         self.ensure_one()
@@ -248,10 +409,10 @@ class RefundOrderLookupProduct(models.TransientModel):
     product_code = fields.Char(string="Mã", readonly=True)
     product_name = fields.Char(string="Sản phẩm", readonly=True)
     ordered_qty = fields.Integer(string="SL mua", readonly=True)
-    returned_qty = fields.Integer(string="SL đã trả", readonly=True)
-    held_qty = fields.Integer(string="SL đang giữ", readonly=True)
+    returned_qty = fields.Integer(string="Đã trả", readonly=True)
+    held_qty = fields.Integer(string="Đang xử lý", readonly=True)
     available_qty = fields.Integer(string="SL còn lại", readonly=True)
-    paid_amount = fields.Char(string="Tiền mua", readonly=True)
+    paid_amount = fields.Char(string="Thành tiền", readonly=True)
     chosen = fields.Boolean(string="Chọn")
     return_qty = fields.Integer(string="SL trả", default=1)
     reason_code = fields.Selection(
@@ -259,3 +420,17 @@ class RefundOrderLookupProduct(models.TransientModel):
         string="Lý do",
     )
     customer_note = fields.Char(string="Ghi chú")
+
+
+class RefundLookupItem(models.TransientModel):
+    _name = "refund.lookup.item"
+    _description = "Sản phẩm đã bán"
+
+    lookup_id = fields.Many2one("refund.order.lookup", required=True, ondelete="cascade")
+    product_id = fields.Many2one("product.product", required=True, ondelete="cascade")
+    label = fields.Char(string="Sản phẩm", readonly=True)
+
+    def action_orders(self) -> dict[str, object]:
+        self.ensure_one()
+        self.lookup_id.filter_product_id = self.product_id
+        return self.lookup_id._browse_orders()

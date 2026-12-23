@@ -12,6 +12,7 @@ from refund_agent.services import (
     InspectionResult,
     OrderLineData,
     OrderLineRef,
+    PermissionDeniedError,
     OrderSnapshot,
     PaymentEvidence,
     PayoutResult,
@@ -686,9 +687,9 @@ def test_all_service_stubs_raise_not_implemented() -> None:
         policy_version=policy.version,
     )
 
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(PermissionDeniedError):
         read_order_lines(session, "sales", 1)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(PermissionDeniedError):
         read_order_snapshot(session, "sales", 1)
     with pytest.raises(NotImplementedError):
         lookup_order(session, "SO001", "order_code")

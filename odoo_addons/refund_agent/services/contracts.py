@@ -6,7 +6,7 @@ Quy ước xuyên suốt:
 - Phân biệt chưa biết (``None`` / ``"unknown"``) với ``0`` đồng đã xác minh.
 - Phân biệt thiếu dữ liệu (``status="missing_data"``, ``eligible=None``) với
   không đủ điều kiện (``status="ineligible"``, ``eligible=False``).
-- Nhận diện dòng bán bằng ``OrderLineRef(source, order_id, line_id)`` để
+- Nhận diện dòng đơn hàng bằng ``OrderLineRef(source, order_id, line_id)`` để
   tránh nhầm giữa Sales và POS khi trùng ID số.
 """
 
@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 OrderSource = Literal["sales", "pos"]
-OrderLookupMatchBy = Literal["order_code", "invoice", "phone"]
+OrderLookupMatchBy = Literal["order_code", "invoice", "phone", "product_name"]
 AmountStatus = Literal["known", "unknown", "not_applicable"]
 SealStatus = Literal["intact", "broken", "not_applicable", "unknown"]
 InspectionState = Literal["not_inspected", "inspected", "fault_not_reproduced"]
@@ -94,7 +94,7 @@ class SessionContext:
 
 @dataclass(frozen=True)
 class OrderLineRef:
-    """Khóa nhận diện dòng bán gốc theo nguồn và ID dòng."""
+    """Khóa nhận diện dòng đơn hàng gốc theo nguồn và ID dòng."""
 
     source: OrderSource
     order_id: int
@@ -103,7 +103,7 @@ class OrderLineRef:
 
 @dataclass(frozen=True)
 class OrderLineData:
-    """Dữ liệu một dòng bán phục vụ kiểm tra điều kiện, số lượng và tính tiền."""
+    """Dữ liệu một dòng đơn hàng phục vụ kiểm tra điều kiện, số lượng và tính tiền."""
 
     line_ref: OrderLineRef
     order_name: str
@@ -112,6 +112,7 @@ class OrderLineData:
     ordered_qty: int
     delivered_qty: int | None
     returned_qty: int
+    # Đang xử lý. Không thể yêu cầu trả lại cùng số lượng này.
     held_qty: int
     net_paid_amount: int | None
     amount_status: AmountStatus
@@ -119,8 +120,11 @@ class OrderLineData:
     serial_numbers: tuple[str, ...] = ()
     promo_group_id: str | None = None
     policy_version: str | None = None
+    # Tổng cả dòng sau giảm, gồm thuế. Không chứng minh khách đã trả tiền.
+    discounted_line_amount: int | None = None
 
     def __post_init__(self) -> None:
+        _require_vnd_int("discounted_line_amount", self.discounted_line_amount)
         _require_amount_status_match(
             self.amount_status,
             "net_paid_amount",

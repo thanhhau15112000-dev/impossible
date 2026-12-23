@@ -100,10 +100,14 @@ def search_orders(
         raise ValidationError("Kiểu tra cứu không được hỗ trợ.")
     value = _INVISIBLE.sub("", query).strip()
     if not value:
-        raise ValidationError("Cần nhập mã đơn, mã hóa đơn hoặc số điện thoại.")
+        raise ValidationError("Cần nhập mã đơn, mã hóa đơn, số điện thoại hoặc tên sản phẩm.")
 
     # Bước 2: đọc đơn theo cách nhập đầy đủ hoặc phần cuối.
-    if matched_by == "phone":
+    if matched_by == "product_name":
+        if not session.is_authenticated:
+            raise ValidationError("Cần đăng nhập để tìm theo tên sản phẩm.")
+        orders = list(reader.find_orders(session.company_id, value, matched_by, False))
+    elif matched_by == "phone":
         orders = _find_by_phone(reader, session, value)
     else:
         orders = _find_by_code(reader, session, value, matched_by)

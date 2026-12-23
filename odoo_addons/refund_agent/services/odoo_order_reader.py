@@ -63,6 +63,14 @@ def _match_domain(
     by_tail: bool,
 ) -> list[Any]:
     """Tạo điều kiện tìm khớp y nguyên hoặc khớp phần cuối theo domain của Odoo."""
+    if matched_by == "product_name":
+        sales = fields is _SALES_FIELDS
+        pattern = re.sub(r"([\\%_])", r"\\\1", value)
+        return [("order_line" if sales else "lines", "any", [
+            ("product_id.name", "ilike", pattern),
+            ("product_uom_qty" if sales else "qty", ">", 0),
+            ("is_downpayment" if sales else "refunded_orderline_id", "=", False),
+        ])]
     if matched_by == "phone":
         if by_tail:
             # Có "%" ở đầu để Odoo không hiểu "00" (như 0002) là đầu số quốc tế.

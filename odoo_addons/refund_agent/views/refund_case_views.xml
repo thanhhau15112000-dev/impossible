@@ -4,7 +4,7 @@
         <field name="name">refund.case.list</field>
         <field name="model">refund.case</field>
         <field name="arch" type="xml">
-            <list string="Danh sách Ticket hoàn tiền">
+            <list string="Danh sách Ticket hoàn tiền" js_class="refund_case_list">
                 <field name="name"/>
                 <field name="company_id" groups="base.group_multi_company"/>
                 <field name="partner_id"/>
