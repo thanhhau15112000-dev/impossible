@@ -4,7 +4,10 @@ import json
 from typing import Any
 
 from odoo import Command, api, fields, models
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+from ..services import contracts
+from ..services.ticket_flow import Role, check_step
 
 TICKET_STATES: list[tuple[str, str]] = [
     ("draft", "Nháp tiếp nhận"),
@@ -19,6 +22,15 @@ TICKET_STATES: list[tuple[str, str]] = [
     ("cancelled", "Đã hủy"),
     ("reopened", "Đã mở lại"),
 ]
+
+# Vai trò trong ticket_flow ứng với nhóm quyền nào. Tạm dùng nhóm Quản trị làm Quản lý.
+ROLE_GROUPS: dict[Role, str] = {
+    "intake": "refund_agent.group_refund_intake",
+    "inspection": "refund_agent.group_refund_inspection",
+    "approval": "refund_agent.group_refund_approval",
+    "payout": "refund_agent.group_refund_payout",
+    "manager": "refund_agent.group_refund_admin",
+}
 
 # Các trường đầu vào ảnh hưởng đến điều kiện hoàn hoặc tính tiền -> đổi sẽ tăng version
 CASE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
@@ -254,6 +266,8 @@ class RefundCase(models.Model):
         prepared_vals: list[dict[str, Any]] = []
         for raw_vals in vals_list:
             vals = dict(raw_vals)
+            if vals.get("state", "draft") != "draft":
+                raise UserError("Ticket mới luôn bắt đầu ở trạng thái Nháp tiếp nhận.")
             line_vals = vals.pop("line_vals", None)
             if line_vals is not None:
                 if vals.get("line_ids"):
@@ -301,9 +315,14 @@ class RefundCase(models.Model):
         return records
 
     def write(self, vals: dict[str, Any]) -> bool:
-        if "state" in vals and not self.env.context.get("refund_allow_state_write"):
+        # Cờ trong context có thể gửi từ trình duyệt, nên phải kèm quyền nội bộ (sudo).
+        if "state" in vals and not (
+            self.env.su and self.env.context.get("refund_allow_state_write")
+        ):
             raise UserError("Không được sửa trực tiếp trạng thái Ticket; hãy dùng hàm chuyển trạng thái.")
-        if "version" in vals and not self.env.context.get("refund_internal_version_bump"):
+        if "version" in vals and not (
+            self.env.su and self.env.context.get("refund_internal_version_bump")
+        ):
             raise UserError("Không được sửa trực tiếp phiên bản dữ liệu Ticket.")
 
         tracked_keys = CASE_VERSION_TRIGGER_FIELDS.intersection(vals.keys())
@@ -409,10 +428,15 @@ class RefundCase(models.Model):
         reason: str = "",
         rule_code: str = "",
     ) -> None:
-        """Chuyển trạng thái có khóa dòng và đối chiếu trạng thái hiện hành (chuẩn bị cho T04/H10)."""
+        """Cách duy nhất để đổi trạng thái Ticket (T04).
+
+        Khóa Ticket, đọc lại trạng thái, kiểm bước theo Q01, kiểm quyền và dữ liệu,
+        rồi mới ghi trạng thái cùng lịch sử. Có lỗi thì không ghi gì.
+        """
         self.ensure_one()
-        valid_states = {code for code, _ in TICKET_STATES}
-        if new_state not in valid_states:
+        self.check_access("read")
+        labels = dict(TICKET_STATES)
+        if new_state not in labels:
             raise ValidationError(f"Trạng thái Ticket không hợp lệ: {new_state}.")
         self.flush_recordset(["state"])
         self.env.cr.execute(
@@ -424,13 +448,82 @@ class RefundCase(models.Model):
         if current_state != expected_state:
             raise UserError(
                 f"Trạng thái Ticket {self.name} đã thay đổi "
-                f"(hiện tại: {current_state}, kỳ vọng: {expected_state})."
+                f"(hiện tại: {labels.get(current_state, current_state)}, "
+                f"kỳ vọng: {labels.get(expected_state, expected_state)})."
             )
+        # Người khác có thể vừa sửa Ticket trong lúc chờ khóa.
+        self.invalidate_recordset()
+        self.line_ids.invalidate_recordset()
+
+        prefix = f"{self.name}, {labels[expected_state]} → {labels[new_state]}: "
+        try:
+            step = check_step(expected_state, new_state, self._current_roles(), reason or "")
+        except contracts.PermissionDeniedError as error:
+            raise AccessError(f"{prefix}{error}") from error
+        except contracts.ValidationError as error:
+            raise UserError(f"{prefix}{error}") from error
+        if problem := self.sudo()._transition_problem(expected_state, new_state):
+            raise UserError(f"{prefix}{problem}")
+
+        # Nhóm Kiểm định, Phê duyệt, Xác nhận chi chỉ có quyền đọc Ticket, nên ghi bằng
+        # quyền nội bộ sau khi đã kiểm đủ. Lịch sử vẫn ghi đúng người thao tác.
+        self.sudo().with_context(refund_allow_state_write=True).write({"state": new_state})
         self.invalidate_recordset(["state"])
-        self.with_context(refund_allow_state_write=True).write({"state": new_state})
-        self._log_event(
+        log = self._bump_version_and_log if step.bumps_version else self._log_event
+        log(
             event_type=event_type,
             changes={"state": {"old": current_state, "new": new_state}},
             reason=reason,
             rule_code=rule_code,
+        )
+
+    def _current_roles(self) -> set[Role] | None:
+        """Vai trò của người đang thao tác. ``None`` khi hệ thống tự chạy."""
+        if self.env.su:
+            return None
+        return {role for role, group in ROLE_GROUPS.items() if self.env.user.has_group(group)}
+
+    def _transition_problem(self, current_state: str, new_state: str) -> str:
+        """Trả lý do dữ liệu chưa đủ để chuyển, đủ rồi thì trả chuỗi rỗng.
+
+        T05, Q07, T07 và T09 kế thừa hàm này để thêm điều kiện của mình, ví dụ còn
+        số lượng để giữ, khách đã xác nhận, hoặc chứng từ chi đã thành công.
+        """
+        self.ensure_one()
+        line = self.line_id
+        if not line:
+            return "Ticket chưa gắn với dòng nào của đơn gốc."
+        if new_state == "inspected":
+            if line.inspection_state == "not_inspected" or not line.condition_code:
+                return "Kho chưa ghi kết quả và tình trạng kiểm hàng."
+            if line.received_qty <= 0:
+                return "Kho chưa ghi số lượng thực nhận."
+            if not 0 <= line.eligible_qty <= line.received_qty:
+                return "Số lượng đủ điều kiện phải từ 0 đến số lượng thực nhận."
+        if new_state == "waiting_confirm":
+            # D11c, D18: phải kiểm hàng xong và có kết luận mới tính tiền.
+            if line.inspection_state == "fault_not_reproduced":
+                return "Kho chưa phát hiện lỗi, cần thêm bằng chứng hoặc kiểm tra lại."
+            if line.inspection_state != "inspected":
+                return "Chưa kiểm hàng xong nên chưa đề xuất hoàn tiền được."
+            if self._was_paid():
+                return "Ticket đã chi hoàn. Phần chênh lệch phải lập yêu cầu điều chỉnh riêng."
+        if new_state in ("closed", "cancelled") and self._is_holding_goods():
+            return "Cửa hàng còn giữ hàng của khách, cần trả lại hàng trước."
+        return ""
+
+    def _is_holding_goods(self) -> bool:
+        """D33: đã nhận hàng mà chưa chi hoàn thì hàng vẫn là của khách.
+
+        Chưa có chỗ ghi việc trả lại hàng. ITCP-209 bổ sung thì sửa ở đây.
+        """
+        self.ensure_one()
+        return self.line_id.received_qty > 0 and not self._was_paid()
+
+    def _was_paid(self) -> bool:
+        """Ticket đã từng chi hoàn, kể cả khi sau đó đã đóng hoặc mở lại."""
+        self.ensure_one()
+        return self.state == "paid" or any(
+            json.loads(event.changes or "{}").get("state", {}).get("new") == "paid"
+            for event in self.event_ids
         )

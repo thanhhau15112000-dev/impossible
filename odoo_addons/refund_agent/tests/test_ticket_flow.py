@@ -1,0 +1,273 @@
+"""Kiểm thử chuyển trạng thái Ticket trên Odoo (T04)."""
+
+from typing import Any
+
+from psycopg2.errors import LockNotAvailable
+
+from odoo import SUPERUSER_ID, api, fields
+from odoo.exceptions import AccessError, UserError
+from odoo.tests import BaseCase, TransactionCase, get_db_name, new_test_user, tagged
+from odoo.modules.registry import Registry
+from odoo.tools import mute_logger
+
+from ..models.refund_case import ROLE_GROUPS
+
+
+def _create_order_line(env: Any) -> Any:
+    """Đơn nháp là đủ để lập Ticket, không sinh phiếu kho hay hóa đơn."""
+    product = env["product.product"].create({"name": "Chuột T04", "type": "consu"})
+    return env["sale.order"].create({
+        "partner_id": env["res.partner"].create({"name": "Khách T04"}).id,
+        "order_line": [fields.Command.create({"product_id": product.id, "product_uom_qty": 2})],
+    }).order_line
+
+
+@tagged("post_install", "-at_install")
+class TestTicketFlow(TransactionCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.sale_line = _create_order_line(cls.env)
+        # Mỗi vai trò một tài khoản, không ai kiêm nhiệm.
+        cls.users = {
+            role: new_test_user(cls.env, login=f"t04_{role}", groups=f"base.group_user,{group}")
+            for role, group in ROLE_GROUPS.items()
+        }
+        cls.reporter = new_test_user(
+            cls.env, login="t04_report", groups="base.group_user,refund_agent.group_refund_report"
+        )
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.case = self._create()
+
+    def _create(self, **values: Any) -> Any:
+        return self.env["refund.case"].with_user(self.users["intake"]).create({
+            "line_vals": {
+                "sale_line_id": self.sale_line.id, "requested_qty": 1, "reason_code": "damaged",
+            },
+            **values,
+        })
+
+    def _move(self, role: str, new_state: str, reason: str = "") -> None:
+        case = self.case.with_user(self.users[role])
+        case._transition_state(case.state, new_state, reason=reason)
+
+    def _inspect(self, **values: Any) -> None:
+        self.case.line_id.with_user(self.users["inspection"]).write({
+            "received_qty": 1,
+            "eligible_qty": 1,
+            "inspection_state": "inspected",
+            "condition_code": "Hỏng nút trái",
+            **values,
+        })
+
+    def _go_to(self, state: str) -> None:
+        """Đi đường chính tới trạng thái cần thử, mỗi bước đúng người làm."""
+        for role, new_state in (
+            ("intake", "verified"),
+            ("intake", "waiting_return"),
+            ("inspection", "inspected"),
+            ("intake", "waiting_confirm"),
+            ("intake", "waiting_approval"),
+            ("approval", "approved"),
+            ("payout", "paid"),
+            ("intake", "closed"),
+        ):
+            if new_state == "inspected":
+                self._inspect()
+            self._move(role, new_state)
+            if new_state == state:
+                return
+
+    def test_main_path_logs_every_step(self) -> None:
+        """Đi đúng thứ tự từ nháp tới đóng, lịch sử ghi đúng người và bước."""
+        self._go_to("closed")
+        self.assertEqual(self.case.state, "closed")
+        moves = self.case.event_ids.filtered(lambda e: e.event_type == "state_changed")
+        self.assertEqual(len(moves), 8)
+        approved = moves.filtered(lambda e: '"new": "approved"' in e.changes)
+        self.assertEqual(approved.actor_id, self.users["approval"])
+        self.assertEqual(approved.version, self.case.version)
+
+    def test_version_goes_up_only_when_data_basis_changes(self) -> None:
+        """Xác minh thì tăng phiên bản, hủy thì không."""
+        self._move("intake", "verified")
+        self.assertEqual(self.case.version, 2)
+        self.assertEqual(self.case.event_ids[0].version, 2)
+        self._move("intake", "cancelled", "Khách đổi ý")
+        self.assertEqual(self.case.version, 2)
+        self.assertEqual(self.case.event_ids[0].reason, "Khách đổi ý")
+
+    def test_skipping_steps_is_blocked(self) -> None:
+        """Nhảy cóc bị chặn, trạng thái và lịch sử giữ nguyên."""
+        events = len(self.case.event_ids)
+        for state in ("inspected", "approved", "paid", "closed"):
+            with self.subTest(state=state), self.assertRaisesRegex(UserError, "chuyển thẳng"):
+                self._move("intake", state)
+        self.assertEqual(self.case.state, "draft")
+        self.assertEqual(len(self.case.event_ids), events)
+
+    def test_finished_ticket_does_not_move(self) -> None:
+        """Ticket đã đóng chỉ được mở lại, Ticket đã hủy thì đứng yên."""
+        self._go_to("closed")
+        for state in ("draft", "approved", "paid", "cancelled"):
+            with self.subTest(state=state), self.assertRaisesRegex(UserError, "chuyển thẳng"):
+                self._move("intake", state, "lý do")
+        self.case = self._create()
+        self._move("intake", "cancelled", "Tạo nhầm")
+        with self.assertRaisesRegex(UserError, "chuyển thẳng"):
+            self._move("intake", "verified")
+
+    def test_wrong_role_is_blocked(self) -> None:
+        """Quản trị, tiếp nhận không duyệt được; người duyệt không tự xác nhận chi."""
+        with self.assertRaises(AccessError):
+            self._move("manager", "verified")
+        self._go_to("waiting_approval")
+        for role in ("intake", "manager", "payout"):
+            with self.subTest(role=role), self.assertRaises(AccessError):
+                self._move(role, "approved")
+        self._move("approval", "approved")
+        for role in ("approval", "manager"):
+            with self.subTest(role=role), self.assertRaises(AccessError):
+                self._move(role, "paid")
+        with self.assertRaises(AccessError):
+            self.case.with_user(self.reporter)._transition_state("approved", "paid")
+
+    def test_one_person_can_hold_two_roles(self) -> None:
+        """Kiêm nhiệm được khi được cấp cả hai nhóm."""
+        self._go_to("waiting_approval")
+        self.users["intake"].group_ids += self.env.ref(ROLE_GROUPS["approval"])
+        self._move("intake", "approved")
+        self.assertEqual(self.case.state, "approved")
+
+    def test_state_cannot_be_set_from_outside(self) -> None:
+        """Không ghi thẳng trạng thái hay phiên bản được, kể cả gửi kèm cờ nội bộ."""
+        case = self.case.with_user(self.users["intake"]).with_context(
+            refund_allow_state_write=True, refund_internal_version_bump=True
+        )
+        for values in ({"state": "paid"}, {"version": 9}):
+            with self.subTest(values=values), self.assertRaisesRegex(UserError, "trực tiếp"):
+                case.write(values)
+        with self.assertRaisesRegex(UserError, "luôn bắt đầu"):
+            self._create(state="approved")
+        created = self.env["refund.case"].with_context(default_state="approved").create({
+            "line_vals": {"sale_line_id": self.sale_line.id, "requested_qty": 1},
+        })
+        self.assertEqual(created.state, "draft")
+        # Tự thêm dòng "đã chi" vào lịch sử cũng không được.
+        with self.assertRaises(AccessError):
+            self.env["refund.event"].with_user(self.users["intake"]).create({
+                "case_id": self.case.id, "version": 1, "event_type": "state_changed",
+            })
+
+    def test_cancel_needs_reason(self) -> None:
+        with self.assertRaisesRegex(UserError, "lý do"):
+            self._move("intake", "cancelled", "  ")
+        self.assertEqual(self.case.state, "draft")
+
+    def test_inspection_must_be_complete(self) -> None:
+        """Kho chưa ghi đủ kết quả thì chưa sang Đã kiểm hàng."""
+        self._go_to("waiting_return")
+        for values, message in (
+            ({"inspection_state": "not_inspected"}, "kết quả và tình trạng"),
+            ({"condition_code": False}, "kết quả và tình trạng"),
+            ({"received_qty": 0, "eligible_qty": 0}, "thực nhận"),
+            ({"eligible_qty": 2}, "đủ điều kiện"),
+        ):
+            with self.subTest(values=values):
+                self._inspect(**values)
+                with self.assertRaisesRegex(UserError, message):
+                    self._move("inspection", "inspected")
+
+    def test_fault_not_found_waits(self) -> None:
+        """D11c: chưa phát hiện lỗi thì dừng ở Đã kiểm hàng, kiểm lại xong mới đi tiếp."""
+        self._go_to("waiting_return")
+        self._inspect(inspection_state="fault_not_reproduced")
+        self._move("inspection", "inspected")
+        with self.assertRaisesRegex(UserError, "chưa phát hiện lỗi"):
+            self._move("intake", "waiting_confirm")
+        self._inspect()
+        self._move("intake", "waiting_confirm")
+        self.assertEqual(self.case.state, "waiting_confirm")
+
+    def test_shop_holding_goods_blocks_closing(self) -> None:
+        """D33: đã nhận hàng mà chưa chi hoàn thì không hủy, không đóng."""
+        self._go_to("inspected")
+        for state in ("cancelled", "closed"):
+            with self.subTest(state=state), self.assertRaisesRegex(UserError, "giữ hàng"):
+                self._move("intake", state, "Khách đổi ý")
+        self._move("intake", "waiting_confirm")
+        self._move("intake", "waiting_approval")
+        with self.assertRaisesRegex(UserError, "giữ hàng"):
+            self._move("approval", "closed", "Không đủ bằng chứng")
+        self._move("approval", "approved")
+        with self.assertRaises(AccessError):
+            self._move("intake", "cancelled", "Khách đổi ý")
+        with self.assertRaisesRegex(UserError, "giữ hàng"):
+            self._move("manager", "cancelled", "Khách đổi ý")
+
+    def test_reopen_after_payment_cannot_be_paid_again(self) -> None:
+        """D34: đã chi rồi mới khiếu nại thì không tính lại trên Ticket gốc."""
+        self._go_to("closed")
+        self._move("manager", "reopened", "Khách khiếu nại")
+        with self.assertRaisesRegex(UserError, "đã chi hoàn"):
+            self._move("manager", "waiting_confirm")
+        self._move("manager", "closed")
+        self.assertEqual(self.case.state, "closed")
+
+    def test_reopen_before_inspection_cannot_skip_it(self) -> None:
+        """Đóng sớm rồi mở lại cũng không bỏ qua được bước kiểm hàng (D18)."""
+        self._move("intake", "verified")
+        self._move("intake", "closed")
+        self._move("intake", "reopened", "Khách muốn hoàn tiền")
+        with self.assertRaisesRegex(UserError, "Chưa kiểm hàng"):
+            self._move("intake", "waiting_confirm")
+
+
+@tagged("post_install", "-at_install")
+class TestTwoSessions(BaseCase):
+    """Hai phiên thật trên hai kết nối, nên phải ghi dữ liệu thật rồi tự dọn."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.registry = Registry(get_db_name())
+        with self.registry.cursor() as cr:
+            env = api.Environment(cr, SUPERUSER_ID, {})
+            line = _create_order_line(env)
+            case = env["refund.case"].create({
+                "line_vals": {"sale_line_id": line.id, "requested_qty": 1},
+            })
+            self.case_id = case.id
+            self.ids = (line.order_id.id, line.product_id.product_tmpl_id.id, line.order_id.partner_id.id)
+        self.addCleanup(self._clean)
+
+    def _clean(self) -> None:
+        with self.registry.cursor() as cr:
+            env = api.Environment(cr, SUPERUSER_ID, {})
+            case = env["refund.case"].browse(self.case_id)
+            case.event_ids.unlink()
+            case.unlink()
+            order, template, partner = self.ids
+            env["sale.order"].browse(order).unlink()
+            env["product.template"].browse(template).unlink()
+            env["res.partner"].browse(partner).unlink()
+
+    def _case(self, cr: Any) -> Any:
+        return api.Environment(cr, SUPERUSER_ID, {})["refund.case"].browse(self.case_id)
+
+    def test_only_one_of_two_sessions_wins(self) -> None:
+        """Người sau phải chờ người trước, rồi đọc thấy trạng thái mới và bị chặn."""
+        with self.registry.cursor() as first, self.registry.cursor() as second:
+            self._case(first)._transition_state("draft", "verified")
+            self._case(first).env.flush_all()
+            # Người trước chưa lưu xong: người sau bị giữ ở khóa.
+            second.execute("SET LOCAL lock_timeout = '300ms'")
+            with mute_logger("odoo.sql_db"), self.assertRaises(LockNotAvailable):
+                self._case(second)._transition_state("draft", "cancelled", reason="Khách hủy")
+            second.rollback()
+            first.commit()
+            with self.assertRaisesRegex(UserError, "đã thay đổi"):
+                self._case(second)._transition_state("draft", "cancelled", reason="Khách hủy")
+            second.rollback()
+            self.assertEqual(self._case(second).state, "verified")
