@@ -111,8 +111,8 @@
                             <field name="held_qty" width="95px"/>
                             <field name="available_qty" width="90px"/>
                             <field name="return_qty" width="65px" readonly="not chosen"/>
-                            <field name="reason_code" width="140px" readonly="not chosen"/>
-                            <field name="customer_note" readonly="not chosen"/>
+                            <field name="reason_code" placeholder="Chọn lý do" width="140px" readonly="not chosen"/>
+                            <field name="customer_note" placeholder="Nhập ghi chú của khách" readonly="not chosen"/>
                         </list>
                     </field>
                 </div>

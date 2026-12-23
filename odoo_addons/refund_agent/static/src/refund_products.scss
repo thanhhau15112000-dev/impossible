@@ -2,7 +2,7 @@
     container: refund-products / inline-size;
 }
 
-@container refund-products (max-width: 1110px) {
+@container refund-products (min-width: 0px) {
     .refund_products .o_list_renderer {
         .o_list_table, tbody {
             display: block;
@@ -80,17 +80,47 @@
                     border-radius: 5px;
                     &::before { content: "Còn lại"; }
                 }
-                &[name="return_qty"] { grid-area: qty; &::before { content: "SL muốn trả"; } }
-                &[name="reason_code"] { grid-area: reason; &::before { content: "Lý do"; } }
-                &[name="customer_note"] { grid-area: note; &::before { content: "Ghi chú"; } }
-                &:is([name="return_qty"],[name="reason_code"],[name="customer_note"]) {
-                    margin-top: 5px;
-                    border-bottom: 1px solid var(--border-color, #dee2e6);
+                &[name="return_qty"], &[name="reason_code"], &[name="customer_note"] {
+                    &.o_readonly_modifier { display: none !important; }
+                    margin: 10px 5px 0;
+                    padding: 8px 12px !important;
+                    border: 1px solid var(--border-color, #ced4da) !important;
+                    border-radius: 6px;
+                    background: var(--o-input-background-color, var(--body-bg, white));
+                    cursor: text;
+                    &::before {
+                        font-size: .9rem;
+                        font-weight: 600;
+                        opacity: 1;
+                        margin-bottom: 4px;
+                    }
+                    &:hover, &:focus-within {
+                        border-color: var(--o-brand-primary, #71639e) !important;
+                    }
+                    &:focus-within { box-shadow: 0 0 0 2px rgba(113, 99, 158, .16); }
+                    .o_field_widget, .o_input {
+                        width: 100%;
+                        max-width: 100%;
+                        text-align: left !important;
+                    }
+                    .o_input { border: 0; }
                 }
-                .o_field_widget { max-width: 100%; }
-            }
-            &:not(:has(input[type="checkbox"]:checked)) > td:is([name="return_qty"],[name="reason_code"],[name="customer_note"]) {
-                display: none;
+                &[name="return_qty"] {
+                    grid-area: qty;
+                    &::before { content: "SL muốn trả"; }
+                }
+                &[name="reason_code"] {
+                    grid-area: reason;
+                    cursor: pointer;
+                    &::before { content: "Lý do"; }
+                }
+                &[name="customer_note"] {
+                    grid-area: note;
+                    &::before { content: "Ghi chú (không bắt buộc)"; }
+                }
+                &[name="reason_code"]:empty::after { content: "Chọn lý do ▾"; }
+                &[name="customer_note"]:empty::after { content: "Nhập ghi chú của khách"; }
+                &:empty::after { color: var(--text-muted, #667085); }
             }
         }
     }

@@ -98,12 +98,21 @@ class RefundAssessment(models.Model):
         details += [f"{code} · Trừ {value:,}đ" for code, value in result.deductions]
         details += list(result.warnings)
         if result.blocked_reason:
-            details.append(f"Dừng · {result.blocked_reason}")
+            messages = {
+                "inspection_mismatch": "Cần xác minh lại với khách trước khi tính tiền.",
+                "inspection": "Cần xác minh lại kết quả kiểm hàng.",
+                "unpaid": "Đơn chưa thu tiền.",
+                "expired": "Đã quá thời hạn trả hàng.",
+                "category": "Chưa xác định được nhóm sản phẩm.",
+                "delivered_qty": "Chưa rõ số lượng đã giao.",
+                "unknown_payment": "Chưa xác định được tiền đã thu.",
+            }
+            details.append(messages.get(result.blocked_reason, f"Dừng · {result.blocked_reason}"))
         if settlement.approver:
             details.append(
                 "Trình quản lý" if settlement.approver == "manager" else "Trình trưởng ca"
             )
-        if settlement.warning:
+        if settlement.warning == "frequency":
             details.append("Cảnh báo tần suất hoàn")
         # No group has public create/write access. Only server-computed amounts enter this row.
         row = self.sudo().create(

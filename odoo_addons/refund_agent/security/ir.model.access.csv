@@ -38,3 +38,5 @@ access_refund_order_lookup_intake,refund.order.lookup intake,model_refund_order_
 access_refund_order_lookup_line_intake,refund.order.lookup.line intake,model_refund_order_lookup_line,group_refund_intake,1,1,1,1
 access_refund_order_lookup_product_intake,refund.order.lookup.product intake,model_refund_order_lookup_product,group_refund_intake,1,1,1,1
 access_refund_lookup_item,refund.lookup.item intake,model_refund_lookup_item,refund_agent.group_refund_intake,1,1,1,1
+access_flow_intake,refund.flow intake,model_refund_flow,group_refund_intake,1,1,1,1
+access_flow_inspection,refund.flow inspection,model_refund_flow,group_refund_inspection,1,1,1,1

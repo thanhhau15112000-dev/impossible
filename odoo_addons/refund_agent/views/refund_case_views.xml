@@ -23,74 +23,68 @@
         <field name="name">refund.case.form</field>
         <field name="model">refund.case</field>
         <field name="arch" type="xml">
-            <form string="Ticket hoàn tiền">
+            <form string="Ticket hoàn tiền" create="0" duplicate="0">
                 <header>
                     <field name="state" widget="statusbar"
-                           statusbar_visible="draft,verified,waiting_return,inspected,waiting_confirm,waiting_approval,approved,paid,closed"/>
+                           statusbar_visible="draft,verified,waiting_return,inspected,waiting_confirm"/>
                 </header>
                 <sheet>
-                    <div class="oe_title">
-                        <h1>
-                            <field name="name" readonly="1"/>
-                        </h1>
+                    <field name="flow_step" invisible="1"/>
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                        <h2 class="m-0"><field name="name" readonly="1"/></h2>
+                        <div>
+                            <button name="action_flow" type="object" string="Tiếp nhận trả hàng" class="btn-primary" invisible="flow_step != 'reserve'" groups="refund_agent.group_refund_intake"/>
+                            <button name="action_flow" type="object" string="Nhận hàng trả" class="btn-primary" invisible="flow_step != 'receive'" groups="refund_agent.group_refund_inspection"/>
+                            <button name="action_flow" type="object" string="Kiểm hàng" class="btn-primary" invisible="flow_step != 'inspect'" groups="refund_agent.group_refund_inspection"/>
+                            <button name="action_flow" type="object" string="Tính tiền hoàn" class="btn-primary" invisible="flow_step != 'calculate' or flow_message" groups="refund_agent.group_refund_intake"/>
+                            <button name="action_flow" type="object" string="Tính lại" class="btn-secondary" invisible="flow_step != 'calculate' or not flow_message" groups="refund_agent.group_refund_intake"/>
+                        </div>
                     </div>
-                    <group>
-                        <group string="Thông tin chung">
-                            <field name="company_id"/>
-                            <field name="partner_id"/>
-                            <field name="currency_id"/>
-                            <field name="purchase_channel" readonly="1"/>
-                            <field name="intake_channel"/>
-                            <field name="refund_method"/>
-                        </group>
-                        <group string="Xác minh &amp; Phiên bản">
-                            <field name="created_by_id" readonly="1"/>
-                            <field name="requested_at" readonly="1"/>
-                            <field name="version" readonly="1"/>
-                            <field name="verification_method"/>
-                            <field name="verified_by_id"/>
-                            <field name="verified_at"/>
-                            <field name="verification_ref"/>
-                        </group>
-                    </group>
+                    <div class="border rounded p-3 mb-3">
+                        <div class="text-muted mb-1">Đơn <field name="flow_order" class="oe_inline fw-bold"/> · <field name="purchase_channel" class="oe_inline"/></div>
+                        <h4><field name="flow_product" class="w-100"/></h4>
+                        <div class="row g-2 mt-1">
+                            <div class="col-6 col-md-3"><div class="text-muted">Lý do trả</div><field name="reason_code" readonly="1" class="fw-bold"/></div>
+                            <div class="col-6 col-md-3"><div class="text-muted">SL yêu cầu</div><field name="requested_qty" readonly="1" class="fw-bold"/></div>
+                            <div class="col-6 col-md-3"><div class="text-muted">Đã nhận lại</div><field name="received_count" class="fw-bold"/></div>
+                            <div class="col-6 col-md-3"><div class="text-muted">Kiểm hàng</div><span invisible="finding">Chưa kiểm</span><field name="finding" class="fw-bold"/></div>
+                        </div>
+                        <div invisible="not request_note" class="border-top mt-2 pt-2">Ghi chú của khách · <field name="request_note"/></div>
+                    </div>
+                    <field name="masked_email" widget="refund_email_code" class="w-100" invisible="flow_step != 'verify'" groups="refund_agent.group_refund_intake"/>
+                    <div class="bg-light p-3 rounded border mb-3" invisible="flow_message or not flow_step or flow_step == 'verify'">
+                        <strong class="text-primary">Bước tiếp theo</strong>
+                        <div invisible="flow_step != 'reserve'">Kiểm tra số lượng có thể trả trước khi tiếp nhận.</div>
+                        <div invisible="flow_step != 'receive'">Đếm hàng khách giao lại và nhập số lượng thực nhận.</div>
+                        <div invisible="flow_step != 'inspect'">Ghi nhận tình trạng thực tế và niêm phong của sản phẩm.</div>
+                        <div invisible="flow_step != 'calculate'">Đối chiếu chính sách lúc mua, số tiền đã thu và lịch sử hoàn.</div>
+                    </div>
+                    <div class="border rounded p-3 mb-3" invisible="not flow_message">
+                        <div invisible="not flow_amount" class="mb-2">
+                            <div class="text-muted">Số tiền đề xuất hoàn</div>
+                            <field name="flow_amount" class="fs-2 fw-bold text-success"/>
+                            <div>Chưa phê duyệt · Chưa chi tiền</div>
+                        </div>
+                        <h4 invisible="flow_amount">Chưa có số tiền đề xuất</h4>
+                        <field name="flow_message" class="w-100 mb-0" style="white-space: pre-line; line-height: 1.7"/>
+                    </div>
                     <notebook>
-                        <page string="Dòng yêu cầu &amp; Kiểm hàng" name="request_line">
-                            <field name="line_ids" mode="list,form">
-                                <list string="Dòng yêu cầu" delete="0">
-                                    <field name="sale_line_id"/>
-                                    <field name="pos_line_id"/>
-                                    <field name="requested_qty"/>
-                                    <field name="reason_code"/>
-                                    <field name="inspection_state"/>
-                                    <field name="received_qty"/>
-                                    <field name="eligible_qty"/>
-                                </list>
-                                <form string="Chi tiết dòng yêu cầu" delete="0">
-                                    <group>
-                                        <group string="Đơn gốc &amp; Yêu cầu">
-                                            <field name="sale_line_id"/>
-                                            <field name="pos_line_id"/>
-                                            <field name="requested_qty"/>
-                                            <field name="reason_code"/>
-                                            <field name="customer_note"/>
-                                        </group>
-                                        <group string="Kiểm hàng (T06)">
-                                            <field name="inspection_state"/>
-                                            <field name="received_qty"/>
-                                            <field name="eligible_qty"/>
-                                            <field name="condition_code"/>
-                                            <field name="inspected_by_id"/>
-                                            <field name="inspected_at"/>
-                                            <field name="serial_status"/>
-                                            <field name="account_logout_status"/>
-                                            <field name="activation_status"/>
-                                            <field name="box_missing"/>
-                                            <field name="missing_accessories"/>
-                                            <field name="gift_evidence"/>
-                                        </group>
-                                    </group>
-                                </form>
-                            </field>
+                        <page string="Thông tin Ticket">
+                            <group>
+                                <group string="Tiếp nhận">
+                                    <field name="partner_id" readonly="1"/>
+                                    <field name="intake_channel" readonly="1"/>
+                                    <field name="created_by_id" readonly="1"/>
+                                    <field name="requested_at" readonly="1"/>
+                                    <field name="version" readonly="1"/>
+                                </group>
+                                <group string="Xác minh">
+                                    <field name="verification_method" readonly="1"/>
+                                    <field name="verified_by_id" readonly="1"/>
+                                    <field name="verified_at" readonly="1"/>
+                                    <field name="verification_ref" readonly="1"/>
+                                </group>
+                            </group>
                         </page>
                         <page string="Lịch sử" name="events">
                             <field name="event_ids" readonly="1">
@@ -115,5 +109,38 @@
         <field name="name">Ticket hoàn tiền</field>
         <field name="res_model">refund.case</field>
         <field name="view_mode">list,form</field>
+    </record>
+    <record id="view_return_flow" model="ir.ui.view">
+        <field name="name">refund.flow.form</field>
+        <field name="model">refund.flow</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="case_id" invisible="1"/>
+                <field name="revision" invisible="1"/>
+                <field name="step" invisible="1"/>
+                <div class="bg-light border rounded p-3 mb-3">
+                    <h5><field name="product" class="w-100"/></h5>
+                    Đơn <field name="order_code" class="oe_inline fw-bold"/> · SL yêu cầu <field name="requested" class="oe_inline fw-bold"/> · <field name="reason" class="oe_inline"/>
+                </div>
+                <p invisible="step != 'reserve'">Khi tiếp nhận, số lượng này sẽ được tính vào mục Đang xử lý để tránh yêu cầu trùng.</p>
+                <group invisible="step != 'receive'">
+                    <field name="quantity"/>
+                </group>
+                <div invisible="step != 'inspect'">
+                    <group>
+                        <field name="condition" placeholder="Chọn tình trạng thực tế" required="step == 'inspect'"/>
+                        <field name="seal" placeholder="Chọn tình trạng niêm phong" required="step == 'inspect'"/>
+                        <field name="missing_box"/>
+                    </group>
+                    <field name="complete" class="oe_inline"/> <label for="complete"/>
+                </div>
+                <p invisible="step != 'calculate'">Hệ thống sẽ lưu kết quả đánh giá theo chính sách lúc mua. Bước này chưa chi tiền cho khách.</p>
+                <footer>
+                    <button name="action_apply" type="object" string="Xác nhận" class="btn-primary" invisible="step == 'calculate'"/>
+                    <button name="action_apply" type="object" string="Tính và lưu kết quả" class="btn-primary" invisible="step != 'calculate'"/>
+                    <button special="cancel" string="Quay lại" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
     </record>
 </odoo>

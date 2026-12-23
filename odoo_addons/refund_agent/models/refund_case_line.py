@@ -23,6 +23,7 @@ LINE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
         "serial_status",
         "account_logout_status",
         "activation_status",
+        "return_seal",
         "box_missing",
         "missing_accessories",
         "gift_evidence",

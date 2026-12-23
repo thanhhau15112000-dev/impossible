@@ -1,6 +1,9 @@
+from datetime import timedelta
+from unittest.mock import patch
 from dataclasses import replace
 
 from odoo import Command, fields
+from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
 
 from ..services import NotFoundError, PermissionDeniedError, ValidationError, read_order_lines, read_order_snapshot
@@ -131,3 +134,64 @@ class TestOrderSource(TransactionCase):
                 case._transition_state(case.state, state, reason="H05 test")
             lines = read_order_lines(self.session, "sales", self.order.id)
             self.assertEqual([line.held_qty for line in lines], [held, 0])
+
+    def _otp_case(self):
+        self.env.user.write({"group_ids": [Command.link(self.env.ref("refund_agent.group_refund_intake").id)]})
+        self.order.partner_id.email = "otp-test@localhost.test"
+        return self.env["refund.case"].create({"line_vals": {
+            "sale_line_id": self.order.order_line[1].id,
+            "requested_qty": 1, "reason_code": "wrong_item",
+        }})
+
+    def test_otp_success_and_stale_ticket(self) -> None:
+        case = self._otp_case()
+        revision = case.version
+        with patch.object(type(case), "_deliver_code") as send:
+            case.action_send_otp(revision)
+            email, code = send.call_args.args
+            self.assertEqual(email, self.order.partner_id.email)
+            self.assertEqual(len(code), 6)
+            self.assertGreater(case.action_send_otp(revision)["wait"], 0)
+            send.assert_called_once()
+        wrong = "000000" if code != "000000" else "111111"
+        self.assertIn("4 lần", case.action_verify_otp(revision, wrong)["error"])
+        self.assertEqual(case.state, "draft")
+        self.assertTrue(case.action_verify_otp(revision, code)["verified"])
+        self.assertEqual(case.state, "verified")
+        self.assertEqual(case.verification_method, "OTP qua email")
+        with self.assertRaisesRegex(UserError, "đã thay đổi"):
+            case.action_verify_otp(revision, code)
+        wizard = self.env["refund.flow"].create({
+            "case_id": case.id, "step": "reserve", "revision": case.version,
+        })
+        with self.assertRaisesRegex(UserError, "xác nhận giao hàng"):
+            wizard.action_apply()
+        self.assertEqual(case.state, "verified")
+
+    def test_otp_lockout_expiry_resend_and_address_change(self) -> None:
+        case = self._otp_case()
+        rev = case.version
+        with patch.object(type(case), "_deliver_code") as send:
+            case.action_send_otp(rev)
+            code = send.call_args.args[1]
+            row = case._otp_context(rev)[3]
+            self.assertNotEqual(row.digest, code)
+            wrong = "111111" if code == "000000" else "000000"
+            for _ in range(5):
+                self.assertIn("error", case.action_verify_otp(rev, wrong))
+            self.assertFalse(row.digest)
+            self.assertIn("error", case.action_verify_otp(rev, code))
+            row.sent_at -= timedelta(seconds=61)
+            case.action_send_otp(rev)
+            current = send.call_args.args[1]
+            self.assertEqual(row.attempts, 0)
+            row.sent_at -= timedelta(minutes=5)
+            self.assertIn("error", case.action_verify_otp(rev, current))
+            case.action_send_otp(rev)
+            current = send.call_args.args[1]
+            self.order.partner_id.email = "another@localhost.test"
+            self.assertIn("error", case.action_verify_otp(rev, current))
+            self.order.partner_id.email = False
+            with self.assertRaisesRegex(UserError, "email hợp lệ"):
+                case.action_send_otp(rev)
+        self.assertEqual(case.state, "draft")
