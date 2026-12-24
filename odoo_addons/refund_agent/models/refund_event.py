@@ -14,6 +14,13 @@ EVENT_LABELS: dict[str, str] = {
     "line_updated": "Sửa dòng yêu cầu",
     "note_updated": "Sửa mô tả của khách",
     "evidence_updated": "Cập nhật bằng chứng",
+    # Phương án hoàn tiền và yêu cầu hủy (Q07).
+    "assessment_attached": "Tính tiền hoàn",
+    "assessment_approved": "Duyệt phương án",
+    "cancel_request": "Khách xin hủy",
+    "cancel_withdraw": "Rút yêu cầu hủy",
+    "cancel_release": "Gỡ giữ chi",
+    "cancel_reconcile": "Đối soát yêu cầu hủy",
 }
 
 
@@ -59,7 +66,7 @@ class RefundEvent(models.Model):
     event_label = fields.Char(string="Sự kiện", compute="_compute_summary")
     summary = fields.Text(string="Nội dung thay đổi", compute="_compute_summary")
 
-    @api.depends("event_type", "changes")
+    @api.depends("event_type", "changes", "case_id.partner_id")
     def _compute_summary(self) -> None:
         for event in self:
             event.event_label = EVENT_LABELS.get(event.event_type, event.event_type)
@@ -75,8 +82,16 @@ class RefundEvent(models.Model):
         labels = dict(field.selection) if field and field.type == "selection" else {}
 
         def show(value: Any) -> str:
+            if isinstance(value, (list, tuple)):
+                return ", ".join(show(item) for item in value) or "trống"
             if isinstance(value, dict):
-                value = value.get("name")
+                if name == "partner_id" and value.get("id") != self.case_id.partner_id.id:
+                    # D05: chỉ hiện tên khách đang gắn với Ticket, giống ô Khách.
+                    return "đã che"
+                if name in ("sale_line_id", "pos_line_id"):
+                    # Tên dòng bán của Odoo có thể kèm tên khách.
+                    return f"dòng số {value.get('id')}"
+                value = value.get("name") or value.get("id")
             if isinstance(value, bool) and field and field.type == "boolean":
                 return "Có" if value else "Không"
             if value is None or value is False or value == "":

@@ -258,11 +258,13 @@ class RefundCase(models.Model):
             source = case.line_ids[:1].sale_line_id or case.line_ids[:1].pos_line_id
             case.purchased_at = source.order_id.date_order
 
-    @api.depends("partner_id.name")
+    @api.depends("partner_id.name", "verified_at")
     def _compute_customer_display(self) -> None:
         """D05: chưa xác minh chủ đơn thì không lấy tên khách từ đơn gốc ra xem."""
         for case in self:
-            case.customer_display = case.partner_id.name or "Chưa xác minh"
+            # Đã xác minh bằng hóa đơn nhưng đơn không lưu khách thì là khách lẻ.
+            unknown = "Khách lẻ" if case.verified_at else "Chưa xác minh"
+            case.customer_display = case.partner_id.name or unknown
 
     @api.model
     def _next_case_name(self, company_id: int) -> str:

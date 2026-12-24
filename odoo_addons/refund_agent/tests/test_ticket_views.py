@@ -155,6 +155,41 @@ class TestTicketViews(TransactionCase):
         case.partner_id = self.customer
         self.assertEqual(case.customer_display, "Nguyễn Bí Mật")
 
+    def test_history_hides_removed_customer(self) -> None:
+        """D05: chọn khách rồi xóa đi thì lịch sử cũng không còn tên, giống ô Khách."""
+        case = self._create(self.sale.order_line[0])
+        case.partner_id = self.customer
+        self.assertEqual(case.event_ids.sorted("id")[-1].summary, "Khách hàng: Nguyễn Bí Mật")
+        case.partner_id = False
+        self.assertEqual(case.customer_display, "Chưa xác minh")
+        self.assertEqual(
+            case.event_ids.sorted("id").mapped("summary")[1:],
+            ["Khách hàng: đã che", "Khách hàng: đã che → trống"],
+        )
+        # Đổi sang khách khác thì chỉ hiện khách đang gắn.
+        other = self.env["res.partner"].create({"name": "Trần Bình"})
+        case.partner_id = self.customer
+        case.partner_id = other
+        self.assertEqual(case.event_ids.sorted("id")[-1].summary, "Khách hàng: đã che → Trần Bình")
+        view = etree.fromstring(case.get_view(view_type="form")["arch"])
+        self.assertNotIn("Bí Mật", str(case.web_read(self._view_spec(view, case))))
+
+    def test_history_hides_customer_in_order_line_name(self) -> None:
+        """Tên dòng bán của Odoo có thể kèm tên khách, lịch sử chỉ ghi số dòng."""
+        first, second = self.sale.order_line
+        case = self._create(first)
+        case.line_ids.sale_line_id = second
+        self.assertEqual(
+            case.event_ids.sorted("id")[-1].summary,
+            f"Dòng đơn Sales: dòng số {first.id} → dòng số {second.id}",
+        )
+
+    def test_verified_walk_in_customer(self) -> None:
+        """Đã xác minh nhưng đơn không lưu khách thì ghi Khách lẻ."""
+        case = self._create(self.sale.order_line[0])
+        case.verified_at = "2026-12-20 08:00:00"
+        self.assertEqual(case.customer_display, "Khách lẻ")
+
     def test_history_is_readable(self) -> None:
         """Lịch sử hiện câu tiếng Việt, không hiện mã và JSON."""
         case = self._create(self.sale.order_line[0])
@@ -166,6 +201,20 @@ class TestTicketViews(TransactionCase):
         self.assertEqual(shown["Sửa thông tin"], "Phương thức hoàn: trống → Tiền mặt")
         self.assertEqual(shown["Chuyển trạng thái"], "Trạng thái: Nháp tiếp nhận → Đã xác minh")
         self.assertIn("SL yêu cầu: 1", shown["Tạo Ticket"])
+
+    def test_history_shows_lists(self) -> None:
+        """Bằng chứng có nhiều ảnh (T08) thì lịch sử liệt kê từng ảnh, không báo lỗi."""
+        case = self._create(self.sale.order_line[0])
+        for old, new, shown in (
+            ([], [11, 12], "trống → 11, 12"),
+            ([11, 12], [], "11, 12 → trống"),
+            (None, [{"id": 11, "name": "mat-truoc.jpg"}, {"id": 12}], "mat-truoc.jpg, 12"),
+        ):
+            with self.subTest(new=new):
+                case.record_evidence_change({"image_ids": {"old": old, "new": new}})
+                event = case.event_ids.sorted("id")[-1]
+                self.assertEqual(event.event_label, "Cập nhật bằng chứng")
+                self.assertTrue(event.summary.endswith(f": {shown}"), event.summary)
 
     def test_search_by_order_or_product(self) -> None:
         """Tìm được Ticket theo mã đơn và tên sản phẩm."""
