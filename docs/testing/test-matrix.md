@@ -1,8 +1,8 @@
-# P01 · Ma trận kiểm thử nghiệm thu (P0 và P1)
+# P01 · Hướng dẫn kiểm thử 21 tình huống trên Odoo
 
 [Nghiệm thu và demo](../acceptance-and-demo.md) · [Quy trình nghiệp vụ](../design/business-baseline.md) · [Kiến trúc](../design/architecture.md) · [Mô hình dữ liệu](../design/data-model.md) · [Pytest nghiệp vụ](../../tests/test_refund_acceptance.py)
 
-Bảng này nối **17 ca P0 và 4 ca P1** với yêu cầu nghiệp vụ, dữ liệu đầu vào, tiêu chí đạt và công việc trên [Jira ITCP](https://thanhtanto1208.atlassian.net/browse/ITCP-154). Mục 4 nêu các phụ thuộc cần theo dõi. Mục 6 đề xuất cách kiểm tra thêm khi có bản chạy được.
+[P01](https://thanhtanto1208.atlassian.net/browse/ITCP-154) hướng dẫn cách kiểm tra **17 ca P0 và 4 ca P1** trong ba sprint. Số ca trong bảng là số ca đã viết hướng dẫn. Xem kết quả thực chạy và các bước còn vướng tại [P04 · QA Sprint 1](https://thanhtanto1208.atlassian.net/browse/ITCP-157). Mục 4 nêu các phụ thuộc cần theo dõi. Mục 6 đề xuất cách kiểm tra thêm khi có bản chạy được.
 
 ## 1. Phạm vi và quy ước đối chiếu
 
@@ -29,7 +29,7 @@ Bảng này nối **17 ca P0 và 4 ca P1** với yêu cầu nghiệp vụ, dữ 
 | --- | --- | --- | --- | --- |
 | Ví dụ minh họa · P0-02 | Đơn thử A · dòng 2 giá 350.000đ | Chọn dòng 2 → hiện 400.000đ | FAIL vì lấy giá dòng 1 | P0-02_A.png |
 
-## 2. Ma trận kiểm thử 17 ca P0 (`P0-01` → `P0-17`)
+## 2. 17 ca kiểm thử P0 (`P0-01` → `P0-17`)
 
 ### Thao tác P0
 
@@ -75,7 +75,7 @@ Bảng này nối **17 ca P0 và 4 ca P1** với yêu cầu nghiệp vụ, dữ 
 | `P0-16` · Cài độc lập | Kiến trúc §Hai addon (không phụ thuộc `gocsetup_demo`) | DB Odoo 19 sạch chỉ cài module chuẩn + `refund_agent` (không cài `gocsetup_demo`), tạo đơn thử độc lập | Module ở trạng thái `installed`, `gocsetup_demo` không cài; mở được form từ đơn, tạo Ticket và xử lý bằng dashboard độc lập | Sprint 1 (`P04` CI), Sprint 3 (`P11`, `P13`) | Phát triển — `H02` (`ITCP-89`, S1), `T01` (`ITCP-146`, S1), `T12` (`ITCP-103`, S3), `H11` (`ITCP-165`, S3). Kiểm thử — `P04` (`ITCP-157`, S1), `P11` (`ITCP-105`, S3), `P13` (`ITCP-106`, S3) |
 | `P0-17` · Cài ghép GocSetUp | Kiến trúc §Hai addon (tích hợp cửa hàng mẫu) | DB Odoo 19 thử riêng cài `gocsetup_demo` trước, chụp đơn mẫu, cài `refund_agent`, thiết lập chính sách rồi nâng cấp `-u refund_agent,gocsetup_demo` | Giữ nguyên đơn, người mua và giao diện shop; xuất hiện nút trả hàng trên portal, theo dõi/xác nhận và xử lý trong Odoo; nâng cấp không nhân đôi đơn hoặc nút | Sprint 3 (`P11`, `P13`) | Phát triển — `H02` (`ITCP-89`, S1), `H03` (`ITCP-90`, S1), `T03` (`ITCP-91`, S1), `T13` (`ITCP-169`, S3), `H11` (`ITCP-165`, S3). Kiểm thử — `P11` (`ITCP-105`, S3), `P13` (`ITCP-106`, S3) |
 
-## 3. Ma trận kiểm thử 4 ca P1 (`P1-01` → `P1-04`)
+## 3. 4 ca kiểm thử P1 (`P1-01` → `P1-04`)
 
 ### Thao tác P1
 
