@@ -8,7 +8,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from .contracts import OrderLookupMatchBy, OrderSource
+from .contracts import OrderLookupMatchBy, OrderSource, PermissionDeniedError
 from .order_lookup import OrderRecord, ProductMatch
 
 # Tên trường dùng để tìm theo từng kiểu, tách riêng cho Sales và POS.
@@ -22,6 +22,8 @@ _POS_FIELDS: dict[str, tuple[str, ...]] = {
     "invoice": ("account_move.name",),
 }
 
+
+_ORDER_MODELS: dict[OrderSource, str] = {"sales": "sale.order", "pos": "pos.order"}
 
 # Dòng bán thật: bỏ dòng ghi chú, tiền đặt cọc và dòng trả hàng.
 _SALES_LINE: list[Any] = [
@@ -38,6 +40,19 @@ class OdooOrderReader:
 
     def __init__(self, env: Any) -> None:
         self._env = env
+
+    def sources(self) -> tuple[OrderSource, ...]:
+        """Các nguồn người này được xem. Chỉ có quyền POS thì vẫn tìm được đơn POS."""
+        return tuple(
+            source for source, model in _ORDER_MODELS.items()
+            if self._env[model].has_access("read")
+        )
+
+    def _require_sources(self) -> tuple[OrderSource, ...]:
+        """Không xem được nguồn nào thì báo thiếu quyền, không trả danh sách rỗng."""
+        if sources := self.sources():
+            return sources
+        raise PermissionDeniedError("Bạn chưa có quyền xem đơn Sales hoặc POS.")
 
     def find_orders(
         self, company_id: int, value: str, matched_by: OrderLookupMatchBy, by_tail: bool
@@ -79,19 +94,22 @@ class OdooOrderReader:
                 ("product_id.default_code", "ilike", pattern),
             ]
         counts: dict[Any, int] = {}
-        for model, domain in (
-            ("sale.order.line", [
+        allowed = self._require_sources()
+        for source, model, domain in (
+            ("sales", "sale.order.line", [
                 ("order_id.company_id", "=", company_id),
                 ("order_id.state", "=", "sale"),
                 *_SALES_LINE,
             ]),
-            ("pos.order.line", [
+            ("pos", "pos.order.line", [
                 ("order_id.company_id", "=", company_id),
                 ("order_id.state", "in", ("paid", "done")),
                 ("order_id.is_refund", "=", False),
                 *_POS_LINE,
             ]),
         ):
+            if source not in allowed:
+                continue
             groups = self._env[model]._read_group(
                 [*domain, *name_domain], ["product_id"], ["order_id:count_distinct"]
             )
@@ -120,24 +138,31 @@ class OdooOrderReader:
         pos_domain: list[Any],
         limit: int | None = None,
     ) -> tuple[Any, Any]:
-        """Tìm trong các đơn đã bán của một công ty, mới nhất trước."""
-        # Sales: chỉ lấy đơn đã xác nhận, bỏ báo giá và đơn hủy.
-        sales = self._env["sale.order"].search(
-            [("company_id", "=", company_id), ("state", "=", "sale"), *sales_domain],
-            order="date_order desc, id desc",
-            limit=limit,
-        )
-        # POS: bỏ đơn nháp, đơn hủy và phiếu trả hàng.
-        pos = self._env["pos.order"].search(
-            [
-                ("company_id", "=", company_id),
-                ("state", "in", ("paid", "done")),
-                ("is_refund", "=", False),
-                *pos_domain,
-            ],
-            order="date_order desc, id desc",
-            limit=limit,
-        )
+        """Tìm trong các đơn đã bán của một công ty, mới nhất trước.
+
+        Nguồn không có quyền xem thì để rỗng.
+        """
+        sources = self._require_sources()
+        sales, pos = self._env["sale.order"], self._env["pos.order"]
+        if "sales" in sources:
+            # Chỉ lấy đơn đã xác nhận, bỏ báo giá và đơn hủy.
+            sales = sales.search(
+                [("company_id", "=", company_id), ("state", "=", "sale"), *sales_domain],
+                order="date_order desc, id desc",
+                limit=limit,
+            )
+        if "pos" in sources:
+            # Bỏ đơn nháp, đơn hủy và phiếu trả hàng.
+            pos = pos.search(
+                [
+                    ("company_id", "=", company_id),
+                    ("state", "in", ("paid", "done")),
+                    ("is_refund", "=", False),
+                    *pos_domain,
+                ],
+                order="date_order desc, id desc",
+                limit=limit,
+            )
         return sales, pos
 
 

@@ -13,6 +13,7 @@ from refund_agent.services.contracts import (
 )
 from refund_agent.services.order_lookup import (
     MAX_RESULTS,
+    OrderLookupSession,
     OrderRecord,
     ProductMatch,
     list_latest_orders,
@@ -22,6 +23,7 @@ from refund_agent.services.order_lookup import (
     search_orders,
     search_products,
 )
+from refund_agent.services.refund_services import lookup_order
 
 OLDER = datetime(2026, 12, 10, 8, 0, tzinfo=UTC)
 NEWER = datetime(2026, 12, 15, 8, 0, tzinfo=UTC)
@@ -87,6 +89,23 @@ def staff() -> SessionContext:
 @pytest.fixture
 def guest() -> SessionContext:
     return SessionContext(None, 1, False)
+
+
+def test_lookup_order_uses_the_reader_of_the_session(
+    reader: FakeReader, staff: SessionContext
+) -> None:
+    """Hàm chung H01 trả đúng như phần tìm của T02, phiên tự dựng thì bị từ chối."""
+    session = OrderLookupSession(
+        user_id=10, company_id=1, is_authenticated=True, order_reader=reader
+    )
+    found = lookup_order(session, "0901234567", "phone")
+
+    assert found == search_orders(reader, staff, "0901234567", "phone")
+    assert [(r.source, r.order_id) for r in found] == [("pos", 1), ("sales", 1)]
+    with pytest.raises(ValidationError):
+        lookup_order(session, " ", "order_code")
+    with pytest.raises(PermissionDeniedError):
+        lookup_order(staff, "SO001", "order_code")
 
 
 @pytest.mark.parametrize(("code", "source"), [("SO001", "sales"), ("POS001", "pos")])

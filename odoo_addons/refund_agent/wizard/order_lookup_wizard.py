@@ -1,7 +1,7 @@
 """Màn hình tra cứu đơn cho nhân viên tiếp nhận (T02.2)."""
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 from ..services import refund_services
 from ..services.contracts import (
@@ -16,6 +16,7 @@ from ..services.contracts import (
 from ..services.odoo_order_reader import OdooOrderReader
 from ..services.order_lookup import (
     MAX_RESULTS,
+    OrderLookupSession,
     list_latest_orders,
     list_orders_of_product,
     search_orders,
@@ -78,6 +79,25 @@ class RefundOrderLookup(models.TransientModel):
             user_id=self.env.uid, company_id=self.env.company.id, is_authenticated=True
         )
 
+    @api.model
+    def _lookup_session(self) -> OrderLookupSession:
+        """Phiên để module khác gọi ``refund_services.lookup_order``."""
+        return OrderLookupSession(
+            user_id=self.env.uid,
+            company_id=self.env.company.id,
+            is_authenticated=not self.env.user._is_public(),
+            order_reader=OdooOrderReader(self.env),
+        )
+
+    def _reader(self) -> OdooOrderReader:
+        """Nguồn đọc đơn theo quyền của người đang tìm."""
+        reader = OdooOrderReader(self.env)
+        if not reader.sources():
+            raise AccessError(
+                "Bạn chưa có quyền xem đơn Sales hoặc POS. Hãy nhờ quản trị cấp quyền."
+            )
+        return reader
+
     def _reopen(self) -> dict[str, object]:
         """Mở lại chính màn hình này để hiện dữ liệu mới."""
         return {
@@ -100,7 +120,7 @@ class RefundOrderLookup(models.TransientModel):
         self.ensure_one()
         if self.matched_by == "product":
             return self._show_products()
-        reader, session = OdooOrderReader(self.env), self._session()
+        reader, session = self._reader(), self._session()
         text = (self.query or "").strip()
         if self.matched_by == "recent":
             return self._show_orders(list_latest_orders(reader, session))
@@ -119,7 +139,7 @@ class RefundOrderLookup(models.TransientModel):
     def _show_products(self) -> dict[str, object]:
         """Hiện các sản phẩm đã bán khớp tên."""
         products = search_products(
-            OdooOrderReader(self.env), self._session(), self.query or "", limit=MAX_RESULTS + 1
+            self._reader(), self._session(), self.query or "", limit=MAX_RESULTS + 1
         )
         self._show_orders((), found=bool(products))
         self.write({
@@ -140,7 +160,7 @@ class RefundOrderLookup(models.TransientModel):
         self.ensure_one()
         name = item.name
         results = list_orders_of_product(
-            OdooOrderReader(self.env), self._session(), item.product_id, limit=MAX_RESULTS + 1
+            self._reader(), self._session(), item.product_id, limit=MAX_RESULTS + 1
         )
         self._show_orders(results)
         self.viewed_product = name
@@ -270,6 +290,15 @@ class RefundOrderLookup(models.TransientModel):
         }
 
     def _not_found_message(self) -> str:
+        """Báo không có đơn, kèm nguồn chưa tìm được vì thiếu quyền."""
+        message = self._no_match_message()
+        sources = self._reader().sources()
+        if len(sources) == 1:
+            seen, missing = ("Sales", "POS") if sources == ("sales",) else ("POS", "Sales")
+            message += f" Mới tìm trong đơn {seen}, tài khoản chưa có quyền xem đơn {missing}."
+        return message
+
+    def _no_match_message(self) -> str:
         """Nêu lại nội dung vừa tìm để người dùng tự đối chiếu."""
         text = (self.query or "").strip()
         if not text:

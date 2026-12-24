@@ -6,6 +6,9 @@ from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
+from ..services.contracts import PermissionDeniedError
+from ..services.refund_services import lookup_order
+
 
 @tagged("post_install", "-at_install")
 class TestOrderLookup(TransactionCase):
@@ -357,6 +360,45 @@ class TestOrderLookup(TransactionCase):
         for records in (lookup, lookup.line_ids, items):
             with self.subTest(model=records._name), self.assertRaises(AccessError):
                 records.with_user(colleague).read()
+
+    def _staff_with(self, login: str, *groups: str) -> Any:
+        return new_test_user(self.env, login=login, groups=",".join(
+            ("base.group_user", "refund_agent.group_refund_intake", *groups)
+        ))
+
+    def test_staff_searches_the_sources_they_can_read(self) -> None:
+        """Chỉ có quyền POS hoặc Sales thì vẫn tìm được đơn của nguồn đó, đủ mọi mục."""
+        self.sale._create_invoices().action_post()
+        pos_only = self._staff_with("t02_pos", "point_of_sale.group_pos_user")
+        sales_only = self._staff_with("t02_sales", "sales_team.group_sale_salesman_all_leads")
+        for user, own, other, blocked in (
+            (pos_only, self.pos, self.sale, "Sales"), (sales_only, self.sale, self.pos, "POS")
+        ):
+            with self.subTest(user=user.login):
+                self.env.invalidate_all()
+                self.assertEqual(self._search(own.name, "order_code", user).order_id, own.id)
+                self.assertEqual(self._search("0901234567", "phone", user).order_id, own.id)
+                self.assertEqual(self._search("4567", "phone", user).order_id, own.id)
+                lookup = self.env["refund.order.lookup"].with_user(user)
+                for tab in ("recent", "order_code", "invoice", "phone", "product"):
+                    lookup.create({"matched_by": tab}).action_search()
+                found = lookup.create({"query": other.name, "matched_by": "order_code"})
+                found.action_search()
+                self.assertFalse(found.line_ids)
+                self.assertIn(f"chưa có quyền xem đơn {blocked}", found.not_found_message)
+
+    def test_other_modules_can_call_lookup_order(self) -> None:
+        """Hàm chung H01 trả đúng đơn theo quyền người gọi, tên khách vẫn che."""
+        lookup = self.env["refund.order.lookup"]
+        session = lookup.with_user(self.staff)._lookup_session()
+        found = lookup_order(session, "T02-SO001", "order_code")
+        self.assertEqual([(r.source, r.order_id) for r in found], [("sales", self.sale.id)])
+        self.assertEqual(found[0].masked_customer, "N*** V*** A***")
+        self.assertEqual(len(lookup_order(session, "0901234567", "phone")), 2)
+        self.assertEqual(lookup_order(session, "KHONG-CO", "order_code"), ())
+        no_orders = lookup.with_user(self._staff_with("t02_no_orders"))._lookup_session()
+        with self.assertRaises(PermissionDeniedError):
+            lookup_order(no_orders, "T02-SO001", "order_code")
 
     def test_access_is_enforced(self) -> None:
         """Không thuộc nhóm Tiếp nhận, hoặc thiếu quyền xem đơn, đều bị chặn."""

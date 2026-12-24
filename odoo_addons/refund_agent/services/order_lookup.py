@@ -92,6 +92,13 @@ class OrderReader(Protocol):
         ...
 
 
+@dataclass(frozen=True, kw_only=True)
+class OrderLookupSession(SessionContext):
+    """Phiên do Odoo tạo, kèm nguồn đọc đơn của chính người đang thao tác."""
+
+    order_reader: OrderReader = field(repr=False, compare=False)
+
+
 def normalize_phone(phone: str) -> str:
     """Đưa SĐT Việt Nam về dạng bắt đầu bằng 0, gồm 10 hoặc 11 chữ số."""
     # Bỏ ký tự ngăn cách, rồi đổi +84/0084/84 thành 0.
