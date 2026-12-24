@@ -62,17 +62,24 @@ STEPS: dict[tuple[str, str], Step] = {
 
 
 def check_step(
-    current: str, new: str, roles: Collection[Role] | None, reason: str = ""
+    current: str,
+    new: str,
+    roles: Collection[Role] | None,
+    reason: str = "",
+    was_approved: bool = False,
 ) -> Step:
     """Trả điều kiện của bước nếu được phép, ngược lại báo lỗi.
 
     ``roles`` là các vai trò của người đang thao tác. ``None`` nghĩa là hệ thống tự
     làm: vẫn phải đúng thứ tự và đủ lý do, chỉ không kiểm vai trò.
+    ``was_approved`` là Ticket đã từng được duyệt, khi đó chỉ Quản lý được hủy, kể cả
+    lúc Ticket đã quay lại chờ khách xác nhận.
     """
     step = STEPS.get((current, new))
     if step is None:
         raise ValidationError("Không được chuyển thẳng giữa hai trạng thái này.")
-    if roles is not None and step.roles.isdisjoint(roles):
+    allowed = frozenset({"manager"}) if new == "cancelled" and was_approved else step.roles
+    if roles is not None and allowed.isdisjoint(roles):
         raise PermissionDeniedError("Bạn không có quyền thực hiện bước này.")
     if step.needs_reason and not reason.strip():
         raise ValidationError("Cần nhập lý do.")

@@ -54,6 +54,19 @@ def test_approve_pay_and_late_cancel_have_their_own_role() -> None:
     assert STEPS["approved", "cancelled"].roles == {"manager"}
 
 
+def test_cancel_after_approval_is_for_manager_only() -> None:
+    """Đã từng duyệt thì chỉ Quản lý được hủy, dù Ticket đang ở trạng thái nào."""
+    for current, new in STEPS:
+        if new != "cancelled":
+            # Các bước khác không đổi người làm.
+            assert check_step(current, new, None, "lý do", was_approved=True)
+            continue
+        for role in ALL_ROLES - {"manager"}:
+            with pytest.raises(PermissionDeniedError):
+                check_step(current, new, {role}, "lý do", was_approved=True)
+        assert check_step(current, new, {"manager"}, "lý do", was_approved=True)
+
+
 def test_cancel_reject_and_reopen_need_reason() -> None:
     """Hủy, từ chối duyệt và mở lại phải có lý do, chỉ gõ dấu cách thì không tính."""
     needing = {pair for pair, step in STEPS.items() if step.needs_reason}

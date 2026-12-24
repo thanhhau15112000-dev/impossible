@@ -453,7 +453,13 @@ class RefundCase(models.Model):
 
         prefix = f"{self.name}, {labels[expected_state]} → {labels[new_state]}: "
         try:
-            step = check_step(expected_state, new_state, self._current_roles(), reason or "")
+            step = check_step(
+                expected_state,
+                new_state,
+                self._current_roles(),
+                reason or "",
+                was_approved=bool(self.sudo()._events_entering("approved")),
+            )
         except contracts.PermissionDeniedError as error:
             raise AccessError(f"{prefix}{error}") from error
         except contracts.ValidationError as error:
@@ -472,6 +478,8 @@ class RefundCase(models.Model):
             reason=reason,
             rule_code=rule_code,
         )
+        # Lịch sử đã đọc ở trên, đọc lại để dòng mới nhất đứng đầu.
+        self.invalidate_recordset(["event_ids"])
 
     def _current_roles(self) -> set[Role] | None:
         """Vai trò của người đang thao tác. ``None`` khi hệ thống tự chạy."""
@@ -492,21 +500,27 @@ class RefundCase(models.Model):
         if new_state == "inspected":
             if line.inspection_state == "not_inspected" or not line.condition_code:
                 return "Kho chưa ghi kết quả và tình trạng kiểm hàng."
-            if line.received_qty <= 0:
-                return "Kho chưa ghi số lượng thực nhận."
+            # Thực nhận 0 vẫn hợp lệ, ví dụ kiện rỗng. Chưa kiểm thì đã chặn ở trên.
             if not 0 <= line.eligible_qty <= line.received_qty:
                 return "Số lượng đủ điều kiện phải từ 0 đến số lượng thực nhận."
-        if new_state == "waiting_confirm":
-            # D11c, D18: phải kiểm hàng xong và có kết luận mới tính tiền.
+        if new_state in ("waiting_confirm", "waiting_approval", "approved", "paid"):
+            # D11c, D18: phải kiểm hàng xong và có kết luận mới tính tiền. Kho có thể kiểm
+            # lại giữa chừng nên bước nào sau đó cũng xét lại.
             if line.inspection_state == "fault_not_reproduced":
                 return "Kho chưa phát hiện lỗi, cần thêm bằng chứng hoặc kiểm tra lại."
             if line.inspection_state != "inspected":
                 return "Chưa kiểm hàng xong nên chưa đề xuất hoàn tiền được."
-            if self._was_paid():
-                return "Ticket đã chi hoàn. Phần chênh lệch phải lập yêu cầu điều chỉnh riêng."
-        if new_state in ("approved", "paid") and self.version != self._confirmed_version():
+            if line.eligible_qty <= 0:
+                return "Không có sản phẩm nào đủ điều kiện hoàn."
+        if new_state == "waiting_confirm" and self._was_paid():
+            return "Ticket đã chi hoàn. Phần chênh lệch phải lập yêu cầu điều chỉnh riêng."
+        if new_state == "waiting_approval" and self.version != self._version_entering("waiting_confirm"):
+            # D26: khách chỉ xác nhận được phương án lập từ dữ liệu hiện tại.
+            return "Dữ liệu đã thay đổi sau khi lập phương án, cần tính lại trước khi khách xác nhận."
+        if new_state in ("approved", "paid"):
             # D26, P0-11: chỉ duyệt và chi đúng phương án khách đã đồng ý.
-            return "Dữ liệu đã thay đổi sau khi khách xác nhận, cần tính lại và xin xác nhận lại."
+            if self.version != self._version_entering("waiting_approval"):
+                return "Dữ liệu đã thay đổi sau khi khách xác nhận, cần tính lại và xin xác nhận lại."
         if problem := self._cancel_hold_problem(new_state):
             return problem
         if new_state in ("closed", "cancelled") and self._is_holding_goods():
@@ -542,9 +556,9 @@ class RefundCase(models.Model):
         self.ensure_one()
         return self.state == "paid" or bool(self._events_entering("paid"))
 
-    def _confirmed_version(self) -> int:
-        """Phiên bản dữ liệu ở lần khách xác nhận gần nhất, chưa xác nhận thì trả 0."""
-        return self._events_entering("waiting_approval")[:1].version
+    def _version_entering(self, state: str) -> int:
+        """Phiên bản dữ liệu ở lần gần nhất vào trạng thái này, chưa từng vào thì trả 0."""
+        return self._events_entering(state)[:1].version
 
     def _events_entering(self, state: str) -> models.BaseModel:
         """Các dòng lịch sử chuyển vào một trạng thái, mới nhất trước."""

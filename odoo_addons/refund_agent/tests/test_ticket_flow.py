@@ -243,7 +243,10 @@ class TestTicketFlow(TransactionCase):
         for values, message in (
             ({"inspection_state": "not_inspected"}, "kết quả và tình trạng"),
             ({"condition_code": False}, "kết quả và tình trạng"),
-            ({"received_qty": 0, "eligible_qty": 0}, "thực nhận"),
+            ({"received_qty": 0, "eligible_qty": 0, "inspection_state": "not_inspected"},
+             "kết quả và tình trạng"),
+            ({"received_qty": 0}, "đủ điều kiện"),
+            ({"received_qty": -1, "eligible_qty": 0}, "đủ điều kiện"),
             ({"eligible_qty": 2}, "đủ điều kiện"),
         ):
             with self.subTest(values=values):
@@ -261,6 +264,57 @@ class TestTicketFlow(TransactionCase):
         self._inspect()
         self._move("intake", "waiting_confirm")
         self.assertEqual(self.case.state, "waiting_confirm")
+
+    def test_empty_parcel_is_inspected_with_zero(self) -> None:
+        """Kiện rỗng: đã kiểm và nhận 0 món thì qua Đã kiểm hàng, không hoàn được, đóng được."""
+        self._go_to("waiting_return")
+        self._inspect(received_qty=0, eligible_qty=0, condition_code="Kiện rỗng")
+        self._move("inspection", "inspected")
+        with self.assertRaisesRegex(UserError, "Không có sản phẩm nào đủ điều kiện"):
+            self._move("intake", "waiting_confirm")
+        # Cửa hàng không giữ món nào nên không bị chặn đóng.
+        self._move("intake", "closed")
+        self.assertEqual(self.case.state, "closed")
+
+    def test_reinspection_stops_every_later_step(self) -> None:
+        """D11c: kho đổi thành chưa phát hiện lỗi thì khách xác nhận, duyệt, chi đều dừng."""
+        for state, role, new_state in (
+            ("waiting_confirm", "intake", "waiting_approval"),
+            ("waiting_approval", "approval", "approved"),
+            ("approved", "payout", "paid"),
+        ):
+            with self.subTest(state=state):
+                self.case = self._create()
+                self._go_to(state)
+                self._inspect(inspection_state="fault_not_reproduced", eligible_qty=0)
+                with self.assertRaisesRegex(UserError, "chưa phát hiện lỗi"):
+                    self._move(role, new_state)
+                self._inspect(eligible_qty=0)
+                with self.assertRaisesRegex(UserError, "Không có sản phẩm nào đủ điều kiện"):
+                    self._move(role, new_state)
+                self.assertEqual(self.case.state, state)
+
+    def test_customer_confirms_only_the_current_proposal(self) -> None:
+        """D26: dữ liệu đổi sau khi lập phương án thì phải tính lại rồi khách mới xác nhận."""
+        self._go_to("waiting_confirm")
+        self._inspect(condition_code="Hỏng cả hai nút")
+        with self.assertRaisesRegex(UserError, "sau khi lập phương án"):
+            self._move("intake", "waiting_approval")
+        self._move("intake", "waiting_confirm")
+        self._move("intake", "waiting_approval")
+        self.assertEqual(self.case.state, "waiting_approval")
+
+    def test_only_manager_cancels_once_approved(self) -> None:
+        """Đã từng duyệt thì chỉ Quản lý được hủy, kể cả khi đã quay lại chờ khách xác nhận."""
+        self._go_to("approved")
+        self._move("intake", "waiting_confirm")
+        # Kho sửa lại thành không nhận món nào, để không vướng điều kiện trả hàng.
+        self._inspect(received_qty=0, eligible_qty=0)
+        for role in ("intake", "approval"):
+            with self.subTest(role=role), self.assertRaises(AccessError):
+                self._move(role, "cancelled", "Khách đổi ý")
+        self._move("manager", "cancelled", "Khách đổi ý")
+        self.assertEqual(self.case.state, "cancelled")
 
     def test_shop_holding_goods_blocks_closing(self) -> None:
         """D33: đã nhận hàng mà chưa chi hoàn thì không hủy, không đóng."""
