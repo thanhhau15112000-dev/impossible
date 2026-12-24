@@ -1,4 +1,5 @@
 from dataclasses import replace
+from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.tests import TransactionCase, tagged
@@ -124,6 +125,21 @@ class TestOrderSource(TransactionCase):
             self.assertEqual(snapshot.lines[0].product_category, "thuong")
             self.assertEqual(snapshot.already_refunded_amount, 0)
             self.assertIsNotNone(snapshot.purchased_at)
+
+    def test_sales_return_and_credit_overlap(self) -> None:
+        reader = self.env["refund.order.source"]
+        line = self.order.order_line[1]
+        with patch.object(type(reader), "_stock_returned_qty", return_value=1):
+            for credit, expected in [
+                ((0, 0, 0), (1, 0)),
+                ((1, 0, 1), (1, 0)),
+                ((0, 1, 1), (0, 1)),
+            ]:
+                with patch.object(type(reader), "_credited_units", return_value=credit):
+                    self.assertEqual(reader._quantities(line), expected)
+            with patch.object(type(reader), "_credited_units", return_value=(1, 0, 0)):
+                with self.assertRaises(ValidationError):
+                    reader._quantities(line)
 
     def test_ticket_progress(self) -> None:
         case = self.env["refund.case"].create({"line_vals": {

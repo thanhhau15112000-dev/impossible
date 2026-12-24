@@ -11,6 +11,7 @@
         "security/ir.model.access.csv",
         "data/ir_sequence.xml",
         "views/refund_case_views.xml",
+        "views/refund_credit_views.xml",
         "views/menus.xml",
     ],
     "installable": True,
