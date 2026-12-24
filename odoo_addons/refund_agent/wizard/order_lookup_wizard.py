@@ -71,6 +71,9 @@ class RefundOrderLookup(models.TransientModel):
 
     def _session(self) -> SessionContext:
         """Người dùng và công ty lấy từ phiên Odoo, không lấy từ ô nhập."""
+        if "refund.order.source" in self.env:
+            # H05 chỉ nhận phiên do chính nó tạo, kèm hàm đọc đơn.
+            return self.env["refund.order.source"]._session()
         return SessionContext(
             user_id=self.env.uid, company_id=self.env.company.id, is_authenticated=True
         )
@@ -182,6 +185,9 @@ class RefundOrderLookup(models.TransientModel):
         except (NotFoundError, PermissionDeniedError) as error:
             # Không nói rõ là thiếu quyền hay không có đơn, để không lộ thông tin.
             raise UserError("Không mở được đơn này. Hãy tìm lại đơn.") from error
+        except ValidationError as error:
+            # Ví dụ đơn không tính bằng VND, hoặc số đã trả cần đối chiếu.
+            raise UserError(str(error)) from error
 
     def _open_products(self, order: "RefundOrderLookupLine") -> dict[str, object]:
         """Chuyển sang bước chọn sản phẩm của đơn vừa bấm."""
@@ -197,7 +203,7 @@ class RefundOrderLookup(models.TransientModel):
                     "returned_qty": line.returned_qty,
                     "held_qty": line.held_qty,
                     "available_qty": available_quantity(line),
-                    "paid_amount": _format_amount(line.net_paid_amount),
+                    "paid_amount": _format_amount(_line_amount(line)),
                 })
                 for line in self._read_products(order)
             ],
@@ -281,6 +287,12 @@ class RefundOrderLookup(models.TransientModel):
         return f"Không tìm thấy đơn nào với {label} {text}. Kiểm tra lại mã hoặc đổi kiểu tìm."
 
 
+def _line_amount(line: OrderLineData) -> int | None:
+    """Thành tiền sau giảm giá (H05), chưa có thì lấy số tiền đã thu của dòng."""
+    amount = getattr(line, "discounted_line_amount", None)
+    return line.net_paid_amount if amount is None else amount
+
+
 def _format_amount(amount: int | None) -> str:
     """Hiện tiền kiểu ``450.000 ₫``. Chưa biết thì ghi rõ, không ghi 0."""
     return "Chưa rõ" if amount is None else f"{amount:,} ₫".replace(",", ".")
@@ -339,7 +351,7 @@ class RefundOrderLookupProduct(models.TransientModel):
     returned_qty = fields.Integer(string="SL đã trả", readonly=True)
     held_qty = fields.Integer(string="SL đang giữ", readonly=True)
     available_qty = fields.Integer(string="SL còn lại", readonly=True)
-    paid_amount = fields.Char(string="Tiền mua", readonly=True)
+    paid_amount = fields.Char(string="Thành tiền", readonly=True)
     chosen = fields.Boolean(string="Chọn")
     return_qty = fields.Integer(string="SL trả", default=1)
     reason_code = fields.Selection(

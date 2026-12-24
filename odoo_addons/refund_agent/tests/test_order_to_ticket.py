@@ -8,7 +8,13 @@ from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 from ..services import refund_services
-from ..services.contracts import NotFoundError, OrderLineData, OrderLineRef, PermissionDeniedError
+from ..services.contracts import (
+    NotFoundError,
+    OrderLineData,
+    OrderLineRef,
+    PermissionDeniedError,
+    ValidationError,
+)
 
 
 @tagged("post_install", "-at_install")
@@ -64,6 +70,7 @@ class TestOrderToTicket(TransactionCase):
         super().setUp()
         # Số đã trả theo ID dòng Sales, từng test tự đổi.
         self.returned: dict[int, int] = {}
+        self.real_read_order_lines = refund_services.read_order_lines
         reader = patch.object(refund_services, "read_order_lines", side_effect=self._fake_lines)
         self.reader = reader.start()
         self.addCleanup(reader.stop)
@@ -117,6 +124,37 @@ class TestOrderToTicket(TransactionCase):
             [(self.first.id, "450.000 ₫", 1), (self.second.id, "390.000 ₫", 2)],
         )
         self.assertEqual(self._open("T022-POS001").product_ids.paid_amount, "Chưa rõ")
+
+    def test_real_reader_opens_order(self) -> None:
+        """Dùng phần đọc đơn thật của H05: bấm Chọn mở được đơn và tạo được Ticket."""
+        if "refund.order.source" not in self.env:
+            self.skipTest("Chưa có phần đọc đơn H05.")
+        self.reader.side_effect = self.real_read_order_lines
+        vnd = self.env.ref("base.VND")
+        vnd.active = True
+        pricelist = self.env["product.pricelist"].create({"name": "VND", "currency_id": vnd.id})
+        order = self.env["sale.order"].create({
+            "name": "T022-SO002",
+            "partner_id": self.partner.id,
+            "pricelist_id": pricelist.id,
+            "order_line": [fields.Command.create({
+                "product_id": self.mouse.id,
+                "product_uom_qty": 2,
+                "price_unit": 400000,
+                "tax_ids": [fields.Command.clear()],
+            })],
+        })
+        order.action_confirm()
+        lookup = self._open("T022-SO002")
+        self.assertEqual(lookup.product_ids.paid_amount, "800.000 ₫")
+        lookup.product_ids.write({"chosen": True, "reason_code": "damaged"})
+        self.assertEqual(self._create(lookup).line_id.sale_line_id, order.order_line)
+
+    def test_unreadable_quantity_is_explained(self) -> None:
+        """H05 báo dữ liệu cần đối chiếu thì hiện đúng câu đó, không văng lỗi."""
+        self.reader.side_effect = ValidationError("Cần đối chiếu phiếu trả.")
+        with self.assertRaisesRegex(UserError, "Cần đối chiếu phiếu trả"):
+            self._open()
 
     def test_second_line_of_same_product(self) -> None:
         """P0-02: chọn dòng thứ hai thì Ticket gắn đúng dòng thứ hai."""
