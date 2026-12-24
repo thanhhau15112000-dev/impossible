@@ -33,6 +33,9 @@ ROLE_GROUPS: dict[Role, str] = {
     "manager": "refund_agent.group_refund_manager",
 }
 
+# Đã chi hoặc đã kết thúc thì giữ nguyên căn cứ hoàn tiền. Cần xét lại thì mở lại Ticket (D34).
+LOCKED_STATES: frozenset[str] = frozenset({"paid", "closed", "cancelled"})
+
 # Các trường đầu vào ảnh hưởng đến điều kiện hoàn hoặc tính tiền -> đổi sẽ tăng version
 CASE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
     {
@@ -324,6 +327,7 @@ class RefundCase(models.Model):
         tracked_keys = CASE_VERSION_TRIGGER_FIELDS.intersection(vals.keys())
         if not tracked_keys:
             return bool(super().write(vals))
+        self._check_not_locked()
 
         before_map: dict[int, dict[str, Any]] = {
             case.id: {key: case[key] for key in tracked_keys} for case in self
@@ -351,6 +355,15 @@ class RefundCase(models.Model):
                 "Không được xóa Ticket hoàn tiền; hãy chuyển sang trạng thái đã hủy kèm lý do."
             )
         return bool(super().unlink())
+
+    def _check_not_locked(self) -> None:
+        """Chặn người dùng sửa căn cứ hoàn tiền của Ticket đã chi, đã đóng hoặc đã hủy."""
+        if self.env.su:
+            return
+        for case in self:
+            if case.state in LOCKED_STATES:
+                label = dict(TICKET_STATES)[case.state]
+                raise UserError(f"{case.name} ở trạng thái {label} nên không sửa được dữ liệu.")
 
     def _bump_version_and_log(
         self,
@@ -503,6 +516,8 @@ class RefundCase(models.Model):
             # Thực nhận 0 vẫn hợp lệ, ví dụ kiện rỗng. Chưa kiểm thì đã chặn ở trên.
             if not 0 <= line.eligible_qty <= line.received_qty:
                 return "Số lượng đủ điều kiện phải từ 0 đến số lượng thực nhận."
+            if line.eligible_qty > line.requested_qty:
+                return "Số lượng đủ điều kiện vượt số lượng khách yêu cầu."
         if new_state in ("waiting_confirm", "waiting_approval", "approved", "paid"):
             # D11c, D18: phải kiểm hàng xong và có kết luận mới tính tiền. Kho có thể kiểm
             # lại giữa chừng nên bước nào sau đó cũng xét lại.
@@ -512,6 +527,8 @@ class RefundCase(models.Model):
                 return "Chưa kiểm hàng xong nên chưa đề xuất hoàn tiền được."
             if line.eligible_qty <= 0:
                 return "Không có sản phẩm nào đủ điều kiện hoàn."
+            if line.eligible_qty > min(line.received_qty, line.requested_qty):
+                return "Số lượng đủ điều kiện vượt số lượng thực nhận hoặc khách yêu cầu."
         if new_state == "waiting_confirm" and self._was_paid():
             return "Ticket đã chi hoàn. Phần chênh lệch phải lập yêu cầu điều chỉnh riêng."
         if new_state == "waiting_approval" and self.version != self._version_entering("waiting_confirm"):

@@ -190,6 +190,8 @@ class RefundCaseLine(models.Model):
         if not tracked_keys and not note_changed:
             return bool(super().write(vals))
 
+        if tracked_keys:
+            self.case_id._check_not_locked()
         before_map: dict[int, dict[str, Any]] = {
             line.id: {key: line[key] for key in tracked_keys} for line in self
         }

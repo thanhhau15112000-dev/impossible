@@ -248,6 +248,7 @@ class TestTicketFlow(TransactionCase):
             ({"received_qty": 0}, "đủ điều kiện"),
             ({"received_qty": -1, "eligible_qty": 0}, "đủ điều kiện"),
             ({"eligible_qty": 2}, "đủ điều kiện"),
+            ({"received_qty": 3, "eligible_qty": 3}, "khách yêu cầu"),
         ):
             with self.subTest(values=values):
                 self._inspect(**values)
@@ -293,6 +294,39 @@ class TestTicketFlow(TransactionCase):
                 with self.assertRaisesRegex(UserError, "Không có sản phẩm nào đủ điều kiện"):
                     self._move(role, new_state)
                 self.assertEqual(self.case.state, state)
+
+    def test_eligible_quantity_stays_within_request(self) -> None:
+        """Kho nhận dư vẫn ghi được, nhưng chỉ hoàn trong số khách yêu cầu."""
+        self._go_to("waiting_return")
+        self._inspect(received_qty=3)
+        self._move("inspection", "inspected")
+        self._inspect(received_qty=3, eligible_qty=2)
+        with self.assertRaisesRegex(UserError, "vượt số lượng"):
+            self._move("intake", "waiting_confirm")
+        self._inspect(received_qty=3)
+        self._move("intake", "waiting_confirm")
+        self.assertEqual(self.case.state, "waiting_confirm")
+
+    def test_finished_ticket_data_is_locked(self) -> None:
+        """Đã chi, đã đóng, đã hủy thì không sửa được căn cứ hoàn tiền, phiên bản giữ nguyên."""
+        self._go_to("paid")
+        paid = self.case
+        closed, cancelled = self._create(), self._create()
+        self.case = closed
+        self._go_to("closed")
+        self.case = cancelled
+        self._move("intake", "cancelled", "Tạo nhầm")
+        for case in (paid, closed, cancelled):
+            with self.subTest(state=case.state):
+                version = case.version
+                as_intake = case.with_user(self.users["intake"])
+                with self.assertRaisesRegex(UserError, "không sửa được"):
+                    as_intake.refund_method = "cash"
+                with self.assertRaisesRegex(UserError, "không sửa được"):
+                    as_intake.line_id.requested_qty = 2
+                with self.assertRaisesRegex(UserError, "không sửa được"):
+                    case.line_id.with_user(self.users["inspection"]).eligible_qty = 0
+                self.assertEqual(case.version, version)
 
     def test_customer_confirms_only_the_current_proposal(self) -> None:
         """D26: dữ liệu đổi sau khi lập phương án thì phải tính lại rồi khách mới xác nhận."""
