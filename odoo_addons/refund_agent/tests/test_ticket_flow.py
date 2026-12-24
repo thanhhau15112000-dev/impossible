@@ -33,6 +33,9 @@ class TestTicketFlow(TransactionCase):
             role: new_test_user(cls.env, login=f"t04_{role}", groups=f"base.group_user,{group}")
             for role, group in ROLE_GROUPS.items()
         }
+        cls.admin = new_test_user(
+            cls.env, login="t04_admin", groups="base.group_user,refund_agent.group_refund_admin"
+        )
         cls.reporter = new_test_user(
             cls.env, login="t04_report", groups="base.group_user,refund_agent.group_refund_report"
         )
@@ -120,11 +123,11 @@ class TestTicketFlow(TransactionCase):
             self._move("intake", "verified")
 
     def test_wrong_role_is_blocked(self) -> None:
-        """Quản trị, tiếp nhận không duyệt được; người duyệt không tự xác nhận chi."""
+        """Tiếp nhận, Xác nhận chi không duyệt được; người duyệt và Quản lý không tự chi."""
         with self.assertRaises(AccessError):
             self._move("manager", "verified")
         self._go_to("waiting_approval")
-        for role in ("intake", "manager", "payout"):
+        for role in ("intake", "payout"):
             with self.subTest(role=role), self.assertRaises(AccessError):
                 self._move(role, "approved")
         self._move("approval", "approved")
@@ -133,6 +136,42 @@ class TestTicketFlow(TransactionCase):
                 self._move(role, "paid")
         with self.assertRaises(AccessError):
             self.case.with_user(self.reporter)._transition_state("approved", "paid")
+
+    def test_manager_can_approve_but_admin_cannot(self) -> None:
+        """#21: Quản lý có sẵn quyền duyệt, Quản trị cấu hình thì không làm được bước nào."""
+        self._go_to("waiting_approval")
+        as_admin = self.case.with_user(self.admin)
+        with self.assertRaises(AccessError):
+            as_admin._transition_state("waiting_approval", "approved")
+        self._move("manager", "approved")
+        self.assertEqual(self.case.state, "approved")
+        for state in ("paid", "cancelled"):
+            with self.subTest(state=state), self.assertRaises(AccessError):
+                as_admin._transition_state("approved", state, reason="Khách đổi ý")
+
+    def test_cancel_request_blocks_approval_and_payout(self) -> None:
+        """K05, K11: đang xin hủy thì dừng cả hai, rút hủy thì duyệt bản mới và chờ gỡ giữ."""
+        if "cancel_hold" not in self.case._fields:
+            self.skipTest("Chưa có trường giữ chi của Q07.")
+        self._go_to("waiting_approval")
+        case = self.case.sudo()
+        case.write({"cancel_hold": "requested", "cancel_version": case.version})
+        with self.assertRaisesRegex(UserError, "đang xin hủy"):
+            self._move("manager", "approved")
+        case.cancel_hold = "withdrawn_hold"
+        with self.assertRaisesRegex(UserError, "lập lại phương án"):
+            self._move("manager", "approved")
+        self._move("intake", "waiting_confirm")
+        self._move("intake", "waiting_approval")
+        self._move("approval", "approved")
+        with self.assertRaisesRegex(UserError, "gỡ giữ"):
+            self._move("payout", "paid")
+        case.cancel_hold = "requested"
+        with self.assertRaisesRegex(UserError, "đang xin hủy"):
+            self._move("payout", "paid")
+        case.cancel_hold = "none"
+        self._move("payout", "paid")
+        self.assertEqual(self.case.state, "paid")
 
     def test_one_person_can_hold_two_roles(self) -> None:
         """Kiêm nhiệm được khi được cấp cả hai nhóm."""

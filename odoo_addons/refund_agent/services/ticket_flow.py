@@ -10,7 +10,8 @@ from typing import Literal
 
 from .contracts import PermissionDeniedError, ValidationError
 
-# "manager" là Quản lý: mở lại Ticket và kết thúc hủy sau khi đã duyệt.
+# "manager" là Quản lý nghiệp vụ: mở lại Ticket và kết thúc hủy sau khi đã duyệt. Nhóm quyền
+# Quản lý bao gồm nhóm Phê duyệt nên người này cũng có vai trò "approval".
 Role = Literal["intake", "inspection", "approval", "payout", "manager"]
 
 

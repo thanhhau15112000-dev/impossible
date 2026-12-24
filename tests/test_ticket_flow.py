@@ -47,8 +47,8 @@ def test_only_listed_roles_can_move(current: str, new: str) -> None:
         check_step(current, new, set(), "lý do")
 
 
-def test_approve_and_pay_are_separate_from_manager() -> None:
-    """D28: Quản lý không tự có quyền duyệt hoặc xác nhận chi."""
+def test_approve_pay_and_late_cancel_have_their_own_role() -> None:
+    """D28, C6: duyệt, xác nhận chi và hủy sau duyệt mỗi bước một vai trò."""
     assert STEPS["waiting_approval", "approved"].roles == {"approval"}
     assert STEPS["approved", "paid"].roles == {"payout"}
     assert STEPS["approved", "cancelled"].roles == {"manager"}

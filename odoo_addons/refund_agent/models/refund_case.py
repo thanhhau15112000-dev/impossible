@@ -23,13 +23,14 @@ TICKET_STATES: list[tuple[str, str]] = [
     ("reopened", "Đã mở lại"),
 ]
 
-# Vai trò trong ticket_flow ứng với nhóm quyền nào. Tạm dùng nhóm Quản trị làm Quản lý.
+# Vai trò trong ticket_flow ứng với nhóm quyền nào. Quản lý có sẵn quyền duyệt, còn Quản trị
+# chỉ cấu hình nên không được duyệt, chi hay hủy sau duyệt (#21).
 ROLE_GROUPS: dict[Role, str] = {
     "intake": "refund_agent.group_refund_intake",
     "inspection": "refund_agent.group_refund_inspection",
     "approval": "refund_agent.group_refund_approval",
     "payout": "refund_agent.group_refund_payout",
-    "manager": "refund_agent.group_refund_admin",
+    "manager": "refund_agent.group_refund_manager",
 }
 
 # Các trường đầu vào ảnh hưởng đến điều kiện hoàn hoặc tính tiền -> đổi sẽ tăng version
@@ -506,8 +507,26 @@ class RefundCase(models.Model):
         if new_state in ("approved", "paid") and self.version != self._confirmed_version():
             # D26, P0-11: chỉ duyệt và chi đúng phương án khách đã đồng ý.
             return "Dữ liệu đã thay đổi sau khi khách xác nhận, cần tính lại và xin xác nhận lại."
+        if problem := self._cancel_hold_problem(new_state):
+            return problem
         if new_state in ("closed", "cancelled") and self._is_holding_goods():
             return "Cửa hàng còn giữ hàng của khách, cần trả lại hàng trước."
+        return ""
+
+    def _cancel_hold_problem(self, new_state: str) -> str:
+        """K05, K11: khách xin hủy thì chặn duyệt và chi, rút hủy thì chỉ duyệt bản mới.
+
+        Các trường giữ chi do Q07 thêm, chưa có thì bỏ qua.
+        """
+        hold = self.cancel_hold if "cancel_hold" in self._fields else "none"
+        if hold == "none" or new_state not in ("approved", "paid"):
+            return ""
+        if hold == "requested":
+            return "Khách đang xin hủy, chưa được duyệt hoặc chi."
+        if new_state == "paid":
+            return "Khách đã rút yêu cầu hủy, cần Quản lý gỡ giữ trước khi chi."
+        if self.version <= self.cancel_version:
+            return "Cần lập lại phương án và xin khách xác nhận sau khi rút yêu cầu hủy."
         return ""
 
     def _is_holding_goods(self) -> bool:
