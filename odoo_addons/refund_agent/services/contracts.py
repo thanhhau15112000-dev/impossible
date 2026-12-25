@@ -16,6 +16,7 @@ from typing import Literal
 
 OrderSource = Literal["sales", "pos"]
 OrderLookupMatchBy = Literal["order_code", "invoice", "phone"]
+InvoiceStatus = Literal["draft", "posted", "cancelled"]
 AmountStatus = Literal["known", "unknown", "not_applicable"]
 SealStatus = Literal["intact", "broken", "not_applicable", "unknown"]
 InspectionState = Literal["not_inspected", "inspected", "fault_not_reproduced"]
@@ -226,6 +227,15 @@ class OrderSnapshot:
 
 
 @dataclass(frozen=True)
+class InvoiceInfo:
+    """Một chứng từ kế toán của đơn. Hóa đơn đã hủy và phiếu hoàn tiền vẫn dẫn về đơn gốc."""
+
+    name: str
+    status: InvoiceStatus = "posted"
+    is_credit_note: bool = False
+
+
+@dataclass(frozen=True)
 class OrderLookupResult:
     """Một kết quả tra cứu đơn theo quyền phiên hiện tại."""
 
@@ -237,8 +247,8 @@ class OrderLookupResult:
     # None khi đơn được liệt kê sẵn hoặc lấy theo sản phẩm, không phải do gõ mã hay SĐT.
     matched_by: OrderLookupMatchBy | None
     is_masked: bool
-    # Mã các hóa đơn của đơn, để người dùng đối chiếu. Trống nếu đơn chưa có hóa đơn.
-    invoice_names: tuple[str, ...] = ()
+    # Hóa đơn và phiếu hoàn tiền của đơn, để người dùng đối chiếu. Trống nếu chưa có.
+    invoices: tuple[InvoiceInfo, ...] = ()
 
     def __post_init__(self) -> None:
         _require_utc("purchased_at", self.purchased_at)

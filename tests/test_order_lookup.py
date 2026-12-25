@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from refund_agent.services.contracts import (
+    InvoiceInfo,
     OrderLookupMatchBy,
     PermissionDeniedError,
     SessionContext,
@@ -28,13 +29,18 @@ from refund_agent.services.refund_services import lookup_order
 OLDER = datetime(2026, 12, 10, 8, 0, tzinfo=UTC)
 NEWER = datetime(2026, 12, 15, 8, 0, tzinfo=UTC)
 
+
+def _invoices(*names: str) -> tuple[InvoiceInfo, ...]:
+    return tuple(InvoiceInfo(name) for name in names)
+
+
 # Dữ liệu giả: SALES và POS cùng ID 1, cùng SĐT nhưng khác nguồn.
-SALES = OrderRecord("sales", 1, "SO001", 1, OLDER, "Nguyễn Văn An", "0901 234 567", ("INV/001",))
+SALES = OrderRecord("sales", 1, "SO001", 1, OLDER, "Nguyễn Văn An", "0901 234 567", _invoices("INV/001"))
 POS = OrderRecord("pos", 1, "POS001", 1, NEWER, "Nguyễn Văn An", "+84901234567")
 # Đơn POS bán cho khách lẻ, không lưu tên.
 NO_NAME = OrderRecord("pos", 2, "POS002", 1, None, None, None)
 # Trùng mã, SĐT và hóa đơn với SALES nhưng thuộc công ty 2.
-OTHER_COMPANY = OrderRecord("sales", 9, "SO001", 2, NEWER, "Trần Bình", "0901234567", ("INV/001",))
+OTHER_COMPANY = OrderRecord("sales", 9, "SO001", 2, NEWER, "Trần Bình", "0901234567", _invoices("INV/001"))
 
 
 class FakeReader:
@@ -56,7 +62,7 @@ class FakeReader:
         if matched_by == "order_code":
             return tuple(o for o in self.orders if match(o.order_name))
         if matched_by == "invoice":
-            return tuple(o for o in self.orders if any(match(n) for n in o.invoice_names))
+            return tuple(o for o in self.orders if any(match(i.name) for i in o.invoices))
         return tuple(
             o for o in self.orders if o.phone is not None and match(normalize_phone(o.phone))
         )
@@ -64,7 +70,7 @@ class FakeReader:
     def latest_orders(
         self, company_id: int, matched_by: OrderLookupMatchBy | None, limit: int
     ) -> tuple[OrderRecord, ...]:
-        return tuple(o for o in self.orders if matched_by != "invoice" or o.invoice_names)
+        return tuple(o for o in self.orders if matched_by != "invoice" or o.invoices)
 
     def find_products(self, company_id: int, text: str, limit: int) -> tuple[ProductMatch, ...]:
         self.product_text = text
@@ -190,7 +196,7 @@ def test_invoice_finds_original_order(reader: FakeReader, staff: SessionContext)
 
     assert (result.source, result.order_name) == ("sales", "SO001")
     assert result.matched_by == "invoice"
-    assert result.invoice_names == ("INV/001",)
+    assert tuple(i.name for i in result.invoices) == ("INV/001",)
 
 
 @pytest.mark.parametrize(
@@ -200,17 +206,17 @@ def test_invoice_finds_original_order(reader: FakeReader, staff: SessionContext)
 def test_invoice_slash_can_be_typed_differently(staff: SessionContext, query: str) -> None:
     """Gõ "\\" hoặc "-" thay cho "/" vẫn ra đúng hóa đơn, mã khớp đứng đầu."""
     order = OrderRecord(
-        "sales", 7, "SO007", 1, OLDER, None, None, ("INV/2026/00009", "INV/2026/00001")
+        "sales", 7, "SO007", 1, OLDER, None, None, _invoices("INV/2026/00009", "INV/2026/00001")
     )
     (result,) = search_orders(FakeReader(order), staff, query, "invoice")
 
-    assert result.invoice_names == ("INV/2026/00001", "INV/2026/00009")
+    assert tuple(i.name for i in result.invoices) == ("INV/2026/00001", "INV/2026/00009")
 
 
 def test_invoice_code_with_real_dash_is_kept(staff: SessionContext) -> None:
     """Mã hóa đơn vốn có dấu gạch ngang thì khớp đúng như đã gõ trước."""
-    dashed = OrderRecord("sales", 7, "SO007", 1, OLDER, None, None, ("HD-2026-01",))
-    slashed = OrderRecord("sales", 8, "SO008", 1, NEWER, None, None, ("HD/2026/01",))
+    dashed = OrderRecord("sales", 7, "SO007", 1, OLDER, None, None, _invoices("HD-2026-01"))
+    slashed = OrderRecord("sales", 8, "SO008", 1, NEWER, None, None, _invoices("HD/2026/01"))
     results = search_orders(FakeReader(dashed, slashed), staff, "HD-2026-01", "invoice")
 
     assert [r.order_name for r in results] == ["SO007"]
@@ -225,15 +231,15 @@ def test_unknown_invoice_with_backslash_finds_nothing(
 
 def test_matched_invoice_is_listed_first(staff: SessionContext) -> None:
     """Đơn có nhiều hóa đơn thì hóa đơn khớp đứng đầu, đơn không có thì để trống."""
-    order = OrderRecord("sales", 6, "SO006", 1, OLDER, None, None, ("INV/011", "RINV/022", "INV/022"))
+    order = OrderRecord("sales", 6, "SO006", 1, OLDER, None, None, _invoices("INV/011", "RINV/022", "INV/022"))
     reader = FakeReader(order, NO_NAME)
 
     (by_tail,) = search_orders(reader, staff, "inv/022".upper(), "invoice")
-    assert by_tail.invoice_names == ("INV/022", "RINV/022", "INV/011")
+    assert tuple(i.name for i in by_tail.invoices) == ("INV/022", "RINV/022", "INV/011")
     (by_code,) = search_orders(reader, staff, "SO006", "order_code")
-    assert by_code.invoice_names == ("INV/011", "RINV/022", "INV/022")
+    assert tuple(i.name for i in by_code.invoices) == ("INV/011", "RINV/022", "INV/022")
     (empty,) = search_orders(reader, staff, "POS002", "order_code")
-    assert empty.invoice_names == ()
+    assert tuple(i.name for i in empty.invoices) == ()
 
 
 @pytest.mark.parametrize(
@@ -322,8 +328,8 @@ def test_tail_84_is_not_country_code(staff: SessionContext) -> None:
 
 def test_full_code_ignores_longer_code(staff: SessionContext) -> None:
     """Gõ đủ mã thì chỉ ra đúng mã đó, không ra mã dài hơn có cùng phần cuối."""
-    invoice = OrderRecord("sales", 1, "SO001", 1, OLDER, None, None, ("INV/001",))
-    refund = OrderRecord("sales", 2, "SO002", 1, NEWER, None, None, ("RINV/001",))
+    invoice = OrderRecord("sales", 1, "SO001", 1, OLDER, None, None, _invoices("INV/001"))
+    refund = OrderRecord("sales", 2, "SO002", 1, NEWER, None, None, _invoices("RINV/001"))
     results = search_orders(FakeReader(invoice, refund), staff, "INV/001", "invoice")
 
     assert [r.order_name for r in results] == ["SO001"]

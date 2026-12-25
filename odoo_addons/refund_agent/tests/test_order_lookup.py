@@ -282,11 +282,39 @@ class TestOrderLookup(TransactionCase):
         second.action_post()
         second.name = "INV/2026/98702"
         for query, shown in (
-            ("98701", "INV/2026/98701, INV/2026/98702"),
-            ("98702", "INV/2026/98702, INV/2026/98701"),
+            ("98701", "INV/2026/98701\nINV/2026/98702"),
+            ("98702", "INV/2026/98702\nINV/2026/98701"),
         ):
             with self.subTest(query=query):
                 self.assertEqual(self._search(query, "invoice").invoice_names, shown)
+
+    def test_cancelled_invoice_and_credit_note_are_labelled(self) -> None:
+        """Hóa đơn đã hủy và phiếu hoàn vẫn ra đơn gốc nhưng ghi rõ để không nhầm."""
+        cancelled = self.sale._create_invoices()
+        cancelled.action_post()
+        cancelled.name = "INV/2026/98701"
+        cancelled.button_draft()
+        self.assertEqual(
+            self._search("INV/2026/98701", "invoice").invoice_names, "INV/2026/98701 (nháp)"
+        )
+        cancelled.button_cancel()
+        for query in ("INV/2026/98701", "98701"):
+            with self.subTest(query=query):
+                self.assertEqual(
+                    self._search(query, "invoice").invoice_names, "INV/2026/98701 (đã hủy)"
+                )
+        valid = self.sale._create_invoices()
+        valid.action_post()
+        valid.name = "INV/2026/98702"
+        refund = valid._reverse_moves()
+        refund.action_post()
+        refund.name = "RINV/2026/98703"
+        shown = self._search("RINV/2026/98703", "invoice").invoice_names.split("\n")
+        self.assertEqual(shown[0], "RINV/2026/98703 (phiếu hoàn tiền)")
+        self.assertCountEqual(shown[1:], ["INV/2026/98701 (đã hủy)", "INV/2026/98702"])
+        # Tìm theo cách khác cũng thấy nhãn, không riêng mục Mã hóa đơn.
+        by_code = self._search("T02-SO001", "order_code").invoice_names
+        self.assertIn("RINV/2026/98703 (phiếu hoàn tiền)", by_code)
 
     def test_pos_invoice_code_is_shown(self) -> None:
         """Đơn POS có xuất hóa đơn cũng tìm và hiện được mã hóa đơn."""

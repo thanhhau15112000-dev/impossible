@@ -8,7 +8,13 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from .contracts import OrderLookupMatchBy, OrderSource, PermissionDeniedError
+from .contracts import (
+    InvoiceInfo,
+    InvoiceStatus,
+    OrderLookupMatchBy,
+    OrderSource,
+    PermissionDeniedError,
+)
 from .order_lookup import OrderRecord, ProductMatch
 
 # Tên trường dùng để tìm theo từng kiểu, tách riêng cho Sales và POS.
@@ -210,6 +216,16 @@ def _to_records(sales: Any, pos: Any) -> tuple[OrderRecord, ...]:
     )
 
 
+def _to_invoice(move: Any) -> InvoiceInfo:
+    """Giữ trạng thái và loại chứng từ để nhân viên không nhầm với hóa đơn còn hiệu lực."""
+    statuses: dict[str, InvoiceStatus] = {"draft": "draft", "cancel": "cancelled"}
+    return InvoiceInfo(
+        name=move.name,
+        status=statuses.get(move.state, "posted"),
+        is_credit_note=move.move_type == "out_refund",
+    )
+
+
 def _to_record(order: Any, source: OrderSource) -> OrderRecord:
     """Chuyển một bản ghi Odoo thành ``OrderRecord``, giữ đúng nguồn."""
     ordered_at: datetime | None = order.date_order or None
@@ -224,5 +240,5 @@ def _to_record(order: Any, source: OrderSource) -> OrderRecord:
         customer_name=order.partner_id.name or None,
         phone=order.partner_id.phone or None,
         # Hóa đơn nháp chưa có mã nên bỏ qua.
-        invoice_names=tuple(invoice.name for invoice in invoices if invoice.name),
+        invoices=tuple(_to_invoice(move) for move in invoices if move.name and move.name != "/"),
     )

@@ -5,6 +5,7 @@ from odoo.exceptions import AccessError, UserError
 
 from ..services import refund_services
 from ..services.contracts import (
+    InvoiceInfo,
     NotFoundError,
     OrderLineData,
     OrderLineRef,
@@ -183,7 +184,7 @@ class RefundOrderLookup(models.TransientModel):
                     "source": result.source,
                     "order_id": result.order_id,
                     "order_name": result.order_name,
-                    "invoice_names": ", ".join(result.invoice_names),
+                    "invoice_names": "\n".join(map(_invoice_label, result.invoices)),
                     # Odoo chỉ nhận giờ UTC không gắn múi giờ.
                     "purchased_at": result.purchased_at
                     and result.purchased_at.replace(tzinfo=None),
@@ -322,6 +323,20 @@ def _line_amount(line: OrderLineData) -> int | None:
     return line.net_paid_amount if amount is None else amount
 
 
+def _invoice_label(invoice: InvoiceInfo) -> str:
+    """Mã kèm loại và trạng thái, ví dụ ``INV/2026/00001 (đã hủy)``."""
+    notes = [
+        note
+        for note, shown in (
+            ("phiếu hoàn tiền", invoice.is_credit_note),
+            ("nháp", invoice.status == "draft"),
+            ("đã hủy", invoice.status == "cancelled"),
+        )
+        if shown
+    ]
+    return f"{invoice.name} ({', '.join(notes)})" if notes else invoice.name
+
+
 def _format_amount(amount: int | None) -> str:
     """Hiện tiền kiểu ``450.000 ₫``. Chưa biết thì ghi rõ, không ghi 0."""
     return "Chưa rõ" if amount is None else f"{amount:,} ₫".replace(",", ".")
@@ -338,7 +353,8 @@ class RefundOrderLookupLine(models.TransientModel):
     # Chỉ là số ID, phải đi cùng source vì Sales và POS có thể trùng ID.
     order_id = fields.Integer(string="ID đơn", required=True)
     order_name = fields.Char(string="Mã đơn")
-    invoice_names = fields.Char(string="Mã hóa đơn")
+    # Mỗi mã một dòng để không bị cắt mất phần ghi chú đã hủy hay phiếu hoàn.
+    invoice_names = fields.Text(string="Mã hóa đơn")
     purchased_at = fields.Datetime(string="Ngày mua")
     masked_customer = fields.Char(string="Khách hàng")
 

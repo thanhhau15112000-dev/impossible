@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Protocol, get_args
 
 from .contracts import (
+    InvoiceInfo,
     OrderLookupMatchBy,
     OrderLookupResult,
     OrderSource,
@@ -51,7 +52,7 @@ class OrderRecord:
     # repr=False: không in tên và SĐT thật ra log.
     customer_name: str | None = field(repr=False)
     phone: str | None = field(repr=False)
-    invoice_names: tuple[str, ...] = ()
+    invoices: tuple[InvoiceInfo, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -204,23 +205,25 @@ def _to_results(
             masked_customer=mask_name(order.customer_name),
             matched_by=matched_by,
             is_masked=True,
-            invoice_names=_matched_invoices_first(order.invoice_names, value, matched_by),
+            invoices=_matched_invoices_first(order.invoices, value, matched_by),
         )
         for order in own[:limit]
     )
 
 
 def _matched_invoices_first(
-    names: tuple[str, ...], value: str, matched_by: OrderLookupMatchBy | None
-) -> tuple[str, ...]:
+    invoices: tuple[InvoiceInfo, ...], value: str, matched_by: OrderLookupMatchBy | None
+) -> tuple[InvoiceInfo, ...]:
     """Đơn có nhiều hóa đơn thì đưa hóa đơn khớp nội dung tìm lên đầu."""
     if matched_by != "invoice":
-        return names
+        return invoices
     forms = tuple(form.casefold() for form in _code_forms(value, matched_by))
     # Khớp y nguyên đứng trước, rồi đến khớp phần cuối, rồi các mã còn lại.
-    return tuple(
-        sorted(names, key=lambda n: (n.casefold() not in forms, not n.casefold().endswith(forms)))
-    )
+    def rank(invoice: InvoiceInfo) -> tuple[bool, bool]:
+        name = invoice.name.casefold()
+        return (name not in forms, not name.endswith(forms))
+
+    return tuple(sorted(invoices, key=rank))
 
 
 def _code_forms(value: str, matched_by: OrderLookupMatchBy) -> list[str]:
