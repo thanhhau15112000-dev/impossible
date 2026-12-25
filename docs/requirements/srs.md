@@ -318,15 +318,14 @@ Ba tính năng xếp **Mở rộng** dù Odoo có sẵn khung giao diện, vì d
 
 ## 10. Điểm cần cập nhật ở code và tài liệu khác
 
-So với code ở [PR #16](https://github.com/thanhhau15112000-dev/impossible/pull/16), [PR #19](https://github.com/thanhhau15112000-dev/impossible/pull/19), [PR #30](https://github.com/thanhhau15112000-dev/impossible/pull/30) và tài liệu ở PR #15 ngày 25/12/2026. SRS theo chính sách và ca mẫu của Quỳnh. Bảng này ghi phần code chưa có hoặc chưa khớp.
+So với code ở [PR #16](https://github.com/thanhhau15112000-dev/impossible/pull/16), [PR #30](https://github.com/thanhhau15112000-dev/impossible/pull/30) và tài liệu ở PR #15 ngày 25/12/2026. SRS theo chính sách và ca mẫu của Quỳnh. Bảng này ghi phần code chưa có hoặc chưa khớp.
 
 | Điểm | Hiện tại | Theo SRS | Nơi cập nhật |
 |---|---|---|---|
 | Kho nhận thiếu | PR #16 dừng tính tiền, chưa có thao tác tách | Tách Ticket rồi tính lại (FR6), giữ nguyên công thức | Phần nhận hàng ITCP-95 |
 | Dấu đã từ chối | Chưa có trên Ticket | Có dấu và chặn duyệt lại (FR7) | Phần duyệt ITCP-212 |
 | Khách không có tài khoản | Chưa có cách xác nhận | Liên kết hoặc mã qua email, tại quầy đối chiếu hóa đơn, mất kênh thì Quản lý đối chiếu (BR28) | Phần xác nhận ITCP-96 |
-| Đơn online chưa giao | PR #19 tính theo số đã mua | Chỉ trả được số đã giao (FR1, BR3) | PR #19 và phần khách gửi yêu cầu ITCP-91 |
-| Hủy vì quá hạn bàn giao | PR #30 cho nhân viên tiếp nhận hủy | Chỉ Quản lý nghiệp vụ (BR19) | Phần hủy và đóng ITCP-209 |
+| Hủy vì quá hạn bàn giao | Ticket chưa lưu hạn bàn giao nên PR #30 chưa phân biệt được Ticket quá hạn, nhân viên tiếp nhận vẫn hủy được | Quá hạn thì chỉ Quản lý nghiệp vụ gia hạn hoặc hủy (BR19) | Làm sau, ở phần hủy và đóng ITCP-209 |
 
 Hai điểm SRS đang ghi tạm, cần Quỳnh xác nhận:
 
