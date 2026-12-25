@@ -47,6 +47,21 @@ Pytest trên `staging` đã mô tả các ca P0-01 đến P0-14 và P1-01 đến
 | K11 | Khách rút yêu cầu hủy, vẫn chặn chi tới khi quản lý gỡ giữ |
 | K21 | Cấp duyệt tại đúng ngưỡng 5.000.000đ và tách người duyệt, người chi |
 
+Các ca còn lại:
+
+| Ca | Kiểm gì |
+|---|---|
+| K01, K02 | Người lạ xin hủy hoặc đổi tài khoản nhận tiền, hủy nháp hai lần |
+| K03, K04 | Xin hủy khi GHN chưa lấy, vừa lấy hoặc mất phản hồi |
+| K08 | Thu ngân đã chuẩn bị tiền mặt nhưng chưa rõ đã trao chưa |
+| K12 đến K14 | Hủy một trong hai chiếc, hàng hỏng hoặc mất lúc chờ giao lại |
+| K15 đến K17 | Chính sách lúc mua, ngày cuối của hạn, kho kiểm lại lỗi |
+| K18 đến K20 | COD chưa thu, vượt thực thu 1đ, đồng lẻ, hai người xử lý cùng nhóm ưu đãi |
+| K22, K23 | Đổi tài khoản sau khi duyệt, bồi thường và khiếu nại sau khi chi |
+| K24 | Đổi thời hạn lưu bằng chứng, mở lại Ticket |
+| K25, K28 | Agent xin gỡ chặn, người duyệt bị thu quyền khi đang mở hồ sơ |
+| K26, K27 | Bảo hành có phí, cảnh báo số lần hoàn |
+
 ## Ai kiểm gì
 
 | Tầng | Người làm | Cách làm |
