@@ -2,6 +2,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from odoo import Command, fields
+from odoo.exceptions import ValidationError as OdooValidationError
 from odoo.tests import TransactionCase, tagged
 
 from ..services import NotFoundError, PermissionDeniedError, ValidationError, read_order_lines, read_order_snapshot
@@ -141,11 +142,52 @@ class TestOrderSource(TransactionCase):
                 with self.assertRaises(ValidationError):
                     reader._quantities(line)
 
+    def test_ticket_matches_only_its_own_stock_return(self) -> None:
+        sale = self.order.order_line[1]
+        sale.product_uom_qty = 1
+        outgoing = sale.move_ids.filtered(lambda m: m.state != "cancel")[:1]
+        outgoing.quantity = 1
+        outgoing.picked = True
+        outgoing._action_done()
+        move = self.env["stock.move"].create({
+            "product_id": sale.product_id.id, "product_uom_qty": 1,
+            "product_uom": sale.product_uom_id.id, "origin_returned_move_id": outgoing.id,
+            "location_id": outgoing.location_dest_id.id, "location_dest_id": outgoing.location_id.id,
+        })
+        move._action_confirm()
+        move.quantity = 1
+        move.picked = True
+        move._action_done()
+        case = self.env["refund.case"].create({
+            "verification_method": "invoice", "verified_by_id": self.env.uid,
+            "verified_at": fields.Datetime.now(),
+            "line_vals": {"sale_line_id": sale.id, "requested_qty": 1, "received_qty": 1},
+        })
+        case._transition_state("draft", "verified")
+        case._transition_state("verified", "waiting_return")
+        reader = self.env["refund.order.source"]
+        # Thiếu liên kết: không tự ghép theo số lượng trùng nhau.
+        with self.assertRaises(ValidationError):
+            read_order_lines(self.session, "sales", self.order.id)
+        case.line_id.return_move_id = move
+        line = read_order_lines(self.session, "sales", self.order.id)[0]
+        self.assertEqual((line.returned_qty, line.held_qty), (0, 1))
+        with self.assertRaises(OdooValidationError):
+            case.line_id.sale_line_id = self.order.order_line[2]
+        # Chiếc đã trả trước đó và chiếc đang yêu cầu là hai chiếc độc lập.
+        case.line_id.write({"return_move_id": False, "received_qty": 0})
+        sale.product_uom_qty = 2
+        self.assertEqual(reader._quantities(sale), (1, 1))
+
     def test_ticket_progress(self) -> None:
-        case = self.env["refund.case"].create({"line_vals": {
-            "sale_line_id": self.order.order_line[1].id,
-            "requested_qty": 1, "reason_code": "other",
-        }})
+        case = self.env["refund.case"].create({
+            "verification_method": "invoice", "verified_by_id": self.env.uid,
+            "verified_at": fields.Datetime.now(),
+            "line_vals": {
+                "sale_line_id": self.order.order_line[1].id,
+                "requested_qty": 1, "reason_code": "other",
+            },
+        })
         for state, held in [("draft", 0), ("verified", 0), ("waiting_return", 1),
                             ("cancelled", 0)]:
             if state != "draft":

@@ -12,4 +12,17 @@
             </xpath>
         </field>
     </record>
+    <record id="refund_case_return_move_form" model="ir.ui.view">
+        <field name="name">refund.case.return.move</field>
+        <field name="model">refund.case</field>
+        <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='line_ids']/form//field[@name='received_qty']" position="after">
+                <field name="return_sale_line_id" invisible="1"/>
+                <field name="return_move_id" invisible="not return_sale_line_id"
+                       domain="[('state','=','done'), ('location_id.usage','=','customer'), ('origin_returned_move_id.sale_line_id','=', return_sale_line_id)]"
+                       options="{'no_create': True}"/>
+            </xpath>
+        </field>
+    </record>
 </odoo>
