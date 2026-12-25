@@ -17,8 +17,14 @@ class ReturnChoice:
 
 
 def available_quantity(line: OrderLineData) -> int:
-    """Số lượng còn trả được: đã mua trừ đã trả và đang giữ."""
-    return max(line.ordered_qty - line.returned_qty - line.held_qty, 0)
+    """Số lượng còn trả được: đã giao trừ đã trả và đang giữ (D31).
+
+    Chưa rõ số đã giao thì tạm tính theo số mua, bước xét điều kiện hoàn sẽ kiểm lại.
+    """
+    limit = line.ordered_qty
+    if line.delivered_qty is not None:
+        limit = min(limit, line.delivered_qty)
+    return max(limit - line.returned_qty - line.held_qty, 0)
 
 
 def check_choices(lines: Sequence[OrderLineData], choices: Sequence[ReturnChoice]) -> None:
@@ -35,6 +41,10 @@ def check_choices(lines: Sequence[OrderLineData], choices: Sequence[ReturnChoice
         if choice.line_ref in seen:
             raise ValidationError(f"{line.product_name}: một dòng chỉ được chọn một lần.")
         seen.add(choice.line_ref)
+        if line.delivered_qty == 0:
+            raise ValidationError(
+                f"{line.product_name}: chưa giao cho khách nên không thể trả. Hãy hướng dẫn khách hủy đơn."
+            )
         available = available_quantity(line)
         if available == 0:
             raise ValidationError(f"{line.product_name}: không còn số lượng để trả.")

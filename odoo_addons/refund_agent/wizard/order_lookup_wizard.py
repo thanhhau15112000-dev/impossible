@@ -221,6 +221,7 @@ class RefundOrderLookup(models.TransientModel):
                     "product_code": line.product_code,
                     "product_name": line.product_name,
                     "ordered_qty": line.ordered_qty,
+                    "delivered_qty": "Chưa rõ" if line.delivered_qty is None else str(line.delivered_qty),
                     "returned_qty": line.returned_qty,
                     "held_qty": line.held_qty,
                     "available_qty": available_quantity(line),
@@ -393,6 +394,8 @@ class RefundOrderLookupProduct(models.TransientModel):
     product_code = fields.Char(string="Mã", readonly=True)
     product_name = fields.Char(string="Sản phẩm", readonly=True)
     ordered_qty = fields.Integer(string="SL mua", readonly=True)
+    # Để dạng chữ vì chưa rõ số đã giao khác với đã giao 0.
+    delivered_qty = fields.Char(string="SL đã giao", readonly=True)
     returned_qty = fields.Integer(string="SL đã trả", readonly=True)
     held_qty = fields.Integer(string="SL đang giữ", readonly=True)
     available_qty = fields.Integer(string="SL còn lại", readonly=True)

@@ -72,6 +72,7 @@
                     <p class="text-muted">
                         Khách <field name="selected_customer" class="oe_inline"/>.
                         Tick sản phẩm cần trả, mỗi sản phẩm sẽ thành một Ticket nháp.
+                        Sản phẩm chưa giao thì không trả được, hãy hướng dẫn khách hủy đơn.
                     </p>
                     <field name="product_ids" nolabel="1">
                         <list create="0" delete="0" editable="bottom" decoration-muted="available_qty == 0">
@@ -81,6 +82,7 @@
                             <field name="product_name" width="230px"/>
                             <field name="paid_amount" width="110px"/>
                             <field name="ordered_qty" width="70px"/>
+                            <field name="delivered_qty" width="85px"/>
                             <field name="returned_qty" width="85px" optional="hide"/>
                             <field name="held_qty" width="95px" optional="hide"/>
                             <field name="available_qty" width="90px"/>

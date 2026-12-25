@@ -70,6 +70,8 @@ class TestOrderToTicket(TransactionCase):
         super().setUp()
         # Số đã trả theo ID dòng Sales, từng test tự đổi.
         self.returned: dict[int, int] = {}
+        # Số đã giao theo ID dòng, không ghi thì là chưa rõ.
+        self.delivered: dict[int, int] = {}
         self.real_read_order_lines = refund_services.read_order_lines
         reader = patch.object(refund_services, "read_order_lines", side_effect=self._fake_lines)
         self.reader = reader.start()
@@ -88,7 +90,7 @@ class TestOrderToTicket(TransactionCase):
                 product_code="SP25",
                 product_name="Chuột",
                 ordered_qty=int(line.product_uom_qty if source == "sales" else line.qty),
-                delivered_qty=None,
+                delivered_qty=self.delivered.get(line.id),
                 returned_qty=self.returned.get(line.id, 0),
                 held_qty=0,
                 net_paid_amount=int(line.price_unit) if source == "sales" else None,
@@ -125,6 +127,20 @@ class TestOrderToTicket(TransactionCase):
         )
         self.assertEqual(self._open("T022-POS001").product_ids.paid_amount, "Chưa rõ")
 
+    def test_only_delivered_products_can_be_returned(self) -> None:
+        """Mua 2 mới giao 1 thì trả tối đa 1, dòng chưa giao thì báo hướng dẫn hủy đơn."""
+        self.delivered = {self.first.id: 1, self.second.id: 0}
+        lookup = self._open()
+        self.assertEqual(
+            [(p.delivered_qty, p.available_qty) for p in lookup.product_ids], [("1", 1), ("0", 0)]
+        )
+        for product, message in zip(lookup.product_ids, ("từ 1 đến 1", "hủy đơn"), strict=True):
+            lookup.product_ids.chosen = False
+            product.write({"chosen": True, "return_qty": 2, "reason_code": "damaged"})
+            with self.assertRaisesRegex(UserError, message):
+                lookup.action_create_tickets()
+        self.assertEqual(self._open("T022-POS001").product_ids.delivered_qty, "Chưa rõ")
+
     def test_real_reader_opens_order(self) -> None:
         """Dùng phần đọc đơn thật của H05: bấm Chọn mở được đơn và tạo được Ticket."""
         if "refund.order.source" not in self.env:
@@ -145,7 +161,12 @@ class TestOrderToTicket(TransactionCase):
             })],
         })
         order.action_confirm()
+        # Chưa giao thì chưa trả được, giao xong mới tạo Ticket.
+        self.assertEqual(self._open("T022-SO002").product_ids.available_qty, 0)
+        order.picking_ids.move_ids.write({"quantity": 2, "picked": True})
+        order.picking_ids._action_done()
         lookup = self._open("T022-SO002")
+        self.assertEqual((lookup.product_ids.delivered_qty, lookup.product_ids.available_qty), ("2", 2))
         self.assertEqual(lookup.product_ids.paid_amount, "800.000 ₫")
         lookup.product_ids.write({"chosen": True, "reason_code": "damaged"})
         self.assertEqual(self._create(lookup).line_id.sale_line_id, order.order_line)
