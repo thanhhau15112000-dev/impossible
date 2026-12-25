@@ -18,7 +18,7 @@ Mỗi thành viên dành 10 giờ mỗi tuần cho dự án, cả nhóm 40 giờ
 | Sprint | Thời gian | Mục tiêu | Demo cuối sprint |
 |---|---|---|---|
 | 1 | 16/12–27/12/2026 | Tiếp nhận yêu cầu | Tìm đơn GocSetUp theo mã hoặc số điện thoại, xem danh sách và chi tiết Ticket, nhập và duyệt chính sách hoàn tiền. Phần chuyển trạng thái và kiểm điều kiện hoàn đạt kiểm thử tự động |
-| 2 | 28/12/2026–10/01/2027 | Đánh giá và phê duyệt | Khách gửi yêu cầu trả chuột trên portal, kho nhận chuột lỗi, Odoo tính 450.000đ − 50.000đ = 400.000đ, agent giải thích, khách xác nhận, nhân viên duyệt |
+| 2 | 28/12/2026–10/01/2027 | Đánh giá và phê duyệt | Khách gửi yêu cầu trả chuột trên portal, kho nhận chuột lỗi, Odoo tính 450.000đ − 50.000đ = 400.000đ, agent giải thích, khách xác nhận, trưởng ca duyệt |
 | 3 | 11/01–31/01/2027 | Chi hoàn, tích hợp và nghiệm thu | Lập đúng một chứng từ chi mô phỏng 400.000đ, laptop giữ nguyên, truy được người duyệt và người chi. Tuần cuối kiểm thử chung, sửa lỗi và chạy lại các ca P0 |
 | Demo cuối kỳ | Khoảng 23/02/2027, sau Tết | Trình bày sản phẩm | Ngày chính thức theo lịch lớp |
 

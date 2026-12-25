@@ -20,6 +20,19 @@ Không dùng `data/mau/refund_cases_expected.csv` làm kết quả chuẩn. File
 
 Bản demo cuối còn cho agent chuẩn bị Ticket nháp ở bước 1 và lập phiếu nhận trả ở bước 2, sau khi người có quyền xác nhận. Hai thao tác này làm ở Sprint 3.
 
+### Khách xin hủy lúc kế toán sắp chi
+
+Vẫn là đơn trên, trưởng ca đã duyệt 400.000đ và chưa chi. Mở hai phiên riêng cho khách và kế toán. Phần này làm ở Sprint 3.
+
+1. **Kế toán** mở màn hình chi, chưa xác nhận.
+2. **Khách** xin hủy vì muốn lấy lại chuột. Khách thấy "Đã nhận yêu cầu hủy", chưa báo hủy xong.
+3. **Kế toán** bấm chi từ màn hình đã mở. Lệnh bị từ chối, số lần chi vẫn là 0.
+4. **Quản lý** thử kết thúc hủy khi kho chưa trả chuột. Hệ thống chặn.
+5. **Kho** trả chuột cho khách và ghi bàn giao. Nhân viên tiếp nhận thử kết thúc hủy thì bị từ chối.
+6. **Quản lý** kết thúc hủy. Số lượng được trả lại đúng một lần, không có chứng từ 0đ, laptop giữ nguyên.
+
+Sau đó thử thứ tự ngược lại: kế toán chi trước, mất phản hồi, rồi khách xin hủy. Kết quả cần thấy là không có lần chi thứ hai.
+
 ## Các ca nghiệm thu
 
 | Nhóm | Ca | Kiểm gì |
@@ -45,7 +58,7 @@ Pytest trên `staging` đã mô tả các ca P0-01 đến P0-14 và P1-01 đến
 | K07 | Khách hủy và kế toán chi gần cùng lúc, thử cả hai thứ tự |
 | K09, K10 | Mất phản hồi khi chi rồi khách xin hủy, không có lần chi thứ hai |
 | K11 | Khách rút yêu cầu hủy, vẫn chặn chi tới khi quản lý gỡ giữ |
-| K21 | Cấp duyệt tại đúng ngưỡng 5.000.000đ và tách người duyệt, người chi |
+| K21 | Cấp duyệt tại đúng ngưỡng 5.000.000đ của GocSetUp, tách người duyệt và người chi. Thử thêm ngưỡng 2.000.000đ của TechMart và ca bồi thường 1đ |
 
 Các ca còn lại:
 
