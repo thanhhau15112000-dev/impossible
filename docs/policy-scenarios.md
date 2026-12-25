@@ -2,17 +2,31 @@
 
 [Chính sách và quyền](design/refund-policies.md) · [Nghiệm thu chung](acceptance-and-demo.md) · [61 tình huống gốc](design/sample-policies-and-cases.md)
 
-Đây là các kịch bản kiểm tra bổ sung, chưa phải kết quả chạy trên Odoo. Các bước giữ chi theo [quyết định C6](design/refund-policies.md#chot). Mỗi ca dùng bản sao độc lập, chi mô phỏng. Ghi mã ca, người thử, kết quả thực tế, bằng chứng đã che dữ liệu riêng và việc còn vướng. Nếu không đủ chức năng, ghi “chưa chạy”.
+Các ca K01–K28 là kịch bản kiểm tra bổ sung. Kết quả đã chạy cho ba quyết định được ghi riêng bên dưới. Các bước giữ chi theo [quyết định C6](design/refund-policies.md#chot). Mỗi ca dùng bản sao độc lập, chi mô phỏng. Ghi mã ca, người thử, kết quả thực tế, bằng chứng đã che dữ liệu riêng và việc còn vướng. Nếu không đủ chức năng, ghi “chưa chạy”.
 
-## Đối chiếu trước khi nghiệm thu
+## Quy tắc áp dụng và ca nghiệm thu
 
-[SRS đang review ở PR #33](https://github.com/thanhhau15112000-dev/impossible/pull/33) mô tả cấp duyệt tại FR7, BR13 và thứ tự xét quyền lợi tại FR12. Dùng các ví dụ dưới đây để thử bản demo. Chỉ đưa phần còn mở vào tiêu chí nghiệm thu chính thức sau khi nhóm ghi quyết định trên issue và đồng bộ Jira với SRS.
+[SRS đang review ở PR #33](https://github.com/thanhhau15112000-dev/impossible/pull/33) mô tả cấp duyệt tại FR7, BR13 và thứ tự xét quyền lợi tại FR12. Áp dụng các quy tắc dưới đây cho Jira và bản demo. Phạm vi tại BR8 được xác định riêng theo công ty của đơn hàng. Kết quả kiểm thử từng vai trò được ghi riêng.
 
-| Phạm vi | Điều đã có thể kiểm tra | Phần chờ xác nhận |
+| Phạm vi | Quy tắc | Cách kiểm tra |
 |---|---|---|
-| [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21) · [ITCP-234](https://thanhtanto1208.atlassian.net/browse/ITCP-234) | Chỉ duyệt đúng phương án khách đã xác nhận. Chặn người thiếu quyền, kể cả gọi trực tiếp. Từ chối phải có lý do. Lưu người và thời điểm. | Đối chiếu FR7, BR13 với hạn mức từng cửa hàng. Thử Trưởng ca duyệt 4.999.999đ ở GocSetUp và 1.999.999đ ở TechMart khi không có ngoại lệ. Từ đúng 5.000.000đ và 2.000.000đ tương ứng, có ngoại lệ vượt quyền hoặc bồi thường dù chỉ 1đ thì trình Quản lý. |
-| [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22) · [ITCP-163](https://thanhtanto1208.atlassian.net/browse/ITCP-163) | Dùng hạn lúc mua. Hết hạn hoàn thì kiểm tra quyền lợi còn lại. Thiếu dữ liệu hoặc lời khách khác kết luận kho thì chờ xác minh. | Tách riêng ca còn cả quyền đổi và bảo hành. Theo FR12, gợi ý đổi trước, khách chọn khi nhiều hướng hợp lệ. Thử hàng lỗi ngày 10 tại GocSetUp (đổi) và TechMart (hoàn). Ngày 40, GocSetUp xét bảo hành nếu còn hạn, TechMart vẫn xét đổi. |
-| [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24) · [ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171) | Mỗi dòng đơn khớp đúng một chính sách tại ngày mua. Không khớp hoặc trùng thì dừng xác minh. | [Nạp hai mẫu ở hai công ty](design/sample-policies-and-cases.md) trên cùng Odoo, giữ ngày hiệu lực gốc. Thử từng công ty và ca cố tình nạp trùng trước khi chốt cách nạp. |
+| [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21) · [ITCP-234](https://thanhtanto1208.atlassian.net/browse/ITCP-234) | Chỉ duyệt đúng phương án khách đã xác nhận. Chặn người thiếu quyền, kể cả gọi trực tiếp. Từ chối phải có lý do. Lưu người và thời điểm. | Thử Trưởng ca duyệt 4.999.999đ ở GocSetUp và 1.999.999đ ở TechMart khi không có ngoại lệ. Từ đúng 5.000.000đ và 2.000.000đ tương ứng, có ngoại lệ vượt quyền hoặc bồi thường dù chỉ 1đ thì trình Quản lý. |
+| [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22) · [ITCP-163](https://thanhtanto1208.atlassian.net/browse/ITCP-163) | Dùng hạn lúc mua. Hết hạn hoàn thì kiểm tra quyền lợi còn lại. Thiếu dữ liệu hoặc lời khách khác kết luận kho thì chờ xác minh. | Lỗi nhà sản xuất quá hạn hoàn thì xét đổi trước, hết hạn đổi mới xét bảo hành. Hết bảo hành thì báo giá sửa. Nếu nhiều phương án hợp lệ, khách chọn. Thử ngày 7/8 và 30/31 tại GocSetUp, ngày 15/16 và 45/46 tại TechMart. Thử hàng lỗi ngày 10 tại GocSetUp (đổi) và TechMart (hoàn). Ngày 40, GocSetUp xét bảo hành nếu còn hạn, TechMart vẫn xét đổi. |
+| [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24) · [ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171) | Mỗi dòng đơn khớp đúng một chính sách tại ngày mua. Không khớp hoặc trùng thì dừng xác minh. | [Nạp hai mẫu ở hai công ty](design/sample-policies-and-cases.md) trên cùng Odoo, giữ ngày hiệu lực gốc. Thử từng công ty và cố tình nạp trùng phạm vi trong một công ty. Không dùng chính sách công ty khác. |
+
+### Kết quả đối chiếu ba quyết định
+
+Đã chạy trên Odoo 19 cục bộ với hai công ty và đơn thử riêng cho mỗi công ty. Dùng ngày nhận hàng làm ngày 0, giả định hàng lỗi nhà sản xuất và còn bảo hành trừ khi ghi khác. Các mốc tiền được thử bằng cách thay đổi giá trị đầu vào cho bước xét cấp duyệt.
+
+| Kiểm tra | GocSetUp | TechMart |
+|---|---|---|
+| #21 · Hồ sơ thường 400.000đ và dưới ngưỡng 1đ | Trưởng ca đến 4.999.999đ | Trưởng ca đến 1.999.999đ |
+| #21 · Đúng ngưỡng hoặc cộng 1đ bồi thường vào 400.000đ | Quản lý ở cả hai ca | Quản lý ở cả hai ca |
+| #22 · Ngày cuối và ngày kế tiếp | Ngày 7 hoàn, 8 và 30 đổi, 31 bảo hành | Ngày 15 hoàn, 16 và 45 đổi, 46 bảo hành |
+| #22 · Ngày 10 và 40 | Đổi rồi bảo hành. Ngày 40 hết bảo hành thì báo giá sửa, chưa rõ hạn thì chờ xác minh | Hoàn rồi đổi |
+| #24 · Chỉ chọn một công ty, sau đó thử duyệt bản trùng phạm vi | Chỉ thấy GOCSETUP-V1 đã duyệt, bản trùng bị chặn | Chỉ thấy TECHMART-V1 đã duyệt, bản trùng bị chặn |
+
+Đã chạy 81 bài trong ba tệp [phân quyền](https://github.com/thanhhau15112000-dev/impossible/blob/bffa127/tests/test_settlement.py), [thời hạn](https://github.com/thanhhau15112000-dev/impossible/blob/bffa127/tests/test_policy_boundaries.py) và [ca mẫu](https://github.com/thanhhau15112000-dev/impossible/blob/bffa127/tests/test_refund_cases.py), tất cả đều đạt. Kết quả xác nhận quy tắc xử lý. Thao tác bấm duyệt theo từng tài khoản T07 và màn hình khách chọn giữa nhiều phương án vẫn cần thử riêng.
 
 **Cần chạy trên Ticket thật** và ghi bằng chứng tại [#28](https://github.com/thanhhau15112000-dev/impossible/issues/28) cho hai tình huống sau.
 
