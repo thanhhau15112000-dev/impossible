@@ -4,6 +4,11 @@ Tài liệu theo format SRS đã học trên lớp, chỉ ghi nội dung riêng 
 
 Phần cấp duyệt, hủy và giữ chi, phí vận chuyển, bồi thường và khiếu nại lấy theo chính sách của Quỳnh ở [PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15) (`docs/design/refund-policies.md`). Mã C1–C8 là tám quyết định cho bản demo trong file đó. PR #15 chưa gộp vào `staging`, nên khi PR #15 thay đổi thì cập nhật lại các mục có mã C.
 
+Hai điểm chưa chốt, chưa dùng làm tiêu chí nghiệm thu:
+
+- Cấp duyệt ở BR13: SRS ghi theo đề xuất phân cấp ở [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21), còn [ITCP-234](https://thanhtanto1208.atlassian.net/browse/ITCP-234) đang ghi chỉ quản lý được duyệt.
+- Thứ tự xét đổi trước bảo hành ở FR12: SRS ghi theo đề xuất ở [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22), còn [ITCP-163](https://thanhtanto1208.atlassian.net/browse/ITCP-163) đang ghi quá hạn hoàn thì đề xuất bảo hành.
+
 ## 1. Tổng quan
 
 Mục đích và phạm vi được mô tả trong [Project Brief](product-brief.md). Danh sách tính năng trong và ngoài phạm vi nằm ở [mục 9](#9-scope-list).
@@ -58,7 +63,7 @@ Một người có thể kiêm nhiều vai trò. Cửa hàng có thể bật yê
 | FR9 | Mã đơn, mã hóa đơn hoặc số điện thoại | Tìm đơn Sales và POS trong quyền. Nhiều kết quả thì cho chọn. Chưa xác minh thì che dữ liệu riêng | Đơn được chọn và Ticket lập từ dòng hàng | UC7 | BR3, BR8 |
 | FR10 | Đơn, dòng hàng và lý do | Tìm phiên bản chính sách có hiệu lực lúc mua | Điều khoản áp dụng, hoặc báo thiếu căn cứ | UC8 | BR8 |
 | FR11 | Phương án hoàn đã tính | Gửi khách xem số tiền, khoản trừ và phương thức. Gửi tin thành công chưa phải là khách đồng ý | Xác nhận của khách gắn với phiên bản phương án | UC9 | BR6 |
-| FR12 | Yêu cầu của khách, chính sách, kết quả đối chiếu | Hệ thống đề xuất hướng xử lý. Hàng lỗi nhà sản xuất hết hạn hoàn thì xét đổi trước, hết hạn đổi mới xét bảo hành. Nhiều hướng cùng hợp lệ thì khách chọn. Tranh chấp hoặc chưa có quy định thì chuyển nhân viên | Một trong năm hướng ở UC10, kèm lý do | UC10 | BR8 |
+| FR12 | Yêu cầu của khách, chính sách, kết quả đối chiếu | Hệ thống đề xuất hướng xử lý. Hàng lỗi nhà sản xuất hết hạn hoàn thì xét đổi trước, hết hạn đổi mới xét bảo hành (đề xuất, chờ nhóm chốt ở [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22)). Nhiều hướng cùng hợp lệ thì khách chọn. Tranh chấp hoặc chưa có quy định thì chuyển nhân viên | Một trong năm hướng ở UC10, kèm lý do | UC10 | BR8 |
 | FR13 | Ảnh hóa đơn | Đọc mã đơn từ ảnh rồi tra trong Odoo. Ảnh mờ hoặc lỗi thì cho nhập tay | Mã đơn điền sẵn để người dùng kiểm tra | UC11 | BR9 |
 | FR14 | Ticket đổi hàng hoặc bảo hành | Ghi bên tiếp nhận và xác nhận bàn giao | Ticket đóng khi hết nghĩa vụ về hàng và tiền | UC10 | BR11 |
 | FR15 | Bộ lọc trạng thái, thời gian, người phụ trách | Đọc Ticket trong quyền người xem | Danh sách Ticket và dashboard mở được hồ sơ gốc. Bồi thường tách khỏi tiền hoàn hàng | UC12 | BR1 |
@@ -117,7 +122,7 @@ Khi khách xin hủy, Ticket có thêm mức giữ chi đi kèm trạng thái ch
 | BR10 | Agent chỉ tạo nháp và lập phiếu nhận trả sau khi người có quyền xác nhận. Agent không kiểm kê, không duyệt, không chi | D17, D36 |
 | BR11 | Chỉ đóng Ticket khi đã xong nghĩa vụ về hàng và tiền, hoặc có xác nhận bàn giao | D33 |
 | BR12 | Không sửa hoặc xóa giao dịch đã chi. Điều chỉnh sau chi là một yêu cầu riêng, liên kết với Ticket gốc | D34 |
-| BR13 | Trưởng ca duyệt hồ sơ có tổng khách nhận dưới ngưỡng của cửa hàng, không có bồi thường hay ngoại lệ. Từ đúng ngưỡng trở lên thì Quản lý nghiệp vụ duyệt. Mẫu GocSetUp là 5.000.000đ, TechMart là 2.000.000đ | D28, C6, C7 |
+| BR13 | Trưởng ca duyệt hồ sơ có tổng khách nhận dưới ngưỡng của cửa hàng, không có bồi thường hay ngoại lệ. Từ đúng ngưỡng trở lên thì Quản lý nghiệp vụ duyệt. Mẫu GocSetUp là 5.000.000đ, TechMart là 2.000.000đ. Đây là đề xuất, chờ nhóm chốt ở [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21) | D28, C6, C7 |
 | BR14 | Yêu cầu hủy hợp lệ được ghi trước khi bắt đầu chi thì dừng chi. Chi đã bắt đầu thì đối soát trước, không báo khách là đã hủy. Người chi không tự gỡ giữ | D31, D32, C6 |
 | BR15 | Cửa hàng chịu phí trả hàng khi giao sai hoặc sản phẩm lỗi. Khách chịu phí thực phát sinh đã đồng ý trước khi đổi ý hoặc hủy theo nhu cầu cá nhân | D16, C3 |
 | BR16 | Nhận khiếu nại kể cả sau khi đóng Ticket. Khách im lặng không được coi là đồng ý và không phải lý do đóng Ticket | D34, C8 |

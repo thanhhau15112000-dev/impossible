@@ -15,7 +15,7 @@ Không dùng `data/mau/refund_cases_expected.csv` làm kết quả chuẩn. File
 1. **Tiếp nhận.** Tìm đơn, xác minh khách, chọn đúng dòng chuột và lập Ticket.
 2. **Kiểm hàng.** Kho xác nhận đã nhận một chuột và ghi kết quả kiểm lỗi.
 3. **Tính tiền.** Odoo tính 400.000đ. Agent giải thích từng khoản và dẫn nguồn.
-4. **Xác nhận và duyệt.** Khách xác nhận số tiền và phương thức. Trưởng ca duyệt đúng phương án đó, vì 400.000đ dưới ngưỡng 5.000.000đ của GocSetUp.
+4. **Xác nhận và duyệt.** Khách xác nhận số tiền và phương thức. Trưởng ca duyệt đúng phương án đó, vì 400.000đ dưới ngưỡng 5.000.000đ của GocSetUp. Mức phân cấp này đang chờ nhóm chốt ở [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21).
 5. **Chi mô phỏng.** Người xác nhận chi ghi nhận kết quả. Kiểm tra chỉ có một chứng từ 400.000đ, dòng laptop không đổi và chuột không còn số lượng để trả.
 
 Bản demo cuối còn cho agent chuẩn bị Ticket nháp ở bước 1 và lập phiếu nhận trả ở bước 2, sau khi người có quyền xác nhận. Hai thao tác này làm ở Sprint 3.
