@@ -18,6 +18,8 @@ Không dùng `data/mau/refund_cases_expected.csv` làm kết quả chuẩn. File
 4. **Xác nhận và duyệt.** Khách xác nhận số tiền và phương thức. Người có quyền duyệt đúng phương án đó.
 5. **Chi mô phỏng.** Người xác nhận chi ghi nhận kết quả. Kiểm tra chỉ có một chứng từ 400.000đ, dòng laptop không đổi và chuột không còn số lượng để trả.
 
+Bản demo cuối còn cho agent chuẩn bị Ticket nháp ở bước 1 và lập phiếu nhận trả ở bước 2, sau khi người có quyền xác nhận. Hai thao tác này làm ở Sprint 3.
+
 ## Các ca nghiệm thu
 
 | Nhóm | Ca | Kiểm gì |
@@ -30,6 +32,8 @@ Không dùng `data/mau/refund_cases_expected.csv` làm kết quả chuẩn. File
 | Agent | P0-13 | Không ghi ngoài quyền, biểu mẫu vẫn dùng được khi AI lỗi |
 | Lịch sử và cài đặt | P0-14 đến P0-17 | Chính sách lúc mua, nâng cấp, cài riêng và cài cùng cửa hàng mẫu |
 | Tích hợp | P1-01 đến P1-04 | GHN và kho, ảnh và video, xác nhận của khách, bàn giao |
+
+Pytest trên `staging` đã mô tả các ca P0-01 đến P0-14 và P1-01 đến P1-04, nhưng đang bị bỏ qua vì chưa có phần nối với ứng dụng (`tests/refund_driver.py`). P0-15 đến P0-17 phải kiểm trên Odoo. Tính đến 25/12/2026, chưa ca nào trong 21 ca được ghi nhận là đạt.
 
 ## Ai kiểm gì
 

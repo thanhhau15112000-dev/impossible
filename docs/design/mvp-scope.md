@@ -11,8 +11,10 @@ Khách mua laptop và chuột, chuột bị lỗi nên muốn trả riêng chu�
 | Mức | Gồm | Thuộc MVP |
 |---|---|---|
 | P0 · Luồng chính | Cài addon, chính sách theo phiên bản, tìm đơn Sales và POS, Ticket theo dòng hàng, kiểm hàng, tính tiền và voucher, chống trùng, agent tra cứu và giải thích, con người duyệt và xác nhận chi, lịch sử, dashboard cơ bản | Có |
-| P1 · Tích hợp | Vận đơn GHN, ảnh và video, quét hóa đơn, phiếu nhận trả trên Odoo, thông báo qua email, biểu mẫu thiết lập, nhóm quyền, bàn giao đổi hàng và bảo hành | Có, làm sau P0 |
+| P1 · Tích hợp | Vận đơn GHN, ảnh và video, quét hóa đơn, phiếu nhận trả trên Odoo, phân loại hướng xử lý, thông báo qua email, biểu mẫu thiết lập, nhóm quyền, bàn giao đổi hàng và bảo hành | Có. Khi thiếu giờ thì ưu tiên P0 |
 | P2 · Sau MVP | Ứng dụng độc lập, kết nối ngoài Odoo, chuyển tiền thật, nhiều hãng vận chuyển, quản lý sửa chữa, học máy phát hiện gian lận | Không |
+
+Trong nhóm P1, nhóm xếp ưu tiên cao cho phiếu nhận trả, phân loại hướng xử lý và phân quyền.
 
 ## Thay đổi so với bản D3
 

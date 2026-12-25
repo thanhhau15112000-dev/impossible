@@ -1,6 +1,6 @@
 # Phân loại yêu cầu của khách
 
-> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md).
+> Tài liệu này theo bản D3. Thời hạn và mã CS trong file là của chính sách cũ, hiện mỗi cửa hàng tự cấu hình chính sách. Bản đang dùng: [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md).
 
 Khi khách gửi một yêu cầu, việc đầu tiên là xác định khách cần gì: muốn lấy lại tiền, muốn đổi sản phẩm, cần sửa chữa, chỉ hỏi thông tin, hay đang có vấn đề cần người xử lý. Đây là bước 3 trong [Quy trình xử lý](refund-workflow.md). Phân loại đúng thì yêu cầu đi đúng hướng ngay từ đầu, nhân viên không phải chuyển qua chuyển lại.
 

@@ -92,12 +92,12 @@ Bảng dưới là tài liệu trên nhánh `main`. File nào còn theo bản D3
 
 ## Chuẩn bị môi trường phát triển
 
+Để chạy sản phẩm, chuyển sang nhánh `staging` và làm theo [hướng dẫn chạy Odoo bằng Docker](https://github.com/thanhhau15112000-dev/impossible/blob/staging/README.md#chạy-odoo-19-cục-bộ). Các bước dưới đây chỉ dùng cho bộ quy tắc và dữ liệu mẫu theo bản D3 trên nhánh `main`.
+
 1. Clone repo rồi mở thư mục `impossible`.
 2. Tạo môi trường Python bằng `uv venv --python 3.12`. Kích hoạt `.venv`, chạy `uv pip install pytest` rồi dùng `python -m pytest tests -q` để kiểm tra bộ quy tắc tham chiếu.
 3. Chuẩn bị Odoo 19 Community và PostgreSQL. Cách tạo database thử, cài các app Odoo cần thiết và nạp dữ liệu nằm trong [Dữ liệu mô phỏng](docs/testing/data-mau.md).
 4. Khi tích hợp AI, dùng [`.env.example`](.env.example) làm mẫu cấu hình cục bộ và giữ API key ngoài Git.
-
-Để chạy Odoo bằng Docker và cài `refund_agent`, chuyển sang nhánh `staging` và làm theo [hướng dẫn](https://github.com/thanhhau15112000-dev/impossible/blob/staging/README.md#chạy-odoo-19-cục-bộ).
 
 ## Người phụ trách tài liệu
 

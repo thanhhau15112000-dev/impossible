@@ -17,11 +17,11 @@ Khi khách trả một món trong đơn có nhiều món, nhân viên cần bi�
 - Mỗi yêu cầu có một hồ sơ chung, gắn với đúng dòng hàng khách muốn trả.
 - Số tiền hoàn được tính giống nhau cho mọi hồ sơ, theo phiên bản chính sách cửa hàng đã duyệt và có hiệu lực lúc khách mua.
 - Người duyệt thấy đủ căn cứ, phép tính và cảnh báo trên một màn hình trước khi quyết định. Mọi khoản hoàn đều do người có quyền duyệt.
-- Hồ sơ chỉ báo "Đã hoàn tiền" khi kế toán đã xác nhận chứng từ chi.
+- Hồ sơ (Ticket) chỉ chuyển sang "Đã chi hoàn" khi khoản chi mô phỏng được xác nhận thành công.
 
 ## Đóng góp của chatbot
 
-Agent đọc yêu cầu của khách và hiểu khách muốn gì. Sau đó agent tìm đơn hàng, gợi ý một trong năm hướng xử lý (hoàn tiền, đổi, bảo hành hoặc sửa chữa, tư vấn, chuyển nhân viên), tra chính sách và giải thích đề xuất cho nhân viên kèm nguồn. Agent cũng trả lời nhân viên khi họ hỏi về chính sách. Agent không tính tiền và không duyệt; hai việc này do code Python trong module thực hiện.
+Agent đọc yêu cầu của khách và hiểu khách muốn gì. Sau đó agent tìm đơn hàng, gợi ý một trong năm hướng xử lý (hoàn tiền, đổi, bảo hành hoặc sửa chữa, tư vấn, chuyển nhân viên), tra chính sách và giải thích đề xuất cho nhân viên kèm nguồn. Agent cũng trả lời nhân viên khi họ hỏi về chính sách. Agent không tính tiền và không duyệt. Số tiền do code Python trong module tính, còn việc duyệt do người có quyền thực hiện.
 
 ## Kết quả mong đợi
 

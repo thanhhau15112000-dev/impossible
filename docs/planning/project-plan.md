@@ -51,5 +51,6 @@ Bảng này là phân công hiện có trên Jira. Nhóm sẽ rà lại trước
 
 ## Việc chưa nằm trong sprint nào
 
-- Đánh giá agent ([ITCP-173](https://thanhtanto1208.atlassian.net/browse/ITCP-173), Phong).
-- Dữ liệu kiểm thử còn thiếu ([ITCP-153](https://thanhtanto1208.atlassian.net/browse/ITCP-153)) và báo cáo kiểm thử trên CI ([ITCP-151](https://thanhtanto1208.atlassian.net/browse/ITCP-151)). Hai việc này của Phong đang làm. Hướng dẫn kiểm thử 21 tình huống ([ITCP-154](https://thanhtanto1208.atlassian.net/browse/ITCP-154)) đã xong.
+- Đánh giá agent ([ITCP-173](https://thanhtanto1208.atlassian.net/browse/ITCP-173), Phong, hạn 24/01/2027).
+- Dữ liệu kiểm thử còn thiếu ([ITCP-153](https://thanhtanto1208.atlassian.net/browse/ITCP-153)) và báo cáo kiểm thử trên CI ([ITCP-151](https://thanhtanto1208.atlassian.net/browse/ITCP-151)). Hai việc này Phong đang làm, hạn 25/12 và 26/12. Hướng dẫn kiểm thử 21 tình huống ([ITCP-154](https://thanhtanto1208.atlassian.net/browse/ITCP-154)) đã xong trên Jira, [PR #20](https://github.com/thanhhau15112000-dev/impossible/pull/20) còn chờ gộp.
+- Lỗi Ticket nháp chuyển thẳng được sang Đã phê duyệt ([ITCP-242](https://thanhtanto1208.atlassian.net/browse/ITCP-242)). Trên Jira chưa giao người. [PR #30](https://github.com/thanhhau15112000-dev/impossible/pull/30) đã chặn trường hợp này và đang chờ review.
