@@ -99,7 +99,7 @@
                         <page string="Xác minh" name="verification">
                             <group>
                                 <group>
-                                    <field name="partner_id"/>
+                                    <field name="verified_partner_id" options="{'no_open': True}"/>
                                     <field name="verification_method"/>
                                     <field name="verification_ref"/>
                                 </group>

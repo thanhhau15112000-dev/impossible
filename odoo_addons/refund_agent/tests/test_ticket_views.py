@@ -142,37 +142,55 @@ class TestTicketViews(TransactionCase):
             arch = etree.fromstring(self.env["refund.case"].get_view(view_type=view_type)["arch"])
             self.assertEqual(arch.get("create"), "0")
 
+    def _verify(self, case: Any) -> None:
+        case.write({
+            "verification_method": "invoice",
+            "verified_by_id": self.env.uid,
+            "verified_at": fields.Datetime.now(),
+        })
+
     def test_customer_is_hidden_until_verified(self) -> None:
         """D05: chưa xác minh chủ đơn thì màn hình không có tên khách."""
         case = self._create(self.sale.order_line[0])
         self.assertEqual(case.customer_display, "Chưa xác minh")
+        case.partner_id = self.customer
+        self.assertEqual(case.customer_display, "Chưa xác minh")
+        self.assertFalse(case.verified_partner_id)
         # Đọc đúng những trường màn hình cần, như trình duyệt làm.
         for view_type in ("list", "form"):
             view = etree.fromstring(case.get_view(view_type=view_type)["arch"])
             shown = str(case.web_read(self._view_spec(view, case)))
             self.assertIn("T01-SO001", shown)
             self.assertNotIn("Bí Mật", shown)
-        case.partner_id = self.customer
+        self._verify(case)
         self.assertEqual(case.customer_display, "Nguyễn Bí Mật")
+        self.assertEqual(case.verified_partner_id, self.customer)
 
     def test_history_hides_removed_customer(self) -> None:
         """D05: chọn khách rồi xóa đi thì lịch sử cũng không còn tên, giống ô Khách."""
         case = self._create(self.sale.order_line[0])
         case.partner_id = self.customer
-        self.assertEqual(case.event_ids.sorted("id")[-1].summary, "Khách hàng: Nguyễn Bí Mật")
+        event = case.event_ids.sorted("id")[-1]
+        self.assertEqual(event.summary, "Khách hàng: đã che")
+        self._verify(case)
+        self.assertEqual(event.summary, "Khách hàng: Nguyễn Bí Mật")
         case.partner_id = False
         self.assertEqual(case.customer_display, "Chưa xác minh")
-        self.assertEqual(
-            case.event_ids.sorted("id").mapped("summary")[1:],
-            ["Khách hàng: đã che", "Khách hàng: đã che → trống"],
-        )
-        # Đổi sang khách khác thì chỉ hiện khách đang gắn.
-        other = self.env["res.partner"].create({"name": "Trần Bình"})
+        self.assertEqual(event.summary, "Khách hàng: đã che")
         case.partner_id = self.customer
-        case.partner_id = other
-        self.assertEqual(case.event_ids.sorted("id")[-1].summary, "Khách hàng: đã che → Trần Bình")
+        self._verify(case)
+        other = self.env["res.partner"].create({"name": "Trần Bình"})
+        case.verified_partner_id = other
+        self.assertEqual(case.partner_id, other)
+        self.assertFalse(case.verified_at)
+        self.assertEqual(case.customer_display, "Chưa xác minh")
         view = etree.fromstring(case.get_view(view_type="form")["arch"])
-        self.assertNotIn("Bí Mật", str(case.web_read(self._view_spec(view, case))))
+        shown = str(case.web_read(self._view_spec(view, case)))
+        self.assertNotIn("Bí Mật", shown)
+        self.assertNotIn("Trần Bình", shown)
+        self._verify(case)
+        self.assertEqual(case.customer_display, "Trần Bình")
+        self.assertNotIn("Bí Mật", str(case.event_ids.mapped("summary")))
 
     def test_history_hides_customer_in_order_line_name(self) -> None:
         """Tên dòng bán của Odoo có thể kèm tên khách, lịch sử chỉ ghi số dòng."""
@@ -187,12 +205,13 @@ class TestTicketViews(TransactionCase):
     def test_verified_walk_in_customer(self) -> None:
         """Đã xác minh nhưng đơn không lưu khách thì ghi Khách lẻ."""
         case = self._create(self.sale.order_line[0])
-        case.verified_at = "2026-12-20 08:00:00"
+        self._verify(case)
         self.assertEqual(case.customer_display, "Khách lẻ")
 
     def test_history_is_readable(self) -> None:
         """Lịch sử hiện câu tiếng Việt, không hiện mã và JSON."""
         case = self._create(self.sale.order_line[0])
+        self._verify(case)
         case.line_ids.write({"reason_code": "wrong_item"})
         case.refund_method = "cash"
         case._transition_state("draft", "verified")
