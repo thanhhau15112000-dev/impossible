@@ -8,8 +8,11 @@
     "depends": ["base", "sale", "point_of_sale", "stock", "account", "portal"],
     "data": [
         "security/groups.xml",
+        "security/rules.xml",
         "security/ir.model.access.csv",
         "data/ir_sequence.xml",
+        "views/policy.xml",
+        "views/assessment.xml",
         "views/refund_case_views.xml",
         "views/menus.xml",
     ],

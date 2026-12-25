@@ -1,0 +1,390 @@
+import json
+from unittest.mock import patch
+from datetime import UTC, datetime
+from dataclasses import replace
+
+from ..services.settlement import SettlementState
+
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tests import TransactionCase, new_test_user, tagged
+from ..services import OrderLineRef, get_policy
+from ..services import (
+    InspectionResult,
+    OrderLineData,
+    OrderSnapshot,
+    PaymentEvidence,
+    TicketSnapshot,
+)
+
+
+@tagged("post_install", "-at_install")
+class TestPolicy(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.policy = cls.env["refund.policy"]
+        cls.product = cls.env["product.product"].create({"name": "Mouse"})
+        cls.order = cls.env["sale.order"].create(
+            {
+                "partner_id": cls.env.user.partner_id.id,
+                "date_order": "2026-02-10 00:00:00",
+            }
+        )
+        line = cls.env["sale.order.line"].create(
+            {
+                "order_id": cls.order.id,
+                "product_id": cls.product.id,
+                "price_unit": 400000,
+            }
+        )
+        cls.ref = OrderLineRef("sales", cls.order.id, line.id)
+        cls.reader = new_test_user(
+            cls.env,
+            login="policy_reader",
+            groups="base.group_user,refund_agent.group_refund_intake",
+        )
+
+    def draft(self):
+        parameters = {
+            "refund_window_days": 7,
+            "exchange_window_days": 30,
+            "return_handover_days": 7,
+            "shift_lead_max_amount_vnd": 4999999,
+            "opened_box_restocking_pct": 10,
+            "missing_box_deduction_pct": 2,
+            "missing_accessory_deduction_pct_each": 5,
+            "frequency_alert_max_count": 3,
+            "frequency_alert_window_days": 30,
+            "media_retention_days": 90,
+            "cash_counter_max_amount_vnd": 5000000,
+            "voucher_partial_return_mode": "recover_difference",
+            "require_human_approval": True,
+            "rounding_unit_vnd": 1,
+            "separate_approver_and_cashier": True,
+            "frequency_alert_enabled": True,
+            "combo_allow_split": False,
+            "missing_box_applies_to_defect": False,
+            "missing_accessory_applies_to_defect": True,
+            "allowed_refund_methods": ["bank_transfer"],
+            "special_categories": {},
+        }
+        document = {
+            "policies": [
+                {
+                    "scope": {"channels": ["sales", "pos"], "applies_to": "all"},
+                    "code": "TEST",
+                    "version": 1,
+                    "name": "Test",
+                    "parameters": parameters,
+                    "valid_from": "2026-01-01T00:00:00Z",
+                    "clauses": [{"code": "CS-2.1", "summary": "Lỗi NSX"}],
+                }
+            ]
+        }
+        action = (
+            self.env["refund.policy.import"]
+            .create(
+                {
+                    "code": "TEST",
+                    "document": json.dumps(document),
+                }
+            )
+            .action_import()
+        )
+        return self.policy.browse(action["res_id"])
+
+    def lookup(self):
+        return get_policy(
+            self.policy._session(), self.ref, "defect", self.order.date_order.replace(tzinfo=UTC)
+        )
+
+    def test_versions(self):
+        old = self.draft()
+        self.assertEqual(old.state, "draft")
+        old.effective_to = "2026-03-01 00:00:00"
+        old.action_approve()
+        new = old.copy(
+            {
+                "version": "2",
+                "effective_from": "2026-03-01 00:00:00",
+                "effective_to": False,
+                "refund_days": 15,
+            }
+        )
+        new.action_approve()
+        self.assertEqual(self.lookup().return_window_days, 7)
+        self.order.date_order = "2026-03-01 00:00:00"
+        self.assertEqual(self.lookup().return_window_days, 15)
+        with self.assertRaises(UserError):
+            old.refund_days = 15
+        with self.assertRaises(UserError):
+            old.clauses.write({"summary": "changed"})
+        with self.assertRaises(UserError):
+            old.unlink()
+
+    def test_ticket_calculation_and_compensation(self) -> None:
+        self.draft().action_approve()
+        staff = new_test_user(
+            self.env, login="ticket_calculator",
+            groups="sales_team.group_sale_manager,refund_agent.group_refund_intake",
+        )
+        case = self.env["refund.case"].with_user(staff).create({
+            "partner_id": self.order.partner_id.id,
+            "verification_method": "invoice", "verified_at": self.order.date_order,
+            "verified_by_id": staff.id, "requested_at": self.order.date_order,
+            "line_vals": {
+                "sale_line_id": self.ref.line_id, "reason_code": "damaged",
+                "requested_qty": 1, "received_qty": 1, "eligible_qty": 1,
+                "inspection_state": "inspected", "condition_code": "defect",
+            },
+        })
+        with self.assertRaises(UserError):
+            case.action_calculate_refund()
+        for state in ("verified", "waiting_return", "inspected"):
+            case.with_env(self.env)._transition_state(case.state, state)
+        for amount, reason in ((-1, "Sai"), (100, "  ")):
+            with self.assertRaises(ValidationError):
+                case.write({"extra_refund": amount, "extra_refund_reason": reason})
+        date = self.order.date_order.replace(tzinfo=UTC)
+        line = OrderLineData(self.ref, self.order.name, "SP02", "Mouse", 1, 1, 0, 1,
+                             400000, "known", "mouse")
+        order = OrderSnapshot(
+            "sales", self.order.id, self.order.name, self.env.company.id, self.order.partner_id.id,
+            date, date, (line,), (PaymentEvidence("p1", 400000, "known", 400000, True, self.ref),),
+            400000, "known", (), "known", 0, 0,
+        )
+        with patch.object(type(case), "_assessment_order", return_value=order) as read:
+            case.action_calculate_refund()
+            read.assert_called_once_with(self.ref)
+            first = case.current_assessment_id
+            self.assertEqual(case.assessment_amount, "400,000đ")
+            case.sudo().write({"cancel_hold": "requested", "cancel_version": case.version})
+            with self.assertRaises(UserError):
+                case.write({"extra_refund": 200000, "extra_refund_reason": "Giao trễ"})
+            with self.assertRaises(UserError):
+                case.action_calculate_refund()
+            self.assertEqual(case.current_assessment_id, first)
+            case.sudo().write({"cancel_hold": "none", "cancel_version": 0})
+            case.write({"extra_refund": 200000, "extra_refund_reason": "Giao trễ"})
+            self.assertFalse(case.current_assessment_id)
+            case.action_calculate_refund()
+            self.assertIn("Tổng khách nhận: 600,000đ", case.assessment_details)
+            self.assertIn("Giao trễ", case.assessment_details)
+            self.assertEqual(case.current_assessment_id.compensation_display, "200,000đ")
+            self.assertEqual(case.assessment_amount, "400,000đ")
+            case.action_calculate_refund()
+            history = case.action_assessment_history()
+            rows = case.env["refund.assessment"].search(history["domain"])
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(first, rows[-1])
+            self.assertEqual(case.current_assessment_id, rows[0])
+            self.assertFalse(case.approved_assessment_id)
+        with self.assertRaises(AccessError):
+            case.with_user(new_test_user(
+                self.env, login="only_approval", groups="base.group_user,refund_agent.group_refund_approval",
+            )).action_calculate_refund()
+        if "refund.order.source" not in self.env:
+            with self.assertRaisesRegex(UserError, "H05"):
+                case.action_calculate_refund()
+
+    def test_assessment_history(self):
+        policy = self.draft()
+        policy.action_approve()
+        ref = self.ref
+        date = self.order.date_order.replace(tzinfo=UTC)
+        company = self.env.company.id
+        partner = self.order.partner_id.id
+        line = OrderLineData(
+            ref, self.order.name, "SP02", "Mouse", 1, 1, 0, 0, 400000, "known", "mouse"
+        )
+        order = OrderSnapshot(
+            "sales",
+            ref.order_id,
+            line.order_name,
+            company,
+            partner,
+            date,
+            date,
+            (line,),
+            (PaymentEvidence("p1", 400000, "known", 400000, True, ref),),
+            400000,
+            "known",
+            (),
+            "known",
+            0,
+            0,
+        )
+        case = self.env["refund.case"].with_user(self.reader).create({
+            "intake_channel": "counter",
+            "line_vals": {"sale_line_id": ref.line_id, "requested_qty": 1, "reason_code": "damaged"},
+        })
+        case.write({
+            "partner_id": partner,
+            "verification_method": "order",
+            "verification_ref": self.order.name,
+            "verified_by_id": self.reader.id,
+            "verified_at": self.order.date_order,
+        })
+        case._transition_state("draft", "verified")
+        case._transition_state("verified", "waiting_return")
+        inspector = new_test_user(
+            self.env, login="q07_inspector",
+            groups="base.group_user,refund_agent.group_refund_inspection",
+        )
+        item = case.line_id
+        item.with_user(inspector).write({
+            "received_qty": 1, "eligible_qty": 1,
+            "inspection_state": "inspected", "condition_code": "defect",
+            "inspected_by_id": inspector.id, "inspected_at": self.order.date_order,
+        })
+        # H04 ghi trạng thái bằng quyền nội bộ. T04 vẫn kiểm tra từng bước.
+        case.with_env(self.env)._transition_state("waiting_return", "inspected")
+        self.assertGreater(case.version, 1)
+        ticket = TicketSnapshot(
+            case.id, case.name, company, partner, case.version, ref,
+            item.requested_qty, item.received_qty, item.eligible_qty,
+            item.reason_code, case.state,
+            requested_at=date,
+            inspection=InspectionResult(item.inspection_state, item.condition_code),
+        )
+        staff = new_test_user(
+            self.env,
+            login="assessment_user",
+            groups="sales_team.group_sale_manager,refund_agent.group_refund_intake",
+        )
+        ledger = self.env["refund.assessment"].with_user(staff)
+        first = ledger._record_from_snapshots(ticket, order)
+        second = ledger._record_from_snapshots(ticket, order)
+        self.assertNotEqual(first.id, second.id)
+        approver = new_test_user(
+            self.env, login="assessment_approver",
+            groups="base.group_user,refund_agent.group_refund_approval",
+        )
+        with self.assertRaises(UserError):
+            first._attach_to_case(case)
+        second._attach_to_case(case)
+        self.assertEqual(case.current_assessment_id, second)
+        with self.assertRaises(AccessError):
+            second._attach_to_case(case, approved=True)
+        with self.assertRaises(AccessError):
+            case.write({"approved_assessment_id": second.id})
+        with self.assertRaises(AccessError):
+            case.write({"cancel_hold": "none"})
+        with self.assertRaises(AccessError):
+            case.with_user(approver).check_access("write")
+        case._transition_state("inspected", "waiting_confirm")
+        case._transition_state("waiting_confirm", "waiting_approval")
+        approval = second.with_user(approver)
+        case.sudo().write({"cancel_hold": "requested", "cancel_version": case.version})
+        with self.assertRaises(UserError):
+            approval._attach_to_case(case, approved=True)
+        self.assertFalse(case.approved_assessment_id)
+        case.sudo().write({"cancel_hold": "none", "cancel_version": 0})
+        approval._attach_to_case(case, approved=True)
+        self.assertEqual(case.approved_assessment_id, second)
+        self.assertEqual(case.version, ticket.version)
+        self.assertEqual(first.sudo().evidence["calculation"]["refund_amount"], 400000)
+        with self.assertRaises(AccessError):
+            first.read(["evidence"])
+        self.assertEqual(first.policy_id, policy)
+        with self.assertRaises(AccessError):
+            first.with_user(self.reader).write({"amount_display": "900000"})
+        with self.assertRaises(AccessError):
+            ledger.with_user(self.reader).create({"amount_display": "900000"})
+
+        case.with_env(self.env)._transition_state("waiting_approval", "approved")
+        self.assertEqual(case.version, second.case_version)
+        case._check_payout_assessment(second.id, 400000)
+        with self.assertRaises(UserError):
+            case._check_payout_assessment(second.id, 600000)
+        manager = new_test_user(
+            self.env, login="q07_manager",
+            groups="base.group_user,refund_agent.group_refund_manager",
+        )
+        replacement = ledger._record_from_snapshots(replace(ticket, extra_refund=200000), order)
+        replacement._attach_to_case(case)
+        self.assertFalse(case.approved_assessment_id)
+        self.assertTrue(case.previously_approved)
+        with self.assertRaises(UserError):
+            case._check_payout_assessment(second.id, 400000)
+        self.assertEqual(replacement.sudo().evidence["settlement"]["total"], 600000)
+        with self.assertRaises(AccessError):
+            replacement.with_user(approver)._attach_to_case(case, approved=True)
+        replacement.with_user(manager)._attach_to_case(case, approved=True)
+
+        def facts(record):
+            return SettlementState(shop_holds_item=True, receiver_verified=True)
+
+        args = dict(read_state=facts, reason="Đổi ý", expected_version=ticket.version)
+        self.assertEqual(case._apply_cancel_decision("request", owner_verified=True, **args),
+                         "hold_for_manager")
+        case.invalidate_recordset()
+        self.assertEqual(case.cancel_hold, "requested")
+        self.assertEqual(case.refund_approver_id, manager)
+        case._apply_cancel_decision("withdraw", owner_verified=True, **args)
+        case.invalidate_recordset()
+        self.assertTrue(case.previously_approved)
+        self.assertFalse(case.approved_assessment_id)
+        self.assertEqual(case.cancel_hold, "withdrawn_hold")
+        self.assertEqual(case.version, ticket.version + 1)
+        with self.assertRaises(UserError):
+            replacement.with_user(manager)._attach_to_case(case, approved=True)
+        fresh = ledger._record_from_snapshots(replace(ticket, version=case.version), order)
+        fresh._attach_to_case(case)
+        fresh.with_user(approver)._attach_to_case(case, approved=True)
+        self.assertEqual(case.cancel_hold, "withdrawn_hold")
+        args.update(expected_version=case.version, reason="Kiểm tra lại", confirmed_assessment_id=fresh.id)
+        with self.assertRaises(AccessError):
+            case.with_user(approver)._apply_cancel_decision("release", **args)
+        case.with_user(manager)._apply_cancel_decision("release", **args)
+        case.invalidate_recordset()
+        self.assertEqual(case.cancel_hold, "none")
+        self.assertTrue(case.previously_approved)
+        self.assertEqual(case.event_ids.filtered(lambda e: e.event_type == "cancel_release").actor_id,
+                         manager)
+        self.assertEqual(case.event_ids.filtered(lambda e: e.event_type == "cancel_request").reason,
+                         "Đổi ý")
+        self.assertEqual(len(case.event_ids.filtered(lambda e: e.event_type == "assessment_approved")), 3)
+
+    def test_stopped_policy_keeps_history(self):
+        policy = self.draft()
+        policy.action_approve()
+        policy.action_stop()
+        self.assertEqual(self.lookup().policy_id, policy.id)
+        self.order.date_order = "2099-01-01 00:00:00"
+        self.assertIn("policy_at_purchase", self.lookup().missing_data)
+
+    def test_same_dates_in_separate_companies(self):
+        p = self.draft()
+        p.action_approve()
+        other = self.env["res.company"].create({"name": "TechMart QA"})
+        q = p.with_company(other).copy({
+            "company_id": other.id, "version": "1", "code": "TECHMART-V1", "refund_days": 15,
+        })
+        q.action_approve()
+        order = self.env["sale.order"].with_company(other).create({
+            "partner_id": other.partner_id.id, "date_order": self.order.date_order,
+        })
+        line = self.env["sale.order.line"].with_company(other).create({
+            "order_id": order.id, "product_id": self.product.id, "price_unit": 400000,
+        })
+        ref = OrderLineRef("sales", order.id, line.id)
+        snapshot = get_policy(
+            self.policy.with_company(other)._session(), ref, "defect",
+            order.date_order.replace(tzinfo=UTC),
+        )
+        self.assertEqual(snapshot.return_window_days, 15)
+        self.assertEqual(self.lookup().return_window_days, 7)
+        with self.assertRaises(AccessError):
+            self.policy._read_policy(ref, "defect", order.date_order.replace(tzinfo=UTC))
+
+    def test_scope_permissions_and_overlap(self):
+        draft = self.draft()
+        with self.assertRaises(AccessError):
+            draft.with_user(self.reader).action_approve()
+        draft.product_id = self.env["product.product"].create({"name": "Other"})
+        draft.action_approve()
+        self.assertIn("policy_at_purchase", self.lookup().missing_data)
+        for version in ("2", "3"):
+            draft.copy({"version": version, "product_id": self.product.id}).action_approve()
+        self.assertIn("ambiguous_policy", self.lookup().missing_data)

@@ -9,9 +9,11 @@ Tài liệu này hướng dẫn cách gọi các dịch vụ dùng chung giữa 
 - Bộ ca nghiệm thu: [test_refund_acceptance.py](../tests/test_refund_acceptance.py)
 - Kiểm thử hợp đồng và dữ liệu mẫu: [test_contracts.py](../tests/test_contracts.py)
 
-Toàn bộ hàm hiện ở trạng thái khung và ném `NotImplementedError`. Phần `services/` chỉ dùng thư viện chuẩn Python để có thể import và kiểm thử độc lập không cần Odoo (cấu hình `pythonpath`/`mypy_path` trỏ vào `odoo_addons` trong [pyproject.toml](../pyproject.toml)).
+H05-A đọc đơn bằng phiên do Odoo tạo. Các hàm chưa triển khai ném `NotImplementedError`. Phần `services/` chỉ dùng thư viện chuẩn Python để có thể import và kiểm thử độc lập không cần Odoo (cấu hình `pythonpath`/`mypy_path` trỏ vào `odoo_addons` trong [pyproject.toml](../pyproject.toml)).
 
 ## 1. Quy ước bắt buộc
+
+Xem [cách cung cấp dữ liệu Q02–Q10](refund-implementation.md) cho `get_policy`, `check_eligibility` và `calculate_refund`. Để tính từ đơn thật, cần tích hợp H05.
 
 - **Tiền tệ:** số nguyên VND (`int`), không dùng `float` hoặc `bool`.
 - **Thời gian:** `datetime` có múi giờ UTC (`utcoffset() == 0`). Tách riêng các mốc:
@@ -27,6 +29,9 @@ Toàn bộ hàm hiện ở trạng thái khung và ném `NotImplementedError`. P
 - **Nhận diện dòng bán:** luôn dùng `OrderLineRef(source, order_id, line_id)` với `source` là `"sales"` hoặc `"pos"`. Không dùng riêng `line_id` hoặc `product_code`.
 - **Phiên và công ty:** lấy `SessionContext` từ phiên Odoo. Không tin danh tính, công ty hoặc quyền do prompt AI hay client tự truyền.
 - **Chính sách lúc mua:** không hardcode ngưỡng ngày trả, tỷ lệ phí hoặc TTL của một cửa hàng vào lõi. Mọi tham số đến từ `PolicySnapshot`.
+
+- **Từ tính tiền đến lập phương án chi (Q05 → Q09).** `calculate_refund()` gắn `ticket_id`, `ticket_version`, `line_ref`, `policy_id` và `policy_version` vào mọi `RefundCalculation`. Truyền nguyên kết quả này cho `plan()`. Nếu thiếu trường định danh hoặc có giá trị khác với Ticket và chính sách đang xét, `plan()` trả cảnh báo `stale_context` và không đề xuất chi.
+- **Trước khi chi.** `payment_block()` đối chiếu lại năm trường trên phương án chi. Nếu không khớp, hàm trả `stale_plan`. Khi gặp `stale_context` hoặc `stale_plan`, đọc lại dữ liệu và tính lại từ đầu. Không điền định danh hiện tại vào kết quả cũ.
 
 ## 2. Danh sách dịch vụ và phân quyền
 
@@ -106,11 +111,11 @@ sales_line_7 = OrderLineRef(source="sales", order_id=1, line_id=7)
 pos_line_7 = OrderLineRef(source="pos", order_id=1, line_id=7)
 assert sales_line_7 != pos_line_7
 
-# Hiện tại mọi hàm đều ném NotImplementedError cho đến khi từng task hoàn thiện.
+# Trong Odoo, dùng phiên của nhân viên hiện tại để đọc đơn.
 # lookup_order(session, "SO001", "order_code")
 # read_order_lines(session, "sales", 1)
 # order = read_order_snapshot(session, "sales", 1)
-# policy = get_policy(session, sales_line_7, "defect", order.purchased_at)
+# policy = get_policy(env["refund.policy"]._session(), sales_line_7, "defect", order.purchased_at)
 # eligibility = check_eligibility(ticket, order, policy, datetime(2026, 12, 21, tzinfo=UTC))
 # calc = calculate_refund(ticket, order, policy, eligibility)
 # reserve_quantity(session, ticket.ticket_id, ticket.version, sales_line_7, 1)

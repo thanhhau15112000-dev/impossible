@@ -675,7 +675,7 @@ def test_payout_result_rejects_reconciling_flag() -> None:
         PayoutResult(**bad_kwargs)
 
 
-def test_all_service_stubs_raise_not_implemented() -> None:
+def test_service_boundaries() -> None:
     session = make_session()
     sales_ref, order = make_sales_order_sample()
     ticket = make_ticket_sample(sales_ref)
@@ -692,12 +692,9 @@ def test_all_service_stubs_raise_not_implemented() -> None:
         read_order_snapshot(session, "sales", 1)
     with pytest.raises(NotImplementedError):
         lookup_order(session, "SO001", "order_code")
-    with pytest.raises(NotImplementedError):
-        get_policy(session, sales_ref, "defect", order.purchased_at)
-    with pytest.raises(NotImplementedError):
-        check_eligibility(ticket, order, policy, UTC_NOW)
-    with pytest.raises(NotImplementedError):
-        calculate_refund(ticket, order, policy, eligibility)
+    assert get_policy(session, sales_ref, "defect", order.purchased_at).missing_data
+    assert check_eligibility(ticket, order, policy, UTC_NOW).criteria
+    assert calculate_refund(ticket, order, policy, eligibility).blocked_reason == "stale_context"
     with pytest.raises(NotImplementedError):
         reserve_quantity(session, ticket.ticket_id, ticket.version, sales_ref, 1)
     with pytest.raises(NotImplementedError):

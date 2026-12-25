@@ -4,7 +4,7 @@
 
 **Đọc trước · [Impossible vận hành như thế nào?](docs/overview.md)** Theo dõi một yêu cầu trả chuột từ website GocSetUp đến khi kế toán xác nhận chi 400.000đ. Xem các màn hình, vai trò, tình huống ngoại lệ và phần thiết kế tương ứng.
 
-**Hiện trạng.** Addon `refund_agent` có hợp đồng dịch vụ, sáu nhóm quyền và menu gốc. Màn hình Ticket và các thao tác nghiệp vụ sẽ được bổ sung sau. Odoo có thể ẩn menu gốc khi chưa có màn hình con.
+**Hiện trạng.** Addon `refund_agent` có quản lý phiên bản chính sách, nhập bản mẫu và xem lịch sử đánh giá. [Hướng dẫn Q02–Q10](docs/refund-implementation.md) mô tả cách thử và phần chờ tích hợp Ticket, nguồn thu, kho và chi mô phỏng. Xem [đối chiếu 40 tình huống](docs/q05-comparison.md).
 
 ## Chạy Odoo 19 cục bộ
 

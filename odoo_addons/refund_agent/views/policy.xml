@@ -1,0 +1,107 @@
+<odoo>
+    <record id="policy_list" model="ir.ui.view">
+        <field name="name">refund.policy.list</field>
+        <field name="model">refund.policy</field>
+        <field name="arch" type="xml">
+            <list decoration-muted="state == 'stopped'">
+                <field name="code" string="Mã bộ"/>
+                <field name="name" string="Chính sách"/>
+                <field name="version" string="Phiên bản"/>
+                <field name="effective_from" string="Từ ngày"/>
+                <field name="effective_to" string="Đến trước"/>
+                <field name="channel" string="Kênh"/>
+                <field name="company_id" string="Công ty"/>
+                <field name="state" string="Trạng thái" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="policy_form" model="ir.ui.view">
+        <field name="name">refund.policy.form</field>
+        <field name="model">refund.policy</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_approve" type="object" string="Duyệt" class="btn-primary"
+                            groups="refund_agent.group_refund_admin" invisible="state != 'draft'"
+                            confirm="Sau khi duyệt không thể sửa nội dung. Tiếp tục?"/>
+                    <button name="action_stop" type="object" string="Ngừng áp dụng"
+                            groups="refund_agent.group_refund_admin" invisible="state != 'approved'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name" string="Tên chính sách" readonly="state != 'draft'"/>
+                            <field name="code" string="Mã bộ" readonly="state != 'draft'"/>
+                            <field name="version" string="Phiên bản" readonly="state != 'draft'"/>
+                            <field name="company_id" string="Công ty" readonly="state != 'draft'"/>
+                            <field name="channel" string="Kênh bán" readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="effective_from" string="Từ ngày" readonly="state != 'draft'"/>
+                            <field name="effective_to" string="Đến trước" readonly="state != 'draft'"/>
+                            <field name="product_id" string="Sản phẩm" readonly="state != 'draft'"/>
+                            <field name="category_id" string="Danh mục" readonly="state != 'draft'"/>
+                            <field name="approved_by" string="Người duyệt" readonly="1"/>
+                            <field name="stopped_at" string="Ngừng lúc" readonly="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Điều khoản">
+                            <field name="clauses" readonly="state != 'draft'">
+                                <list editable="bottom">
+                                    <field name="code" string="Mã"/>
+                                    <field name="summary" string="Nội dung"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Tham số">
+                            <group>
+                                <group>
+                                    <field name="refund_days" readonly="state != 'draft'"/>
+                                    <field name="exchange_days" readonly="state != 'draft'"/>
+                                    <field name="retention" readonly="state != 'draft'"/>
+                                    <field name="separate_roles" readonly="state != 'draft'"/>
+                                </group>
+                                <group>
+                                    <field name="opened_pct" readonly="state != 'draft'"/>
+                                    <field name="box_pct" readonly="state != 'draft'"/>
+                                    <field name="accessory_pct" readonly="state != 'draft'"/>
+                                    <field name="voucher_mode" readonly="state != 'draft'"/>
+                                </group>
+                            </group>
+                            <field name="parameters" readonly="state != 'draft'"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="policy_action" model="ir.actions.act_window">
+        <field name="name">Chính sách hoàn tiền</field>
+        <field name="res_model">refund.policy</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="policy_import_form" model="ir.ui.view">
+        <field name="name">refund.policy.import.form</field>
+        <field name="model">refund.policy.import</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="code" string="Mã bộ" placeholder="GOCSETUP-V1"/>
+                    <field name="document" string="Dữ liệu" placeholder="Dán nội dung sample-policies.json"/>
+                </group>
+                <footer>
+                    <button name="action_import" type="object" string="Tạo bản nháp" class="btn-primary"/>
+                    <button special="cancel" string="Hủy"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="policy_import_action" model="ir.actions.act_window">
+        <field name="name">Nhập chính sách mẫu</field>
+        <field name="res_model">refund.policy.import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>
