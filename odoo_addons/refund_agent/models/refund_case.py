@@ -357,6 +357,10 @@ class RefundCase(models.Model):
         if "version" in vals and not self.env.context.get("refund_internal_version_bump"):
             raise UserError("Không được sửa trực tiếp phiên bản dữ liệu Ticket.")
 
+        # Ghi cả khách và căn cứ trong một lần lưu trên form, chỉ tăng phiên bản một lần.
+        if "verified_partner_id" in vals:
+            vals = dict(vals)
+            vals["partner_id"] = vals.pop("verified_partner_id")
         # Xác minh chỉ áp dụng cho khách đã đối chiếu. Không chuyển sang khách khác.
         if "partner_id" in vals and not {"verified_at", "verified_by_id", "verification_method"} <= vals.keys():
             changed = self.filtered(lambda case: case.partner_id.id != vals["partner_id"])

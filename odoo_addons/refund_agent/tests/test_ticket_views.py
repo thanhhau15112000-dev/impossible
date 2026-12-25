@@ -202,6 +202,18 @@ class TestTicketViews(TransactionCase):
             f"Dòng đơn Sales: dòng số {first.id} → dòng số {second.id}",
         )
 
+    def test_form_saves_customer_and_verification_together(self) -> None:
+        case = self._create(self.sale.order_line[0])
+        case.write({
+            "verified_partner_id": self.customer.id,
+            "verification_method": "invoice",
+            "verified_by_id": self.env.uid,
+            "verified_at": fields.Datetime.now(),
+        })
+        self.assertEqual(case.partner_id, self.customer)
+        self.assertEqual(case.customer_display, "Nguyễn Bí Mật")
+        self.assertEqual(case.version, 2)
+
     def test_verified_walk_in_customer(self) -> None:
         """Đã xác minh nhưng đơn không lưu khách thì ghi Khách lẻ."""
         case = self._create(self.sale.order_line[0])
@@ -215,11 +227,12 @@ class TestTicketViews(TransactionCase):
         case.line_ids.write({"reason_code": "wrong_item"})
         case.refund_method = "cash"
         case._transition_state("draft", "verified")
-        shown = {event.event_label: event.summary for event in case.event_ids}
-        self.assertEqual(shown["Sửa dòng yêu cầu"], "Lý do hoàn: Hỏng / lỗi → Giao sai")
-        self.assertEqual(shown["Sửa thông tin"], "Phương thức hoàn: trống → Tiền mặt")
-        self.assertEqual(shown["Chuyển trạng thái"], "Trạng thái: Nháp tiếp nhận → Đã xác minh")
-        self.assertIn("SL yêu cầu: 1", shown["Tạo Ticket"])
+        # Xác minh và đổi phương thức hoàn đều ghi sự kiện "Sửa thông tin".
+        shown = [(event.event_label, event.summary) for event in case.event_ids]
+        self.assertIn(("Sửa dòng yêu cầu", "Lý do hoàn: Hỏng / lỗi → Giao sai"), shown)
+        self.assertIn(("Sửa thông tin", "Phương thức hoàn: trống → Tiền mặt"), shown)
+        self.assertIn(("Chuyển trạng thái", "Trạng thái: Nháp tiếp nhận → Đã xác minh"), shown)
+        self.assertTrue(any("SL yêu cầu: 1" in text for label, text in shown if label == "Tạo Ticket"))
 
     def test_history_shows_lists(self) -> None:
         """Bằng chứng có nhiều ảnh (T08) thì lịch sử liệt kê từng ảnh, không báo lỗi."""
