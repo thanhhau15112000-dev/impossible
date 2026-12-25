@@ -6,7 +6,7 @@ Retail Refund Agent là module `refund_agent` chạy trên Odoo 19 Community, c�
 
 ## Người dùng
 
-Người dùng chính là **nhân viên chăm sóc khách hàng và nhân viên quầy**. Ngoài ra còn có **nhân viên kho** kiểm hàng trả, **người duyệt** xét phương án hoàn, **kế toán** xác nhận chứng từ chi, và **khách hàng** gửi yêu cầu, xác nhận phương án trên cổng khách hàng của Odoo.
+Người dùng chính là **nhân viên chăm sóc khách hàng và nhân viên quầy**. Ngoài ra còn có **nhân viên kho** kiểm hàng trả, **trưởng ca và quản lý** xét phương án hoàn theo ngưỡng của cửa hàng, **kế toán** xác nhận chứng từ chi, và **khách hàng** gửi yêu cầu, xác nhận phương án trên cổng khách hàng của Odoo.
 
 ## Vấn đề
 

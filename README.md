@@ -36,7 +36,7 @@ flowchart LR
 3. **Phân loại.** Chọn một trong năm hướng: hoàn tiền, đổi hàng, bảo hành hoặc sửa chữa, tư vấn, chuyển nhân viên.
 4. **Kiểm hàng.** Kho ghi số thực nhận, serial, phụ kiện và tình trạng.
 5. **Đề xuất.** Python tính số tiền theo chính sách có hiệu lực lúc mua, agent giải thích kèm nguồn.
-6. **Duyệt.** Khách xác nhận phương án, sau đó người có quyền duyệt. Mọi khoản hoàn đều do con người duyệt.
+6. **Duyệt.** Khách xác nhận phương án, sau đó trưởng ca hoặc quản lý duyệt theo ngưỡng của cửa hàng. Mọi khoản hoàn đều do con người duyệt.
 7. **Thực hiện.** Người có quyền xác nhận một chứng từ chi mô phỏng. Ticket đóng khi hết nghĩa vụ về hàng và tiền.
 
 Chi tiết: [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md).

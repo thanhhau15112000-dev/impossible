@@ -15,7 +15,7 @@ Không dùng `data/mau/refund_cases_expected.csv` làm kết quả chuẩn. File
 1. **Tiếp nhận.** Tìm đơn, xác minh khách, chọn đúng dòng chuột và lập Ticket.
 2. **Kiểm hàng.** Kho xác nhận đã nhận một chuột và ghi kết quả kiểm lỗi.
 3. **Tính tiền.** Odoo tính 400.000đ. Agent giải thích từng khoản và dẫn nguồn.
-4. **Xác nhận và duyệt.** Khách xác nhận số tiền và phương thức. Người có quyền duyệt đúng phương án đó.
+4. **Xác nhận và duyệt.** Khách xác nhận số tiền và phương thức. Trưởng ca duyệt đúng phương án đó, vì 400.000đ dưới ngưỡng 5.000.000đ của GocSetUp.
 5. **Chi mô phỏng.** Người xác nhận chi ghi nhận kết quả. Kiểm tra chỉ có một chứng từ 400.000đ, dòng laptop không đổi và chuột không còn số lượng để trả.
 
 Bản demo cuối còn cho agent chuẩn bị Ticket nháp ở bước 1 và lập phiếu nhận trả ở bước 2, sau khi người có quyền xác nhận. Hai thao tác này làm ở Sprint 3.
@@ -34,6 +34,18 @@ Bản demo cuối còn cho agent chuẩn bị Ticket nháp ở bước 1 và l�
 | Tích hợp | P1-01 đến P1-04 | GHN và kho, ảnh và video, xác nhận của khách, bàn giao |
 
 Pytest trên `staging` đã mô tả các ca P0-01 đến P0-14 và P1-01 đến P1-04, nhưng đang bị bỏ qua vì chưa có phần nối với ứng dụng (`tests/refund_driver.py`). P0-15 đến P0-17 phải kiểm trên Odoo. Tính đến 25/12/2026, chưa ca nào trong 21 ca được ghi nhận là đạt.
+
+### Ca bổ sung về hủy, giữ chi và phân quyền
+
+[PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15) thêm 28 ca K01–K28, đều chưa chạy. Các ca cần thử trước:
+
+| Ca | Kiểm gì |
+|---|---|
+| K05, K06 | Khách xin hủy thì màn hình cũ của trưởng ca và kế toán không duyệt, không chi được |
+| K07 | Khách hủy và kế toán chi gần cùng lúc, thử cả hai thứ tự |
+| K09, K10 | Mất phản hồi khi chi rồi khách xin hủy, không có lần chi thứ hai |
+| K11 | Khách rút yêu cầu hủy, vẫn chặn chi tới khi quản lý gỡ giữ |
+| K21 | Cấp duyệt tại đúng ngưỡng 5.000.000đ và tách người duyệt, người chi |
 
 ## Ai kiểm gì
 
