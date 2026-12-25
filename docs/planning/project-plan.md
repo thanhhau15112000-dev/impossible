@@ -28,7 +28,7 @@ Tính đến 25/12, trong 21 việc chính có 6 việc đã xong, 10 việc đa
 | Tân | Ngăn trả trùng sản phẩm ([ITCP-94](https://thanhtanto1208.atlassian.net/browse/ITCP-94)) và trùng serial ([ITCP-210](https://thanhtanto1208.atlassian.net/browse/ITCP-210)) | 04/01 |
 | Quỳnh | Biểu mẫu cấu hình chính sách ([ITCP-211](https://thanhtanto1208.atlassian.net/browse/ITCP-211)), công cụ tra chính sách cho agent ([ITCP-215](https://thanhtanto1208.atlassian.net/browse/ITCP-215)) | 31/12 |
 | Quỳnh | Xét điều kiện và tính tiền hoàn ([ITCP-159](https://thanhtanto1208.atlassian.net/browse/ITCP-159)), phân loại hướng xử lý ([ITCP-163](https://thanhtanto1208.atlassian.net/browse/ITCP-163)), công cụ đọc số tiền hoàn cho agent ([ITCP-216](https://thanhtanto1208.atlassian.net/browse/ITCP-216)) | 03/01 |
-| Quỳnh | Khách xác nhận khoản hoàn ([ITCP-96](https://thanhtanto1208.atlassian.net/browse/ITCP-96)), quản lý duyệt hoặc từ chối ([ITCP-212](https://thanhtanto1208.atlassian.net/browse/ITCP-212)) | 06/01 |
+| Quỳnh | Khách xác nhận khoản hoàn ([ITCP-96](https://thanhtanto1208.atlassian.net/browse/ITCP-96)), trưởng ca hoặc quản lý duyệt, từ chối ([ITCP-212](https://thanhtanto1208.atlassian.net/browse/ITCP-212)) | 06/01 |
 | Phong | Ảnh và video làm bằng chứng ([ITCP-158](https://thanhtanto1208.atlassian.net/browse/ITCP-158)), thống kê yêu cầu trả hàng ([ITCP-103](https://thanhtanto1208.atlassian.net/browse/ITCP-103)) | 04–05/01 |
 | Phong | Nghiệm thu toàn bộ quy trình ([ITCP-100](https://thanhtanto1208.atlassian.net/browse/ITCP-100)) | 08/01 |
 
