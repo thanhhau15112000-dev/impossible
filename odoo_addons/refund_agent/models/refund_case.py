@@ -510,8 +510,12 @@ class RefundCase(models.Model):
         line = self.line_id
         if not line:
             return "Ticket chưa gắn với dòng nào của đơn gốc."
+        if new_state in ("verified", "waiting_return") and not (
+            (self.verification_method or "").strip() and self.verified_by_id and self.verified_at
+        ):
+            return "Cần ghi cách xác minh, người xác minh và thời điểm xác minh."
         if new_state == "inspected":
-            if line.inspection_state == "not_inspected" or not line.condition_code:
+            if line.inspection_state == "not_inspected" or not (line.condition_code or "").strip():
                 return "Kho chưa ghi kết quả và tình trạng kiểm hàng."
             # Thực nhận 0 vẫn hợp lệ, ví dụ kiện rỗng. Chưa kiểm thì đã chặn ở trên.
             if not 0 <= line.eligible_qty <= line.received_qty:
@@ -525,6 +529,8 @@ class RefundCase(models.Model):
                 return "Kho chưa phát hiện lỗi, cần thêm bằng chứng hoặc kiểm tra lại."
             if line.inspection_state != "inspected":
                 return "Chưa kiểm hàng xong nên chưa đề xuất hoàn tiền được."
+            if not (line.condition_code or "").strip():
+                return "Kho chưa ghi tình trạng thực tế sau khi kiểm hàng."
             if line.eligible_qty <= 0:
                 return "Không có sản phẩm nào đủ điều kiện hoàn."
             if line.eligible_qty > min(line.received_qty, line.requested_qty):

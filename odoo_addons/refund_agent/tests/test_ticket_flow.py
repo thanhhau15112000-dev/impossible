@@ -46,6 +46,9 @@ class TestTicketFlow(TransactionCase):
 
     def _create(self, **values: Any) -> Any:
         return self.env["refund.case"].with_user(self.users["intake"]).create({
+            "verification_method": "invoice",
+            "verified_by_id": self.users["intake"].id,
+            "verified_at": fields.Datetime.now(),
             "line_vals": {
                 "sale_line_id": self.sale_line.id, "requested_qty": 1, "reason_code": "damaged",
             },
@@ -237,6 +240,32 @@ class TestTicketFlow(TransactionCase):
             self._move("intake", "cancelled", "  ")
         self.assertEqual(self.case.state, "draft")
 
+    def test_verification_requires_method_actor_and_time(self) -> None:
+        for field, value in (
+            ("verification_method", "  "), ("verified_by_id", False), ("verified_at", False),
+        ):
+            with self.subTest(field=field):
+                self.case = self._create(**{field: value})
+                with self.assertRaisesRegex(UserError, "cách xác minh"):
+                    self._move("intake", "verified")
+                self.assertEqual(self.case.state, "draft")
+                self.assertEqual(self.case.version, 1)
+
+    def test_removed_condition_blocks_proposal_through_payout(self) -> None:
+        for state, role, target in (
+            ("inspected", "intake", "waiting_confirm"),
+            ("waiting_confirm", "intake", "waiting_approval"),
+            ("waiting_approval", "approval", "approved"),
+            ("approved", "payout", "paid"),
+        ):
+            with self.subTest(state=state):
+                self.case = self._create()
+                self._go_to(state)
+                self._inspect(condition_code=False)
+                with self.assertRaisesRegex(UserError, "tình trạng thực tế"):
+                    self._move(role, target)
+                self.assertEqual(self.case.state, state)
+
     def test_inspection_must_be_complete(self) -> None:
         """Kho chưa ghi đủ kết quả thì chưa sang Đã kiểm hàng."""
         self._go_to("waiting_return")
@@ -395,6 +424,9 @@ class TestTwoSessions(BaseCase):
             env = api.Environment(cr, SUPERUSER_ID, {})
             line = _create_order_line(env)
             case = env["refund.case"].create({
+                "verification_method": "invoice",
+                "verified_by_id": env.uid,
+                "verified_at": fields.Datetime.now(),
                 "line_vals": {"sale_line_id": line.id, "requested_qty": 1},
             })
             self.case_id = case.id
