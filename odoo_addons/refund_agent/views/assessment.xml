@@ -45,37 +45,4 @@
         <field name="res_model">refund.assessment</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_assessment" parent="menu_refund_root" name="Lịch sử đánh giá"
-              action="assessment_action" sequence="20"/>
-    <record id="case_assessment_form" model="ir.ui.view">
-        <field name="name">refund.case.assessment.form</field>
-        <field name="model">refund.case</field>
-        <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
-        <field name="arch" type="xml">
-            <xpath expr="//sheet/notebook" position="inside">
-                <page string="Tính tiền hoàn" name="assessment"
-                      groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
-                    <group>
-                        <group string="Bồi thường">
-                            <field name="extra_refund" readonly="state != 'inspected'"/>
-                            <field name="extra_refund_reason" readonly="state != 'inspected'"
-                                   required="extra_refund > 0"/>
-                        </group>
-                        <group string="Đánh giá hiện tại">
-                            <field name="assessment_route"/>
-                            <field name="assessment_amount"/>
-                        </group>
-                    </group>
-                    <field name="assessment_details" nolabel="1"/>
-                    <button name="action_calculate_refund" type="object" string="Tính tiền hoàn"
-                            class="btn-primary" groups="refund_agent.group_refund_intake"
-                            invisible="state != 'inspected' or current_assessment_id"/>
-                    <button name="action_calculate_refund" type="object" string="Tính lại"
-                            class="btn-primary" groups="refund_agent.group_refund_intake"
-                            invisible="state != 'inspected' or not current_assessment_id"/>
-                    <button name="action_assessment_history" type="object" string="Lịch sử đánh giá"/>
-                </page>
-            </xpath>
-        </field>
-    </record>
 </odoo>

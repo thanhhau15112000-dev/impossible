@@ -1,6 +1,5 @@
 """Khung chữ ký hàm cho các dịch vụ hoàn tiền (H01).
 
-Các điểm tích hợp chưa triển khai báo ``NotImplementedError``.
 Chi tiết chủ sở hữu, quyền đọc/ghi và xử lý lỗi xem tại ``docs/contracts.md``.
 """
 

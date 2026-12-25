@@ -6,4 +6,10 @@
               action="action_refund_case"
               sequence="10"
               groups="group_refund_intake,group_refund_inspection,group_refund_approval,group_refund_payout,group_refund_admin,group_refund_report"/>
+    <menuitem id="menu_policy" parent="menu_refund_root" name="Chính sách"
+              action="policy_action" sequence="10"/>
+    <menuitem id="menu_policy_import" parent="menu_refund_root" name="Nhập mẫu"
+              groups="group_refund_admin" action="policy_import_action" sequence="12"/>
+    <menuitem id="menu_assessment" parent="menu_refund_root" name="Lịch sử đánh giá"
+              action="assessment_action" sequence="20"/>
 </odoo>

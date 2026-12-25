@@ -53,14 +53,6 @@
                             <field name="verification_ref"/>
                         </group>
                     </group>
-                    <group string="Đánh giá và giữ chi" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
-                        <field name="current_assessment_id"/>
-                        <field name="approved_assessment_id"/>
-                        <field name="refund_approver_id"/>
-                        <field name="previously_approved"/>
-                        <field name="cancel_hold"/>
-                        <field name="cancel_version"/>
-                    </group>
                     <notebook>
                         <page string="Dòng yêu cầu &amp; Kiểm hàng" name="request_line">
                             <field name="line_ids" mode="list,form">
@@ -123,5 +115,47 @@
         <field name="name">Ticket hoàn tiền</field>
         <field name="res_model">refund.case</field>
         <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="case_assessment_form" model="ir.ui.view">
+        <field name="name">refund.case.assessment.form</field>
+        <field name="model">refund.case</field>
+        <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/notebook" position="before">
+                    <group string="Đánh giá và giữ chi" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
+                        <field name="current_assessment_id"/>
+                        <field name="approved_assessment_id"/>
+                        <field name="refund_approver_id"/>
+                        <field name="previously_approved"/>
+                        <field name="cancel_hold"/>
+                        <field name="cancel_version"/>
+                    </group>
+            </xpath>
+            <xpath expr="//sheet/notebook" position="inside">
+                <page string="Tính tiền hoàn" name="assessment"
+                      groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
+                    <group>
+                        <group string="Bồi thường">
+                            <field name="extra_refund" readonly="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id"/>
+                            <field name="extra_refund_reason" readonly="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id"
+                                   required="extra_refund > 0"/>
+                        </group>
+                        <group string="Đánh giá hiện tại">
+                            <field name="assessment_route"/>
+                            <field name="assessment_amount"/>
+                        </group>
+                    </group>
+                    <field name="assessment_details" nolabel="1"/>
+                    <button name="action_calculate_refund" type="object" string="Tính tiền hoàn"
+                            class="btn-primary" groups="refund_agent.group_refund_intake"
+                            invisible="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id or current_assessment_id"/>
+                    <button name="action_calculate_refund" type="object" string="Tính lại"
+                            class="btn-primary" groups="refund_agent.group_refund_intake"
+                            invisible="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id or not current_assessment_id"/>
+                    <button name="action_assessment_history" type="object" string="Lịch sử đánh giá"/>
+                </page>
+            </xpath>
+        </field>
     </record>
 </odoo>

@@ -5,19 +5,15 @@ from dataclasses import replace
 from datetime import UTC
 from typing import Any, Callable
 
-from odoo import Command, api, fields, models
-from odoo.exceptions import AccessError, UserError, ValidationError
-
 from ..services import (
     InspectionResult, OrderLineRef, OrderSnapshot, RefundServiceError, TicketSnapshot,
     read_order_snapshot,
 )
 from ..services.settlement import SettlementState
 
-DECISION_FIELDS = frozenset(
-    {"current_assessment_id", "approved_assessment_id", "cancel_hold", "cancel_version",
-     "previously_approved", "refund_approver_id"}
-)
+from odoo import exceptions
+from odoo import Command, api, fields, models
+from odoo.exceptions import UserError, ValidationError
 
 TICKET_STATES: list[tuple[str, str]] = [
     ("draft", "Nháp tiếp nhận"),
@@ -48,6 +44,11 @@ CASE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
     }
 )
 
+
+DECISION_FIELDS = frozenset(
+    {"current_assessment_id", "approved_assessment_id", "cancel_hold", "cancel_version",
+     "previously_approved", "refund_approver_id"}
+)
 
 def serialize_event_value(value: Any) -> Any:
     """Chuyển đổi giá trị trường Odoo thành dạng JSON-safe để ghi vào refund.event."""
@@ -304,7 +305,7 @@ class RefundCase(models.Model):
             if not self.env.su and any(
                 key in raw_vals or f"default_{key}" in self.env.context for key in DECISION_FIELDS
             ):
-                raise AccessError("Không được tự đặt kết quả đánh giá hoặc giữ chi.")
+                raise exceptions.AccessError("Không được tự đặt kết quả đánh giá hoặc giữ chi.")
             if any(raw_vals.get(k) or self.env.context.get(f"default_{k}")
                    for k in ("extra_refund", "extra_refund_reason")):
                 raise ValidationError("Chỉ nhập bồi thường sau khi kiểm hàng.")
@@ -356,17 +357,22 @@ class RefundCase(models.Model):
         return records
 
     def write(self, vals: dict[str, Any]) -> bool:
-        if {"extra_refund", "extra_refund_reason"}.intersection(vals):
-            if not self.env.user.has_group("refund_agent.group_refund_intake"):
-                raise AccessError("Chỉ nhân viên tiếp nhận được nhập bồi thường.")
-            if any(case.state != "inspected" for case in self):
-                raise UserError("Chỉ sửa bồi thường khi Ticket ở bước đã kiểm hàng.")
-        if not self.env.su and DECISION_FIELDS.intersection(vals):
-            raise AccessError("Không được sửa trực tiếp kết quả đánh giá hoặc giữ chi.")
         if "state" in vals and not self.env.context.get("refund_allow_state_write"):
             raise UserError("Không được sửa trực tiếp trạng thái Ticket; hãy dùng hàm chuyển trạng thái.")
         if "version" in vals and not self.env.context.get("refund_internal_version_bump"):
             raise UserError("Không được sửa trực tiếp phiên bản dữ liệu Ticket.")
+        if {"extra_refund", "extra_refund_reason"}.intersection(vals):
+            if not self.env.user.has_group("refund_agent.group_refund_intake"):
+                raise exceptions.AccessError("Chỉ nhân viên tiếp nhận được nhập bồi thường.")
+            self.check_access("write")
+            for case in self.sorted("id"):
+                case._lock_decision()
+                if case.cancel_hold == "requested" or case.approved_assessment_id:
+                    raise UserError("Không chỉnh bồi thường khi đang xét hủy hoặc đã duyệt.")
+            if any(case.state != "inspected" for case in self):
+                raise UserError("Chỉ sửa bồi thường khi Ticket ở bước đã kiểm hàng.")
+        if not self.env.su and DECISION_FIELDS.intersection(vals):
+            raise exceptions.AccessError("Không được sửa trực tiếp kết quả đánh giá hoặc giữ chi.")
 
         tracked_keys = CASE_VERSION_TRIGGER_FIELDS.intersection(vals.keys())
         if not tracked_keys or self.env.context.get("refund_creating_case"):
@@ -476,11 +482,11 @@ class RefundCase(models.Model):
         """Tính lại từ dữ liệu máy chủ. Không nhận số tiền hoàn từ giao diện."""
         self.ensure_one()
         if not self.env.user.has_group("refund_agent.group_refund_intake"):
-            raise AccessError("Chỉ nhân viên tiếp nhận được tính tiền hoàn.")
+            raise exceptions.AccessError("Chỉ nhân viên tiếp nhận được tính tiền hoàn.")
         self.check_access("write")
         self._lock_decision()
-        if self.state != "inspected" or self.cancel_hold == "requested":
-            raise UserError("Chỉ tính khi Ticket đã kiểm hàng và không đang xin hủy.")
+        if self.state != "inspected" or self.cancel_hold == "requested" or self.approved_assessment_id:
+            raise UserError("Chỉ tính khi Ticket đã kiểm hàng, chưa duyệt và không đang xin hủy.")
         if not (self.verified_at and self.verified_by_id and (self.verification_method or "").strip()):
             raise UserError("Cần xác minh chủ đơn trước khi tính tiền hoàn.")
         item = self.line_id
@@ -529,7 +535,7 @@ class RefundCase(models.Model):
             raise UserError("Không tìm thấy hồ sơ.")
         self.invalidate_recordset()
         if self.company_id != self.env.company:
-            raise AccessError("Sai công ty của hồ sơ.")
+            raise exceptions.AccessError("Sai công ty của hồ sơ.")
 
     def _check_payout_assessment(self, assessment_id: int, total: int) -> None:
         """T09 calls this under the Ticket lock before writing any payout."""
@@ -575,7 +581,7 @@ class RefundCase(models.Model):
             decision = "withdrawn_hold"
         elif action == "release":
             if not manager:
-                raise AccessError("Chỉ quản lý được gỡ giữ.")
+                raise exceptions.AccessError("Chỉ quản lý được gỡ giữ.")
             if not approved or approved != self.current_assessment_id or approved.id != confirmed_assessment_id:
                 raise UserError("Cần khách xác nhận và duyệt đúng bản mới.")
             after = state.release_hold(

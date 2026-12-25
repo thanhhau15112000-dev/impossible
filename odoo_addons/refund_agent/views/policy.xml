@@ -82,8 +82,6 @@
         <field name="res_model">refund.policy</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_policy" parent="menu_refund_root" name="Chính sách"
-              action="policy_action" sequence="10"/>
     <record id="policy_import_form" model="ir.ui.view">
         <field name="name">refund.policy.import.form</field>
         <field name="model">refund.policy.import</field>
@@ -106,6 +104,4 @@
         <field name="view_mode">form</field>
         <field name="target">new</field>
     </record>
-    <menuitem id="menu_policy_import" parent="menu_refund_root" name="Nhập mẫu"
-              groups="group_refund_admin" action="policy_import_action" sequence="12"/>
 </odoo>

@@ -158,6 +158,13 @@ class TestPolicy(TransactionCase):
             read.assert_called_once_with(self.ref)
             first = case.current_assessment_id
             self.assertEqual(case.assessment_amount, "400,000đ")
+            case.sudo().write({"cancel_hold": "requested", "cancel_version": case.version})
+            with self.assertRaises(UserError):
+                case.write({"extra_refund": 200000, "extra_refund_reason": "Giao trễ"})
+            with self.assertRaises(UserError):
+                case.action_calculate_refund()
+            self.assertEqual(case.current_assessment_id, first)
+            case.sudo().write({"cancel_hold": "none", "cancel_version": 0})
             case.write({"extra_refund": 200000, "extra_refund_reason": "Giao trễ"})
             self.assertFalse(case.current_assessment_id)
             case.action_calculate_refund()
