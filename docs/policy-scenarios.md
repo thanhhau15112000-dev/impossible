@@ -6,8 +6,16 @@
 
 ## Đối chiếu trước khi nghiệm thu
 
-- #21 · ITCP-234 (đề xuất). Thử 4.999.999đ và 5.000.000đ ở GocSetUp, 1.999.999đ và 2.000.000đ ở TechMart. Trưởng ca chỉ duyệt dưới ngưỡng khi không có ngoại lệ. Bồi thường dù chỉ 1đ cần quản lý.
-- #22 · ITCP-163 (đề xuất). Hàng lỗi ngày 10 được xét đổi ở GocSetUp và xét hoàn ở TechMart. Giữ quyền chọn của khách nếu có nhiều hướng hợp lệ.
+[SRS đang review ở PR #33](https://github.com/thanhhau15112000-dev/impossible/pull/33) mô tả cấp duyệt tại FR7, BR13 và thứ tự xét quyền lợi tại FR12. Dùng các ví dụ dưới đây để thử bản demo. Chỉ đưa phần còn mở vào tiêu chí nghiệm thu chính thức sau khi nhóm ghi quyết định trên issue và đồng bộ Jira với SRS.
+
+| Phạm vi | Điều đã có thể kiểm tra | Phần chờ xác nhận |
+|---|---|---|
+| [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21) · [ITCP-234](https://thanhtanto1208.atlassian.net/browse/ITCP-234) | Chỉ duyệt đúng phương án khách đã xác nhận. Chặn người thiếu quyền, kể cả gọi trực tiếp. Từ chối phải có lý do. Lưu người và thời điểm. | Đối chiếu FR7, BR13 với hạn mức từng cửa hàng. Thử Trưởng ca duyệt 4.999.999đ ở GocSetUp và 1.999.999đ ở TechMart khi không có ngoại lệ. Từ đúng 5.000.000đ và 2.000.000đ tương ứng, có ngoại lệ vượt quyền hoặc bồi thường dù chỉ 1đ thì trình Quản lý. |
+| [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22) · [ITCP-163](https://thanhtanto1208.atlassian.net/browse/ITCP-163) | Dùng hạn lúc mua. Hết hạn hoàn thì kiểm tra quyền lợi còn lại. Thiếu dữ liệu hoặc lời khách khác kết luận kho thì chờ xác minh. | Tách riêng ca còn cả quyền đổi và bảo hành. Theo FR12, gợi ý đổi trước, khách chọn khi nhiều hướng hợp lệ. Thử hàng lỗi ngày 10 tại GocSetUp (đổi) và TechMart (hoàn). Ngày 40, GocSetUp xét bảo hành nếu còn hạn, TechMart vẫn xét đổi. |
+| [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24) · [ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171) | Mỗi dòng đơn khớp đúng một chính sách tại ngày mua. Không khớp hoặc trùng thì dừng xác minh. | [Nạp hai mẫu ở hai công ty](design/sample-policies-and-cases.md) trên cùng Odoo, giữ ngày hiệu lực gốc. Thử từng công ty và ca cố tình nạp trùng trước khi chốt cách nạp. |
+
+**Cần chạy trên Ticket thật** và ghi bằng chứng tại [#28](https://github.com/thanhhau15112000-dev/impossible/issues/28) cho hai tình huống sau.
+
 - #23 · ITCP-171. Từ chối khi kho giữ hàng, thử tạo hồ sơ trùng sê-ri phải bị chặn. Bàn giao và xử lý hết nghĩa vụ khi chưa chi, đóng hai lần chỉ giải phóng một lần. Đóng sau chi không phục hồi quyền hoàn.
 - #27 · Giữ riêng lời khách và kết luận kho. Nếu một bên báo lỗi và bên kia báo giao sai, hoặc khách đổi ý nhưng kho thấy lỗi hay giao sai, nhân viên xác minh và đánh giá lại. Chưa xác minh thì chặn tính phí, đề xuất tiền và dùng phương án cũ. Chưa tái hiện lỗi theo D11c thì giữ hồ sơ mở.
 
