@@ -53,7 +53,7 @@ class RefundAssessment(models.Model):
     evidence = fields.Json(required=True, groups="refund_agent.group_refund_approval")
 
     @api.model
-    def _record_from_snapshots(self, ticket, order, cash_balance=None):
+    def _record_from_snapshots(self, ticket, order, cash_balance=None, *, extra_reason=None):
         """Caller checks case access and locks the current Ticket before passing snapshots."""
         self.check_access("read")
         if not any(
@@ -92,10 +92,20 @@ class RefundAssessment(models.Model):
             "eligibility": asdict(eligibility),
             "calculation": asdict(result),
             "settlement": asdict(settlement),
+            "extra_reason": extra_reason,
             "user_id": self.env.uid,
         }
         details = [f"{item.clause_ref} · {item.reason}" for item in eligibility.criteria]
+        if result.refund_amount is not None:
+            base = result.refund_amount + sum(value for _, value in result.deductions)
+            details.insert(0, f"Tiền hàng sau ưu đãi trước khấu trừ: {base:,}đ")
         details += [f"{code} · Trừ {value:,}đ" for code, value in result.deductions]
+        if result.refund_amount is not None:
+            details.append(f"Hoàn hàng: {result.refund_amount:,}đ")
+        if ticket.extra_refund:
+            details.append(f"Bồi thường đề nghị: +{ticket.extra_refund:,}đ · {extra_reason or '—'}")
+        if settlement.total is not None:
+            details.append(f"Tổng khách nhận: {settlement.total:,}đ")
         details += list(result.warnings)
         if result.blocked_reason:
             details.append(f"Dừng · {result.blocked_reason}")
@@ -103,7 +113,7 @@ class RefundAssessment(models.Model):
             details.append(
                 "Trình quản lý" if settlement.approver == "manager" else "Trình trưởng ca"
             )
-        if settlement.warning:
+        if settlement.warning == "frequency":
             details.append("Cảnh báo tần suất hoàn")
         # No group has public create/write access. Only server-computed amounts enter this row.
         row = self.sudo().create(

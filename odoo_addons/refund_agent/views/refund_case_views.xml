@@ -53,6 +53,23 @@
                             <field name="verification_ref"/>
                         </group>
                     </group>
+                    <group string="Tiền hoàn" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
+                        <group groups="refund_agent.group_refund_intake">
+                            <field name="extra_refund" readonly="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id"/>
+                            <field name="extra_reason" required="extra_refund &gt; 0"
+                                   readonly="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id"/>
+                            <div colspan="2" invisible="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id">
+                                <button name="action_calculate_refund" type="object" string="Tính tiền hoàn"
+                                        class="btn-primary" invisible="refund_summary"/>
+                                <button name="action_calculate_refund" type="object" string="Tính lại"
+                                        class="btn-primary" invisible="not refund_summary"/>
+                            </div>
+                        </group>
+                        <group>
+                            <field name="refund_summary" nolabel="1" colspan="2" readonly="1"/>
+                            <button name="action_refund_history" type="object" string="Xem các lần tính" icon="fa-history"/>
+                        </group>
+                    </group>
                     <group string="Đánh giá và giữ chi" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
                         <field name="current_assessment_id"/>
                         <field name="approved_assessment_id"/>

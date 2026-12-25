@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 from datetime import UTC, datetime
 from dataclasses import replace
 
@@ -121,7 +122,7 @@ class TestPolicy(TransactionCase):
         with self.assertRaises(UserError):
             old.unlink()
 
-    def test_assessment_history(self):
+    def _inspected_case(self):
         policy = self.draft()
         policy.action_approve()
         ref = self.ref
@@ -150,6 +151,7 @@ class TestPolicy(TransactionCase):
         )
         case = self.env["refund.case"].with_user(self.reader).create({
             "intake_channel": "counter",
+            "requested_at": self.order.date_order,
             "line_vals": {"sale_line_id": ref.line_id, "requested_qty": 1, "reason_code": "damaged"},
         })
         case.write({
@@ -174,6 +176,46 @@ class TestPolicy(TransactionCase):
         # H04 ghi trạng thái bằng quyền nội bộ. T04 vẫn kiểm tra từng bước.
         case.with_env(self.env)._transition_state("waiting_return", "inspected")
         self.assertGreater(case.version, 1)
+        return policy, case, order
+
+    def test_calculate_on_ticket(self):
+        _, case, order = self._inspected_case()
+        staff = new_test_user(
+            self.env, login="q05_ui",
+            groups="sales_team.group_sale_manager,refund_agent.group_refund_intake",
+        )
+        case = case.with_user(staff)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            case.write({"extra_refund": -1})
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            case.write({"extra_refund": 1, "extra_reason": "   "})
+        with self.assertRaises(AccessError):
+            case.with_user(case.line_id.inspected_by_id).action_calculate_refund()
+        with patch.object(type(case), "_refund_order_snapshot", return_value=replace(
+            order, lines=(replace(order.lines[0], held_qty=1),)
+        )) as read:
+            case.action_calculate_refund()
+            read.assert_called_once_with(self.ref)
+            first = case.current_assessment_id
+            self.assertIn("Tổng khách nhận: 400,000đ", case.refund_summary)
+            case.write({"extra_refund": 200000, "extra_reason": "Giao chậm"})
+            self.assertIn("Cần tính lại", case.refund_summary)
+            case.action_calculate_refund()
+            self.assertNotEqual(case.current_assessment_id, first)
+            self.assertIn("Giao chậm", case.refund_summary)
+            self.assertIn("Tổng khách nhận: 600,000đ", case.refund_summary)
+            self.assertIn("Trình quản lý", case.refund_summary)
+            self.assertNotIn("Giao chậm", first.explanation)
+            domain = case.action_refund_history()["domain"]
+            self.assertEqual(self.env["refund.assessment"].search_count(domain), 2)
+            case._transition_state("inspected", "waiting_confirm")
+            with self.assertRaises(UserError):
+                case.action_calculate_refund()
+
+    def test_assessment_history(self):
+        policy, case, order = self._inspected_case()
+        company, partner, date = order.company_id, order.partner_id, order.purchased_at
+        ref, item = self.ref, case.line_id
         ticket = TicketSnapshot(
             case.id, case.name, company, partner, case.version, ref,
             item.requested_qty, item.received_qty, item.eligible_qty,

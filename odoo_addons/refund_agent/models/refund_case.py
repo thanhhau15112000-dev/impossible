@@ -4,6 +4,10 @@ import json
 from dataclasses import replace
 from typing import Any, Callable
 
+from datetime import UTC
+
+from ..services import refund_services
+from ..services.contracts import InspectionResult, OrderLineRef, RefundServiceError, TicketSnapshot
 from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -38,6 +42,8 @@ CASE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
         "verified_by_id",
         "verified_at",
         "verification_ref",
+        "extra_refund",
+        "extra_reason",
     }
 )
 
@@ -141,6 +147,87 @@ class RefundCase(models.Model):
         ],
         string="Phương thức hoàn",
     )
+    extra_refund = fields.Integer(string="Bồi thường thêm (đ)", default=0, copy=False)
+    extra_reason = fields.Char(string="Lý do bồi thường", copy=False)
+    refund_summary = fields.Text(string="Kết quả tính", compute="_compute_refund_summary")
+
+    @api.depends("current_assessment_id", "version")
+    def _compute_refund_summary(self):
+        for case in self:
+            row = case.current_assessment_id
+            previous = row or (case.id and self.env["refund.assessment"].search(
+                [("case_id", "=", case.id), ("company_id", "=", case.company_id.id)], limit=1
+            ))
+            case.refund_summary = (
+                row.explanation if row and row.case_version == case.version
+                else "Dữ liệu đã thay đổi. Cần tính lại." if previous else False
+            )
+
+    @api.constrains("extra_refund", "extra_reason")
+    def _check_extra_refund(self):
+        for case in self:
+            if case.extra_refund < 0:
+                raise ValidationError("Bồi thường không thể âm.")
+            if case.extra_refund and not (case.extra_reason or "").strip():
+                raise ValidationError("Cần nhập lý do bồi thường.")
+
+    def _refund_order_snapshot(self, ref):
+        if "refund.order.source" not in self.env:
+            raise UserError("Chưa kết nối nguồn đơn H05. Chưa thể xác định tiền thực thu.")
+        session = self.env["refund.order.source"]._session()
+        return refund_services.read_order_snapshot(session, ref.source, ref.order_id)
+
+    def action_calculate_refund(self) -> dict[str, str]:
+        """Tính trên dữ liệu của Ticket đang khóa, giữ nguyên các lần tính trước."""
+        self.ensure_one()
+        self.check_access("write")
+        if not self.env.user.has_group("refund_agent.group_refund_intake"):
+            raise AccessError("Chỉ nhân viên tiếp nhận được tính tiền.")
+        self._lock_decision()
+        if self.state != "inspected" or self.cancel_hold == "requested" or self.approved_assessment_id:
+            raise UserError("Chỉ tính khi đã kiểm hàng, chưa duyệt và không chờ xét hủy.")
+        self._check_extra_refund()
+        item = self.line_id
+        item.invalidate_recordset()
+        if not self.verified_at or not self.verified_by_id or not self.requested_at:
+            raise UserError("Cần xác minh chủ đơn trước khi tính.")
+        if item.inspection_state == "not_inspected" or not (item.condition_code or "").strip():
+            raise UserError("Kho cần ghi kết luận kiểm hàng.")
+        if item.missing_accessories or item.gift_evidence:
+            raise UserError("Cần xác minh số phụ kiện thiếu hoặc giá trị quà trước khi tính.")
+        sale = item.sale_line_id
+        line = sale or item.pos_line_id
+        ref = OrderLineRef("sales" if sale else "pos", line.order_id.id, line.id)
+        ticket = TicketSnapshot(
+            self.id, self.name, self.company_id.id, self.partner_id.id or None, self.version,
+            ref, item.requested_qty, item.received_qty, item.eligible_qty, item.reason_code, self.state,
+            refund_method=self.refund_method or None,
+            requested_at=self.requested_at.replace(tzinfo=UTC),
+            inspection=InspectionResult(item.inspection_state, item.condition_code),
+            # H05 tính Ticket đã kiểm vào tổng giữ. Chỉ cộng lại phần của chính Ticket này.
+            held_by_ticket=item.requested_qty,
+            missing_box=item.box_missing, extra_refund=self.extra_refund,
+            activated={"activated": True, "not_activated": False}.get(item.activation_status),
+            logged_out={"logged_out": True, "not_logged_out": False}.get(item.account_logout_status),
+        )
+        try:
+            order = self._refund_order_snapshot(ref)
+            row = self.env["refund.assessment"]._record_from_snapshots(
+                ticket, order, extra_reason=self.extra_reason if self.extra_refund else None
+            )
+        except RefundServiceError as exc:
+            raise UserError(str(exc)) from exc
+        row._attach_to_case(self)
+        return {"type": "ir.actions.client", "tag": "reload"}
+
+    def action_refund_history(self) -> dict:
+        self.ensure_one()
+        self.check_access("read")
+        self.env["refund.assessment"].check_access("read")
+        action = self.env["ir.actions.actions"]._for_xml_id("refund_agent.assessment_action")
+        action["domain"] = [("case_id", "=", self.id), ("company_id", "=", self.company_id.id)]
+        return action
+
     verification_method = fields.Char(string="Cách xác minh")
     verified_by_id = fields.Many2one("res.users", string="Người xác minh")
     verified_at = fields.Datetime(string="Thời điểm xác minh (UTC)")
@@ -332,6 +419,14 @@ class RefundCase(models.Model):
         return records
 
     def write(self, vals: dict[str, Any]) -> bool:
+        if {"extra_refund", "extra_reason"}.intersection(vals):
+            self.check_access("write")
+            if not self.env.user.has_group("refund_agent.group_refund_intake"):
+                raise AccessError("Thiếu quyền nhập bồi thường.")
+            for case in self.sorted("id"):
+                case._lock_decision()
+                if case.state != "inspected" or case.cancel_hold == "requested" or case.approved_assessment_id:
+                    raise UserError("Không thể sửa bồi thường ở bước này.")
         if not self.env.su and DECISION_FIELDS.intersection(vals):
             raise AccessError("Không được sửa trực tiếp kết quả đánh giá hoặc giữ chi.")
         if "state" in vals and not self.env.context.get("refund_allow_state_write"):
