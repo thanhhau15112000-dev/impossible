@@ -12,7 +12,7 @@ Dự án đang ở Sprint 1 (16/12–27/12/2026). Code được gộp vào nhán
 | Phần (tính đến 25/12/2026) | Tình trạng |
 |---|---|
 | Khung addon `refund_agent`, sáu nhóm quyền, cửa hàng mẫu `gocsetup_demo` với 300 đơn, model Ticket và lịch sử | Đã gộp vào `staging` ([#13](https://github.com/thanhhau15112000-dev/impossible/pull/13), [#14](https://github.com/thanhhau15112000-dev/impossible/pull/14), [#17](https://github.com/thanhhau15112000-dev/impossible/pull/17), [#18](https://github.com/thanhhau15112000-dev/impossible/pull/18)) |
-| Chính sách, điều kiện và tiền hoàn ([#16](https://github.com/thanhhau15112000-dev/impossible/pull/16), [#34](https://github.com/thanhhau15112000-dev/impossible/pull/34)), tra cứu và lập Ticket ([#19](https://github.com/thanhhau15112000-dev/impossible/pull/19)), chuyển trạng thái ([#30](https://github.com/thanhhau15112000-dev/impossible/pull/30)), danh sách Ticket ([#31](https://github.com/thanhhau15112000-dev/impossible/pull/31)), đọc giao nhận và thực thu ([#32](https://github.com/thanhhau15112000-dev/impossible/pull/32)) | Đang chờ review |
+| Chính sách, điều kiện và tiền hoàn ([#16](https://github.com/thanhhau15112000-dev/impossible/pull/16)), tra cứu và lập Ticket ([#19](https://github.com/thanhhau15112000-dev/impossible/pull/19)), chuyển trạng thái ([#30](https://github.com/thanhhau15112000-dev/impossible/pull/30)), danh sách Ticket ([#31](https://github.com/thanhhau15112000-dev/impossible/pull/31)), đọc giao nhận và thực thu ([#32](https://github.com/thanhhau15112000-dev/impossible/pull/32)) | Đang chờ review |
 | Agent, portal gửi yêu cầu, phê duyệt | Sprint 2 |
 | Chi mô phỏng, đối soát, GHN | Sprint 3 |
 

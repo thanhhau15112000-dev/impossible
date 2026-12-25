@@ -148,7 +148,7 @@ Theo mục 1 của `refund-policies.md`. Khách im lặng thì giữ chặn, ghi
 | BR22 | Hàng chờ chi hoặc chờ hủy được để riêng tại kho, không sửa, không bán lại. Hàng hỏng, mất hoặc không giao lại được thì lập biên bản và chuyển Quản lý nghiệp vụ đề nghị hàng tương đương hoặc bồi thường, chờ khách chấp nhận | C4 |
 | BR23 | Tiền mặt chỉ dùng khi tổng khách nhận không vượt hạn mức, quỹ đủ và đã xác minh người nhận. Đúng hạn mức vẫn được. Không chia nhỏ khoản chi để né hạn mức. Tiền hoàn phân bổ về nguồn đã thu của dòng hàng, nguồn thu sớm trước, không vượt số dư từng nguồn | D29, C1, C7, nhóm chính sách 15 |
 | BR24 | Khi cửa hàng bật tách vai trò, người đã duyệt không được chi cùng hồ sơ. Cả hai mẫu đều bật. Khi tắt vẫn cần đủ quyền cho từng bước. Quyền được kiểm lại lúc thao tác | D28, [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21) |
-| BR25 | Yêu cầu hủy được xử lý trong một ngày làm việc, quá hạn thì chuyển cấp phụ trách và vẫn giữ chi. Khiếu nại được xác nhận trong một ngày làm việc, cập nhật ít nhất mỗi hai ngày làm việc. Hai lần liên hệ không được thì chuyển Quản lý nghiệp vụ. Ngày làm việc là thứ Hai đến thứ Sáu, trừ ngày nghỉ của cửa hàng | C2, C6, C8 |
+| BR25 | Yêu cầu hủy được xử lý trong một ngày làm việc, quá hạn thì chuyển cấp phụ trách và vẫn giữ chi. Khiếu nại được xác nhận trong một ngày làm việc, cập nhật ít nhất mỗi hai ngày làm việc. Hai lần liên hệ không được thì chuyển Quản lý nghiệp vụ. Ngày làm việc là thứ Hai đến thứ Sáu, trừ ngày nghỉ của cửa hàng, tính từ ngày làm việc kế tiếp | C2, C6, C8 |
 | BR26 | Thời hạn lưu ảnh và video chốt lúc tạo bộ bằng chứng. Cửa hàng đổi thời hạn thì chỉ áp dụng cho bộ mới | D14, nhóm chính sách 06 |
 | BR27 | Các tỷ lệ phí cộng lại trên cùng giá thực trả, mỗi loại thiếu tính một lần, khoản cố định cộng sau. Tổng phí làm tròn một lần đến đồng gần nhất, đúng nửa đồng thì làm tròn xuống. Giữ lại quà tặng thì trừ theo giá niêm yết lúc mua. Tổng trừ vượt giá trị hàng hoặc thiếu căn cứ thì dừng | D21b, D22, D23, C5 |
 | BR28 | Khách không có tài khoản nhận liên kết hoặc mã xác nhận qua email ghi trên đơn. Mất kênh đó thì Quản lý nghiệp vụ đối chiếu trực tiếp chứng từ mua và thanh toán, rồi ghi xác nhận của khách kèm bằng chứng vào Ticket. Nhân viên không xác nhận thay khách | D26, C1, nhóm chính sách 02 |
@@ -318,7 +318,7 @@ Ba tính năng xếp **Mở rộng** dù Odoo có sẵn khung giao diện, vì d
 
 ## 10. Điểm cần cập nhật ở code và tài liệu khác
 
-So với code ở [PR #16](https://github.com/thanhhau15112000-dev/impossible/pull/16), [PR #19](https://github.com/thanhhau15112000-dev/impossible/pull/19), [PR #30](https://github.com/thanhhau15112000-dev/impossible/pull/30), [PR #34](https://github.com/thanhhau15112000-dev/impossible/pull/34) và tài liệu ở PR #15 ngày 25/12/2026. SRS theo chính sách và ca mẫu của Quỳnh. Bảng này ghi phần code chưa có hoặc chưa khớp.
+So với code ở [PR #16](https://github.com/thanhhau15112000-dev/impossible/pull/16), [PR #19](https://github.com/thanhhau15112000-dev/impossible/pull/19), [PR #30](https://github.com/thanhhau15112000-dev/impossible/pull/30) và tài liệu ở PR #15 ngày 25/12/2026. SRS theo chính sách và ca mẫu của Quỳnh. Bảng này ghi phần code chưa có hoặc chưa khớp.
 
 | Điểm | Hiện tại | Theo SRS | Nơi cập nhật |
 |---|---|---|---|
@@ -329,4 +329,8 @@ So với code ở [PR #16](https://github.com/thanhhau15112000-dev/impossible/pu
 | Hủy vì quá hạn bàn giao | PR #30 cho nhân viên tiếp nhận hủy | Chỉ Quản lý nghiệp vụ (BR19) | Phần hủy và đóng ITCP-209 |
 | Người duyệt chính sách | ITCP-211 và `business-handoff.md` ghi Quản lý | Nhóm Quản trị, như code PR #16 (FR16) | PR #15, ITCP-211 |
 
-Còn một điểm chưa rõ: hàng không đúng mô tả đã mở hộp thì có trừ phí mở hộp không. CS-2.3 trừ khi đổi ý và đã mở hộp, ca RC09 chỉ có trường hợp còn nguyên seal, code PR #16 không trừ. Khi gặp thì chuyển nhân viên xác minh.
+Ba điểm các nguồn chưa thống nhất, cần Quỳnh trả lời:
+
+- **Không đúng mô tả, đã mở hộp:** CS-2.3 trừ phí mở hộp khi đổi ý, ca RC09 chỉ có trường hợp còn nguyên seal, code PR #16 không trừ. Trước khi chốt thì chuyển nhân viên xác minh.
+- **Giao sai sau hạn hoàn:** CS-2.2 và CS-2.4 chỉ nói lỗi nhà sản xuất, code PR #16 áp dụng cả cho giao sai. BR29 đang theo code.
+- **Xác minh khách tại quầy:** D05 cho nhân viên đối chiếu hóa đơn trực tiếp, C1 chỉ nêu tài khoản hoặc mã gửi tới kênh trên đơn gốc. BR18 và BR28 đang theo C1.
