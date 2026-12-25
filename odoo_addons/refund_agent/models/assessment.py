@@ -53,7 +53,7 @@ class RefundAssessment(models.Model):
     evidence = fields.Json(required=True, groups="refund_agent.group_refund_approval")
 
     @api.model
-    def _record_from_snapshots(self, ticket, order, cash_balance=None):
+    def _record_from_snapshots(self, ticket, order, cash_balance=None, *, compensation_reason=None):
         """Caller checks case access and locks the current Ticket before passing snapshots."""
         self.check_access("read")
         if not any(
@@ -91,11 +91,20 @@ class RefundAssessment(models.Model):
             ),
             "eligibility": asdict(eligibility),
             "calculation": asdict(result),
+            "compensation_reason": compensation_reason,
             "settlement": asdict(settlement),
             "user_id": self.env.uid,
         }
         details = [f"{item.clause_ref} · {item.reason}" for item in eligibility.criteria]
         details += [f"{code} · Trừ {value:,}đ" for code, value in result.deductions]
+        if result.refund_amount is not None:
+            details.append(f"Hoàn hàng sau khấu trừ: {result.refund_amount:,}đ")
+        if result.extra_refund:
+            details.append(f"Bồi thường: +{result.extra_refund:,}đ")
+            if compensation_reason:
+                details.append(f"Lý do bồi thường: {compensation_reason}")
+        if settlement.total is not None:
+            details.append(f"Tổng khách nhận: {settlement.total:,}đ")
         details += list(result.warnings)
         if result.blocked_reason:
             details.append(f"Dừng · {result.blocked_reason}")

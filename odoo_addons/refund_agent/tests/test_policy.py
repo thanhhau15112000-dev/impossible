@@ -1,10 +1,11 @@
 import json
+from unittest.mock import patch
 from datetime import UTC, datetime
 from dataclasses import replace
 
 from ..services.settlement import SettlementState
 
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
 from ..services import OrderLineRef, get_policy
 from ..services import (
@@ -120,6 +121,64 @@ class TestPolicy(TransactionCase):
             old.clauses.write({"summary": "changed"})
         with self.assertRaises(UserError):
             old.unlink()
+
+    def test_ticket_calculation_and_compensation(self) -> None:
+        self.draft().action_approve()
+        staff = new_test_user(
+            self.env, login="ticket_calculator",
+            groups="sales_team.group_sale_manager,refund_agent.group_refund_intake",
+        )
+        case = self.env["refund.case"].with_user(staff).create({
+            "partner_id": self.order.partner_id.id,
+            "verification_method": "invoice", "verified_at": self.order.date_order,
+            "verified_by_id": staff.id, "requested_at": self.order.date_order,
+            "line_vals": {
+                "sale_line_id": self.ref.line_id, "reason_code": "damaged",
+                "requested_qty": 1, "received_qty": 1, "eligible_qty": 1,
+                "inspection_state": "inspected", "condition_code": "defect",
+            },
+        })
+        with self.assertRaises(UserError):
+            case.action_calculate_refund()
+        for state in ("verified", "waiting_return", "inspected"):
+            case.with_env(self.env)._transition_state(case.state, state)
+        for amount, reason in ((-1, "Sai"), (100, "  ")):
+            with self.assertRaises(ValidationError):
+                case.write({"extra_refund": amount, "extra_refund_reason": reason})
+        date = self.order.date_order.replace(tzinfo=UTC)
+        line = OrderLineData(self.ref, self.order.name, "SP02", "Mouse", 1, 1, 0, 1,
+                             400000, "known", "mouse")
+        order = OrderSnapshot(
+            "sales", self.order.id, self.order.name, self.env.company.id, self.order.partner_id.id,
+            date, date, (line,), (PaymentEvidence("p1", 400000, "known", 400000, True, self.ref),),
+            400000, "known", (), "known", 0, 0,
+        )
+        with patch.object(type(case), "_assessment_order", return_value=order) as read:
+            case.action_calculate_refund()
+            read.assert_called_once_with(self.ref)
+            first = case.current_assessment_id
+            self.assertEqual(case.assessment_amount, "400,000đ")
+            case.write({"extra_refund": 200000, "extra_refund_reason": "Giao trễ"})
+            self.assertFalse(case.current_assessment_id)
+            case.action_calculate_refund()
+            self.assertIn("Tổng khách nhận: 600,000đ", case.assessment_details)
+            self.assertIn("Giao trễ", case.assessment_details)
+            self.assertEqual(case.current_assessment_id.compensation_display, "200,000đ")
+            self.assertEqual(case.assessment_amount, "400,000đ")
+            case.action_calculate_refund()
+            history = case.action_assessment_history()
+            rows = case.env["refund.assessment"].search(history["domain"])
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(first, rows[-1])
+            self.assertEqual(case.current_assessment_id, rows[0])
+            self.assertFalse(case.approved_assessment_id)
+        with self.assertRaises(AccessError):
+            case.with_user(new_test_user(
+                self.env, login="only_approval", groups="base.group_user,refund_agent.group_refund_approval",
+            )).action_calculate_refund()
+        if "refund.order.source" not in self.env:
+            with self.assertRaisesRegex(UserError, "H05"):
+                case.action_calculate_refund()
 
     def test_assessment_history(self):
         policy = self.draft()

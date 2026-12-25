@@ -2,11 +2,16 @@
 
 import json
 from dataclasses import replace
+from datetime import UTC
 from typing import Any, Callable
 
 from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
+from ..services import (
+    InspectionResult, OrderLineRef, OrderSnapshot, RefundServiceError, TicketSnapshot,
+    read_order_snapshot,
+)
 from ..services.settlement import SettlementState
 
 DECISION_FIELDS = frozenset(
@@ -38,6 +43,8 @@ CASE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
         "verified_by_id",
         "verified_at",
         "verification_ref",
+        "extra_refund",
+        "extra_refund_reason",
     }
 )
 
@@ -154,6 +161,20 @@ class RefundCase(models.Model):
         copy=False,
         index=True,
     )
+    extra_refund = fields.Integer(string="Bồi thường thêm (VND)", copy=False)
+    extra_refund_reason = fields.Text(string="Lý do bồi thường", copy=False)
+    assessment_amount = fields.Char(related="current_assessment_id.amount_display", compute_sudo=False)
+    assessment_route = fields.Selection(related="current_assessment_id.route", compute_sudo=False)
+    assessment_details = fields.Text(related="current_assessment_id.explanation", compute_sudo=False)
+
+    @api.constrains("extra_refund", "extra_refund_reason")
+    def _check_compensation(self) -> None:
+        for case in self:
+            if case.extra_refund < 0:
+                raise ValidationError("Tiền bồi thường không được âm.")
+            if case.extra_refund and not (case.extra_refund_reason or "").strip():
+                raise ValidationError("Cần nhập lý do bồi thường.")
+
     current_assessment_id = fields.Many2one(
         "refund.assessment", string="Đánh giá hiện tại", readonly=True, copy=False,
         ondelete="restrict", check_company=True,
@@ -284,6 +305,9 @@ class RefundCase(models.Model):
                 key in raw_vals or f"default_{key}" in self.env.context for key in DECISION_FIELDS
             ):
                 raise AccessError("Không được tự đặt kết quả đánh giá hoặc giữ chi.")
+            if any(raw_vals.get(k) or self.env.context.get(f"default_{k}")
+                   for k in ("extra_refund", "extra_refund_reason")):
+                raise ValidationError("Chỉ nhập bồi thường sau khi kiểm hàng.")
             vals = dict(raw_vals)
             line_vals = vals.pop("line_vals", None)
             if line_vals is not None:
@@ -332,6 +356,11 @@ class RefundCase(models.Model):
         return records
 
     def write(self, vals: dict[str, Any]) -> bool:
+        if {"extra_refund", "extra_refund_reason"}.intersection(vals):
+            if not self.env.user.has_group("refund_agent.group_refund_intake"):
+                raise AccessError("Chỉ nhân viên tiếp nhận được nhập bồi thường.")
+            if any(case.state != "inspected" for case in self):
+                raise UserError("Chỉ sửa bồi thường khi Ticket ở bước đã kiểm hàng.")
         if not self.env.su and DECISION_FIELDS.intersection(vals):
             raise AccessError("Không được sửa trực tiếp kết quả đánh giá hoặc giữ chi.")
         if "state" in vals and not self.env.context.get("refund_allow_state_write"):
@@ -435,6 +464,60 @@ class RefundCase(models.Model):
             changes=changes,
             reason=reason,
         )
+
+    def _assessment_order(self, ref: OrderLineRef) -> OrderSnapshot:
+        if "refund.order.source" not in self.env:
+            raise UserError("Chưa có dịch vụ đọc đơn và thực thu H05.")
+        return read_order_snapshot(
+            self.env["refund.order.source"]._session(), ref.source, ref.order_id
+        )
+
+    def action_calculate_refund(self) -> dict[str, str]:
+        """Tính lại từ dữ liệu máy chủ. Không nhận số tiền hoàn từ giao diện."""
+        self.ensure_one()
+        if not self.env.user.has_group("refund_agent.group_refund_intake"):
+            raise AccessError("Chỉ nhân viên tiếp nhận được tính tiền hoàn.")
+        self.check_access("write")
+        self._lock_decision()
+        if self.state != "inspected" or self.cancel_hold == "requested":
+            raise UserError("Chỉ tính khi Ticket đã kiểm hàng và không đang xin hủy.")
+        if not (self.verified_at and self.verified_by_id and (self.verification_method or "").strip()):
+            raise UserError("Cần xác minh chủ đơn trước khi tính tiền hoàn.")
+        item = self.line_id
+        if not item or item.inspection_state == "not_inspected" or not (item.condition_code or "").strip():
+            raise UserError("Thiếu kết quả kiểm hàng.")
+        if item.serial_status == "mismatched" or item.gift_evidence or item.missing_accessories:
+            raise UserError("Cần đối chiếu sê-ri, giá quà hoặc số phụ kiện thiếu trước khi tính.")
+        sale = item.sale_line_id or item.pos_line_id
+        ref = OrderLineRef(self.purchase_channel, sale.order_id.id, sale.id)
+        ticket = TicketSnapshot(
+            self.id, self.name, self.company_id.id, self.partner_id.id or None, self.version,
+            ref, item.requested_qty, item.received_qty, item.eligible_qty, item.reason_code,
+            self.state, refund_method=self.refund_method or None,
+            requested_at=self.requested_at.replace(tzinfo=UTC),
+            inspection=InspectionResult(item.inspection_state, item.condition_code),
+            held_by_ticket=item.requested_qty, missing_box=item.box_missing,
+            activated={"activated": True, "not_activated": False}.get(item.activation_status),
+            logged_out={"logged_out": True, "not_logged_out": False}.get(item.account_logout_status),
+            extra_refund=self.extra_refund,
+        )
+        try:
+            order = self._assessment_order(ref)
+            row = self.env["refund.assessment"]._record_from_snapshots(
+                ticket, order, compensation_reason=self.extra_refund_reason if self.extra_refund else None,
+            )
+            row._attach_to_case(self)
+        except RefundServiceError as error:
+            raise UserError(str(error)) from error
+        return {"type": "ir.actions.client", "tag": "reload"}
+
+    def action_assessment_history(self) -> dict[str, Any]:
+        self.ensure_one()
+        self.check_access("read")
+        self.env["refund.assessment"].check_access("read")
+        action = self.env["ir.actions.actions"]._for_xml_id("refund_agent.assessment_action")
+        action["domain"] = [("company_id", "=", self.company_id.id), ("case_id", "=", self.id)]
+        return action
 
     def _lock_decision(self) -> None:
         """K07: caller takes payout/transaction locks only after this lock."""
