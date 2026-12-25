@@ -152,20 +152,34 @@ class TestPolicy(TransactionCase):
             "intake_channel": "counter",
             "line_vals": {"sale_line_id": ref.line_id, "requested_qty": 1, "reason_code": "damaged"},
         })
+        case.write({
+            "partner_id": partner,
+            "verification_method": "order",
+            "verification_ref": self.order.name,
+            "verified_by_id": self.reader.id,
+            "verified_at": self.order.date_order,
+        })
+        case._transition_state("draft", "verified")
+        case._transition_state("verified", "waiting_return")
+        inspector = new_test_user(
+            self.env, login="q07_inspector",
+            groups="base.group_user,refund_agent.group_refund_inspection",
+        )
+        item = case.line_id
+        item.with_user(inspector).write({
+            "received_qty": 1, "eligible_qty": 1,
+            "inspection_state": "inspected", "condition_code": "defect",
+            "inspected_by_id": inspector.id, "inspected_at": self.order.date_order,
+        })
+        # H04 ghi trạng thái bằng quyền nội bộ. T04 vẫn kiểm tra từng bước.
+        case.with_env(self.env)._transition_state("waiting_return", "inspected")
+        self.assertGreater(case.version, 1)
         ticket = TicketSnapshot(
-            case.id,
-            case.name,
-            company,
-            partner,
-            1,
-            ref,
-            1,
-            1,
-            1,
-            case.line_ids.reason_code,
-            "inspected",
+            case.id, case.name, company, partner, case.version, ref,
+            item.requested_qty, item.received_qty, item.eligible_qty,
+            item.reason_code, case.state,
             requested_at=date,
-            inspection=InspectionResult("inspected", "defect"),
+            inspection=InspectionResult(item.inspection_state, item.condition_code),
         )
         staff = new_test_user(
             self.env,
@@ -192,6 +206,8 @@ class TestPolicy(TransactionCase):
             case.write({"cancel_hold": "none"})
         with self.assertRaises(AccessError):
             case.with_user(approver).check_access("write")
+        case._transition_state("inspected", "waiting_confirm")
+        case._transition_state("waiting_confirm", "waiting_approval")
         approval = second.with_user(approver)
         case.sudo().write({"cancel_hold": "requested", "cancel_version": case.version})
         with self.assertRaises(UserError):
@@ -210,7 +226,8 @@ class TestPolicy(TransactionCase):
         with self.assertRaises(AccessError):
             ledger.with_user(self.reader).create({"amount_display": "900000"})
 
-        case._transition_state("draft", "approved")
+        case.with_env(self.env)._transition_state("waiting_approval", "approved")
+        self.assertEqual(case.version, second.case_version)
         case._check_payout_assessment(second.id, 400000)
         with self.assertRaises(UserError):
             case._check_payout_assessment(second.id, 600000)
