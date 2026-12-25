@@ -1,5 +1,7 @@
 # Sơ đồ làn quy trình sau bán hàng
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md).
+
 ## Cách làm hiện tại (As-Is)
 
 Khi khách liên hệ cửa hàng để yêu cầu đổi trả, thông tin bị tách rời ở ba nơi: đơn hàng và giá sau giảm giá nằm ở bộ phận bán hàng, kết quả kiểm tra sản phẩm nằm ở quầy/kho, còn trạng thái chi tiền nằm ở kế toán. Nhân viên hỗ trợ phải tra cứu thủ công nhiều nơi, tự áp dụng chính sách đổi trả và hỏi chéo từng bộ phận mỗi khi khách hỏi tiến độ.

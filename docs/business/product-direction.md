@@ -1,5 +1,7 @@
 # Định hướng sản phẩm
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Định hướng và phạm vi](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/design-direction.md).
+
 ## Bài toán
 
 Khi khách yêu cầu trả một con chuột mua chung đơn với laptop, số tiền hoàn phụ thuộc vào giá thực trả của riêng con chuột đó sau khuyến mãi. Phần xác nhận tình trạng hàng lại nằm ở cửa hàng, còn kết quả chi tiền nằm ở bộ phận kế toán. Do dữ liệu phân tán như vậy, nhân viên hỗ trợ phải hỏi chéo từng bộ phận mỗi lần khách theo dõi tiến độ.

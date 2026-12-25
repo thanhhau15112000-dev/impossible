@@ -1,89 +1,124 @@
 # Đặc tả yêu cầu phần mềm (SRS)
-Tài liệu theo format SRS đã học trên lớp, chỉ ghi nội dung riêng của dự án.
+
+Tài liệu theo format SRS đã học trên lớp, chỉ ghi nội dung riêng của dự án. Quy tắc nghiệp vụ lấy từ [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md) và [bảng đối chiếu D01–D36](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-rules-and-states.md) trên nhánh `staging`. Mã D trong tài liệu này là mã quy tắc ở hai file đó.
 
 ## 1. Tổng quan
-Mục đích, phạm vi và những gì nằm ngoài phạm vi được mô tả trong [Project Brief](product-brief.md).
+
+Mục đích và phạm vi được mô tả trong [Project Brief](product-brief.md). Danh sách tính năng trong và ngoài phạm vi nằm ở [mục 9](#9-scope-list).
 
 ## 2. Actor
+
 | Actor | Mô tả |
 |---|---|
-| Khách | Tạo yêu cầu trả hàng, hỏi tiến độ |
-| Chatbot (agent) | Tra cứu, đề xuất, soạn phản hồi. Không duyệt, không chi |
-| Kho hoặc nhân viên quầy | Ghi số lượng và tình trạng sản phẩm nhận lại |
-| Nhân viên quầy/CSKH | Xác minh dữ liệu, tiếp nhận đơn online hoặc POS tại quầy, tạo hồ sơ hoặc yêu cầu agent tạo trong quyền hạn |
-| Người duyệt | Duyệt hoặc từ chối phương án |
-| Kế toán | Xác nhận chứng từ chi để hồ sơ chuyển sang Đã hoàn tiền |
-| Hệ thống (module Odoo) | Kiểm quyền, tính lại tiền, tạo chứng từ chi, lưu kết quả |
+| Khách | Gửi yêu cầu trên portal hoặc tại quầy, gửi bằng chứng, xác nhận phương án hoàn, theo dõi tiến độ |
+| Nhân viên tiếp nhận | Tra đơn, xác minh khách, lập và xử lý Ticket |
+| Nhân viên kho | Ghi số lượng thực nhận, serial, phụ kiện và tình trạng hàng |
+| Người duyệt | Duyệt hoặc từ chối phương án hoàn |
+| Người xác nhận chi | Kiểm tra và xác nhận chứng từ chi mô phỏng, đối soát khoản chưa rõ kết quả |
+| Quản lý | Duyệt chính sách, cấp quyền, xem dashboard |
+| Agent | Tra cứu, giải thích phép tính, điền nháp. Không duyệt, không chi |
+| Hệ thống (module Odoo) | Kiểm quyền, giữ số lượng, tính tiền, lưu lịch sử |
+
+Một người có thể kiêm nhiều vai trò. Cửa hàng có thể bật yêu cầu tách người lập, người duyệt và người chi (D28).
 
 ## 3. Use case
+
 | ID | Use case | Actor chính |
 |---|---|---|
-| UC1 | Tạo yêu cầu trả hàng | Khách |
-| UC2 | Hỏi tiến độ hoàn tiền qua chatbot | Khách |
-| UC3 | Lập đề xuất hoàn tiền | Chatbot |
-| UC4 | Ghi kết quả kiểm hàng | Kho |
-| UC5 | Duyệt / từ chối | Người duyệt |
-| UC6 | Tạo chứng từ chi và xác nhận kết quả | Hệ thống, Kế toán |
-| UC7 | Tạo hồ sơ tại quầy cho đơn mua online hoặc tại quầy | Nhân viên quầy |
-| UC8 | Tra cứu chính sách hoàn tiền | Nhân viên |
-| UC9 | Duyệt tự động ca thường | Hệ thống |
-| UC10 | Phân loại ticket: hoàn tiền, đổi sản phẩm, sửa chữa, tư vấn hoặc chuyển nhân viên | Chatbot |
-| UC11 | Đọc ảnh hóa đơn, tự điền form | Hệ thống + Chatbot |
-| UC12 | Gom hồ sơ vào hàng đợi, nhân viên xem/sửa | Nhân viên |
+| UC1 | Gửi yêu cầu trả hàng từ trang đơn | Khách |
+| UC2 | Theo dõi tiến độ Ticket trên portal | Khách |
+| UC3 | Hỏi agent về Ticket và số tiền hoàn | Nhân viên tiếp nhận |
+| UC4 | Nhận hàng và ghi kết quả kiểm hàng | Nhân viên kho |
+| UC5 | Duyệt hoặc từ chối phương án hoàn | Người duyệt |
+| UC6 | Xác nhận chi mô phỏng và đối soát | Người xác nhận chi |
+| UC7 | Tra cứu đơn và lập Ticket cho đơn online hoặc POS | Nhân viên tiếp nhận |
+| UC8 | Cấu hình, duyệt và tra cứu chính sách | Quản lý, Nhân viên tiếp nhận |
+| UC9 | Xác nhận phương án hoàn | Khách |
+| UC10 | Chọn hướng xử lý: hoàn tiền, đổi hàng, bảo hành hoặc sửa chữa, tư vấn, chuyển nhân viên | Nhân viên tiếp nhận |
+| UC11 | Quét mã đơn từ ảnh hóa đơn | Khách, Nhân viên tiếp nhận |
+| UC12 | Lọc danh sách Ticket và xem dashboard | Nhân viên tiếp nhận, Quản lý |
 
 ## 4. Yêu cầu chức năng
-| ID | Input | Xử lý | Output | UC | BR |
-|---|---|---|---|---|---|
-| FR1 | Mã đơn, món, SL, lý do (4 loại), ảnh | Kiểm khách là chủ đơn; SL ≤ SL đã mua | Hồ sơ mới, trạng thái "Mới" | UC1 | BR1, BR3 |
-| FR2 | Mã hồ sơ | Chatbot gọi các công cụ đọc `doc_ho_so`, `tim_don_hang`, `tra_chinh_sach`, rồi `tinh_de_xuat` để lấy số tiền do code tính | Đề xuất có cấu trúc: món, số tiền, căn cứ, điều khoản, thông tin thiếu | UC3 | BR1, BR2, BR3, BR4, BR8 |
-| FR3 | Đề xuất + version | Từ chối nếu version hồ sơ đã đổi | Đề xuất được lưu hoặc yêu cầu chạy lại | UC3 | BR6 |
-| FR4 | Hồ sơ thiếu ảnh/thông tin | Chatbot liệt kê thiếu gì | Trạng thái "Chờ bổ sung" + nội dung cần bổ sung | UC3 | BR2, BR8 |
-| FR5 | Câu hỏi của khách | Tìm hồ sơ theo đơn của chính khách, đọc trạng thái | Câu trả lời đúng trạng thái; không tìm thấy hoặc không có quyền thì báo rõ | UC2 | BR5 |
-| FR6 | Số lượng thực nhận, tình trạng | Người kiểm hàng ghi kết quả và hệ thống tăng số phiên bản | Kết quả kiểm hàng để tính tiền và xét điều kiện duyệt | UC4 | BR6, BR8 |
-| FR7 | Quyết định duyệt | Gắn với mã đơn, giao dịch, số tiền, kênh chi | "Đã duyệt" hoặc "Từ chối" + lý do | UC5 | BR6, BR7 |
-| FR8 | Hồ sơ đã duyệt, phương thức hoàn đã xác nhận | Odoo kiểm quyền, số tiền, phần còn được phép hoàn và điều kiện phương thức chi. Ghi một lần hoàn kèm chứng từ mô phỏng theo đơn gốc và phương thức khách chọn. Gửi lại cùng yêu cầu thì trả kết quả đã ghi nhận | Hồ sơ "Đang chi"; chuyển "Đã hoàn tiền" khi kế toán xác nhận | UC6 | BR3, BR4, BR5, BR6 |
-| FR9 | Mã đơn hoặc hóa đơn, thông tin xác minh, sản phẩm, số lượng, lý do và tình trạng | Nhân viên tiếp nhận cả đơn online và POS. Mất hóa đơn thì đối chiếu email hoặc xác minh OTP dùng thông tin liên hệ của đơn gốc. Chỉ tạo khi đủ trường bắt buộc. Agent gọi công cụ tạo hồ sơ nếu nhân viên yêu cầu sau khi xác nhận | Hồ sơ có kênh tiếp nhận "tại quầy", giữ kênh mua ban đầu | UC7 | BR3, BR8 |
-| FR10 | Câu hỏi chính sách | Agent tìm điều khoản `refund.policy` | Câu trả lời + mã điều khoản; không có thì "chưa quy định" | UC8 | BR8 |
-| FR11 | Hồ sơ đủ dữ liệu, có kết quả kiểm hàng và đề xuất | Kiểm A1–A7 bằng code | Đã duyệt nếu đạt. Nếu chưa đạt, đưa vào Chờ duyệt và ghi điều kiện trượt | UC9 | BR7 |
-| FR12 | Ticket (mô tả + ảnh) | Agent hiểu ý định, code kiểm hạn. Yêu cầu thiếu căn cứ để phân loại được chuyển nhân viên theo quy trình | Một trong năm nhãn nghiệp vụ ở UC10, kèm lý do và gợi ý (JSON) | UC10 | BR8, BR10 |
-| FR13 | Ảnh hóa đơn | OCR → JSON, tìm & đối chiếu đơn | Form điền sẵn, trường lệch tô đỏ | UC11 | BR9 |
-| FR14 | Nhãn exchange/repair | Tìm sản phẩm thay thế còn tồn / thông tin bảo hành | ≤ 3 gợi ý | UC10 | BR8 |
-| FR15 | Danh sách hồ sơ | Lọc theo trạng thái, kênh và điều kiện trượt. Nhân viên sửa trường trong quyền hạn, dữ liệu bắt buộc luôn được kiểm tra. Nếu thay đổi phương án đã duyệt, phải duyệt lại | Hàng đợi và lịch sử gồm nội dung sửa, người sửa, thời điểm, số phiên bản | UC12 | BR6 |
 
-Hồ sơ có 9 trạng thái theo [bảng trạng thái trong quy trình hoàn tiền](../business/refund-workflow.md#4-trạng-thái-của-hồ-sơ-hoàn-tiền).
+| ID | Đầu vào | Xử lý | Kết quả | UC | BR |
+|---|---|---|---|---|---|
+| FR1 | Đơn, một dòng hàng, số lượng, lý do, bằng chứng | Kiểm khách có quyền với đơn và số lượng còn được trả | Một Ticket cho một dòng hàng. Khách chọn hai dòng thì tạo hai Ticket | UC1 | BR3, BR8 |
+| FR2 | Câu hỏi của nhân viên về Ticket | Agent gọi `doc_ho_so`, `tra_chinh_sach`, `tinh_de_xuat` theo quyền người hỏi. Số tiền do Python tính | Câu trả lời kèm nguồn: dòng bán, kết quả kiểm hàng, điều khoản | UC3 | BR1, BR2, BR10 |
+| FR3 | Đề xuất và phiên bản Ticket | Bỏ đề xuất nếu Ticket đã đổi phiên bản | Đề xuất được lưu theo đúng phiên bản hoặc yêu cầu tính lại | UC3 | BR6 |
+| FR4 | Ticket thiếu dữ liệu, bằng chứng hoặc chính sách | Nêu đúng phần còn thiếu, không suy ra khoản hoàn 0đ | Ticket giữ mở và ghi việc cần bổ sung | UC3, UC10 | BR4, BR8 |
+| FR5 | Khách mở trang Ticket của mình | Kiểm quyền, đọc trạng thái Ticket và vận chuyển | Tiến độ xử lý phần khách được xem | UC2 | BR8 |
+| FR6 | Số thực nhận, serial, phụ kiện, tình trạng | Nhân viên kho xác nhận. Lưu riêng lời khách khai và kết quả kiểm. Chưa tìm thấy lỗi thì giữ mở để kiểm lại, không trừ phí | Kết quả kiểm hàng để xét điều kiện và tính tiền | UC4 | BR6, BR8 |
+| FR7 | Phương án khách đã xác nhận | Người có quyền duyệt đúng phiên bản khách đồng ý. Từ chối phải ghi lý do | Ticket đã phê duyệt, hoặc bị từ chối kèm lý do | UC5 | BR6, BR7 |
+| FR8 | Ticket đã phê duyệt, phương thức hoàn | Đọc lại quyền, số dư và phiên bản. Gửi lại cùng yêu cầu thì trả kết quả cũ | Một chứng từ chi mô phỏng. Ticket chuyển sang Đã chi hoàn khi chi thành công, giữ chờ đối soát khi chưa rõ | UC6 | BR3, BR4, BR5 |
+| FR9 | Mã đơn, mã hóa đơn hoặc số điện thoại | Tìm đơn Sales và POS trong quyền. Nhiều kết quả thì cho chọn. Chưa xác minh thì che dữ liệu riêng | Đơn được chọn và Ticket lập từ dòng hàng | UC7 | BR3, BR8 |
+| FR10 | Đơn, dòng hàng và lý do | Tìm phiên bản chính sách có hiệu lực lúc mua | Điều khoản áp dụng, hoặc báo thiếu căn cứ | UC8 | BR8 |
+| FR11 | Phương án hoàn đã tính | Gửi khách xem số tiền, khoản trừ và phương thức. Gửi tin thành công chưa phải là khách đồng ý | Xác nhận của khách gắn với phiên bản phương án | UC9 | BR6 |
+| FR12 | Yêu cầu của khách, chính sách, kết quả đối chiếu | Đề xuất hướng xử lý. Tranh chấp hoặc chưa có quy định thì chuyển nhân viên | Một trong năm hướng ở UC10, kèm lý do | UC10 | BR8 |
+| FR13 | Ảnh hóa đơn | Đọc mã đơn từ ảnh rồi tra trong Odoo. Ảnh mờ hoặc lỗi thì cho nhập tay | Mã đơn điền sẵn để người dùng kiểm tra | UC11 | BR9 |
+| FR14 | Ticket đổi hàng hoặc bảo hành | Ghi bên tiếp nhận và xác nhận bàn giao | Ticket đóng khi hết nghĩa vụ về hàng và tiền | UC10 | BR11 |
+| FR15 | Bộ lọc trạng thái, thời gian, người phụ trách | Đọc Ticket trong quyền người xem | Danh sách Ticket và dashboard mở được hồ sơ gốc. Bồi thường tách khỏi tiền hoàn hàng | UC12 | BR1 |
+
+### Trạng thái Ticket
+
+Ticket có 11 trạng thái. Điều kiện chuyển và người được chuyển xem ở [sơ đồ trạng thái](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-rules-and-states.md#3-sơ-đồ-trạng-thái-ticket-dùng-cho-t04--vòng-đời-ticket).
+
+| Mã trong code | Tên hiển thị |
+|---|---|
+| `draft` | Nháp tiếp nhận |
+| `verified` | Đã xác minh |
+| `waiting_return` | Chờ nhận hàng trả |
+| `inspected` | Đã kiểm hàng |
+| `waiting_confirm` | Chờ khách xác nhận |
+| `waiting_approval` | Chờ phê duyệt |
+| `approved` | Đã phê duyệt |
+| `paid` | Đã chi hoàn |
+| `closed` | Đã đóng |
+| `cancelled` | Đã hủy |
+| `reopened` | Đã mở lại |
+
+Chờ đối soát là trạng thái của chứng từ chi, không phải trạng thái Ticket.
 
 ## 5. Business rule
+
 | ID | Quy tắc | Nguồn |
 |---|---|---|
-| BR1 | Tiền hoàn = giá thực trả từng món × SL đủ điều kiện | refund-workflow › Quy tắc tính |
-| BR2 | Giảm giá chỉ phân bổ cho món được áp mã; thiếu căn cứ thì chuyển người kiểm | như trên |
-| BR3 | Đã hoàn + đang xử lý + sắp gửi ≤ số tiền thực thu | như trên |
-| BR4 | Đơn chưa thu tiền thì hoàn 0đ, không phát sinh lệnh chi | refund-workflow › Ngoại lệ |
-| BR5 | Chỉ "Đã hoàn tiền" khi kế toán xác nhận chứng từ chi trong Odoo | technical-abstract |
-| BR6 | Nếu dữ liệu sau duyệt thay đổi, phải xác minh lại, tính lại nếu ảnh hưởng số tiền và duyệt lại trước khi chi | refund-workflow › Duyệt |
-| BR7 | Duyệt tự động khi tiền hoàn **< 500.000đ** (chốt 10/12) và đạt A2–A7 | chinh-sach-doi-tra.md CS-8 |
-| BR8 | Ma trận tình trạng × thời gian: hoàn 7 ngày (đổi ý đã mở trừ 10%), đổi 30 ngày, sau đó bảo hành; hàng đặc thù và hao hụt theo CS-3, CS-4 | chinh-sach-doi-tra.md CS-2..CS-4 |
-| BR9 | Dữ liệu OCR chỉ để tìm đơn; số tiền luôn lấy từ Odoo | ocr-hoa-don.md |
-| BR10 | Phân loại quyết định hạn/điều kiện bằng code; LLM chỉ hiểu ý định | phan-loai-yeu-cau.md |
+| BR1 | Tính tiền hoàn theo giá khách thực trả của từng dòng, trừ các khoản chính sách cho phép. VND tính đến đồng, không làm tròn nghìn. Bồi thường ghi riêng | D22, D23, D24 |
+| BR2 | Trả lẻ làm mất điều kiện ưu đãi thì trừ phần chênh lệch hoặc yêu cầu trả cả nhóm, tùy điều khoản chương trình | D21a |
+| BR3 | Tổng tiền hoàn không vượt giá thực trả của dòng hàng và tiền thực thu của đơn. Số lượng đang có Ticket hoàn hoặc đã hoàn không được chọn lại | D30, D31 |
+| BR4 | Đơn đã biết chưa thu tiền thì không lập chứng từ chi. Chưa rõ đã thu bao nhiêu thì báo thiếu dữ liệu, không ghi 0đ | D13, D33 |
+| BR5 | Chỉ ghi đã chi khi có kết quả thành công. Chưa rõ kết quả thì đối soát giao dịch cũ, không chi lại | D32 |
+| BR6 | Dữ liệu ảnh hưởng tới phương án thay đổi thì tính lại, xin khách xác nhận lại và duyệt lại trước khi chi | D26 |
+| BR7 | Mọi khoản hoàn đều do người có quyền duyệt. Không có tự duyệt theo số tiền | D27, D28 |
+| BR8 | Thời hạn, điều kiện nhận trả, khấu trừ và hạn mức do cửa hàng cấu hình. Ticket dùng phiên bản có hiệu lực lúc khách mua | D02, D11, D12, D22 |
+| BR9 | Ảnh hóa đơn chỉ dùng để tìm đơn. Số tiền luôn lấy từ Odoo | D05 |
+| BR10 | Agent chỉ tạo nháp và lập phiếu nhận trả sau khi người có quyền xác nhận. Agent không kiểm kê, không duyệt, không chi | D17, D36 |
+| BR11 | Chỉ đóng Ticket khi đã xong nghĩa vụ về hàng và tiền, hoặc có xác nhận bàn giao | D33 |
+
+Bản SRS trước cho tự duyệt hồ sơ dưới 500.000đ và quy định cứng hạn hoàn, hạn đổi. Hai quy định này không còn áp dụng. Mức cụ thể của cửa hàng mẫu nằm trong [bộ chính sách mẫu](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/sample-policies-and-cases.md).
 
 ## 6. Yêu cầu phi chức năng
+
 | ID | Yêu cầu |
 |---|---|
-| NFR1 | Chatbot trả đề xuất trong ≤ 30 giây/hồ sơ (giả định, đo ở POC) |
-| NFR2 | Không đưa API key, số tài khoản khách vào prompt/log |
-| NFR3 | Nội dung khách nhập chỉ là dữ liệu, không là lệnh (chống prompt injection) |
-| NFR4 | Mỗi tool phân biệt 3 lỗi: thiếu dữ liệu / thiếu quyền / nguồn gián đoạn |
-| NFR5 | Khi API lỗi, thiếu dữ liệu hoặc kết quả không hợp lệ, agent dừng thao tác và báo ngay cho nhân viên xử lý tay |
+| NFR1 | Agent trả lời trong 30 giây mỗi lượt (giả định, chưa đo) |
+| NFR2 | Không đưa API key, OTP, số tài khoản và thông tin liên hệ đầy đủ của khách vào prompt hoặc log |
+| NFR3 | Nội dung khách nhập chỉ là dữ liệu, không là lệnh cho agent |
+| NFR4 | Mọi công cụ của agent chạy theo quyền của người đang đăng nhập và báo riêng lỗi thiếu dữ liệu, thiếu quyền, mất kết nối |
+| NFR5 | Khi AI lỗi hoặc quá thời gian, nhân viên xử lý tiếp trên biểu mẫu với cùng phép tính |
+| NFR6 | `refund_agent` cài được khi không có `gocsetup_demo`. Nâng cấp giữ nguyên dữ liệu và lịch sử |
 
 ## 7. Giả định
-- Chạy trên Odoo 19 CE; chi tiền mô phỏng bằng chứng từ trong Odoo; chính sách đổi trả mô phỏng ([chinh-sach-doi-tra.md](../business/chinh-sach-doi-tra.md)); dữ liệu mẫu ([data-mau.md](../testing/data-mau.md)).
 
-## 8. Acceptance criteria
-Dùng kịch bản demo 5 bước và các ca nghiệm thu ở [test-strategy.md](../testing/test-strategy.md), cùng 40 ca trong `data/mau/refund_cases_expected.csv` (mỗi ca có kết quả cần quan sát, test được).
+- Chạy trên Odoo 19 Community, tiền VND, hàng đếm theo chiếc. Chi tiền là mô phỏng.
+- Dữ liệu demo là 300 đơn của cửa hàng mẫu `gocsetup_demo`. Chính sách demo là chính sách mẫu, không phải của cửa hàng thật.
+
+## 8. Tiêu chí nghiệm thu
+
+Dùng kịch bản demo chính và 21 ca nghiệm thu P0-01 đến P0-17, P1-01 đến P1-04. Cách chạy và nơi ghi kết quả xem ở [Nghiệm thu và demo](../testing/test-strategy.md).
 
 ## 9. Scope List
 
-Phạm vi bàn giao trong 7 tuần (14/12/2026–31/01/2027), khớp 33 việc làm tính năng trên Jira (H01–H10, T01–T13, Q01–Q10). 16 việc còn lại không phải tính năng nên không liệt kê ở đây: tích hợp cuối H11, kiểm thử P01–P13, báo cáo Q11 và kịch bản bảo vệ Q12. Căn cứ phân mức: [01 Định hướng, mục Ngân sách công sức](https://github.com/thanhhau15112000-dev/impossible/blob/5faaf6e/docs/design/design-direction.md#L18-L26).
+Phạm vi bàn giao trong ba sprint, từ 16/12/2026 đến 31/01/2027. Cột cuối ghi việc trên Jira, sprint và người làm theo [backlog](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) ngày 25/12/2026. Kiểm thử chung, sửa lỗi và tích hợp cuối không phải tính năng nên nằm ở [Kế hoạch theo sprint](../planning/project-plan.md). Căn cứ phân mức: [Định hướng, mục Ngân sách công sức](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/design-direction.md#ngân-sách-công-sức).
 
 - **P0 · Luồng chính** → In Scope, Priority **High**, thuộc MVP.
 - **P1 · Tích hợp trong MVP** → In Scope, Priority **Medium**, vẫn thuộc MVP (làm sau khi xong P0).
@@ -108,7 +143,7 @@ Các tính năng In Scope có sẵn trong Odoo:
 | Cửa hàng mẫu GocSetUp | Model đơn, khách, sản phẩm, thanh toán chuẩn | Nạp dữ liệu mẫu qua addon `gocsetup_demo` |
 | Đọc dữ liệu đơn, giao nhận, thực thu | `sale.order`, `pos.order`, `account.move`, `pos.payment`, `stock.move.line` | Viết lớp đọc chung cho Sales và POS |
 | Lập phiếu nhận trả trên Odoo | Chức năng trả hàng của kho (`stock.return.picking`) | Gọi từ Ticket và từ công cụ agent, chặn lập trùng |
-| Thông báo email hoặc SMS | Mẫu email `mail.template`, gửi thư qua `mail` | Soạn mẫu và gắn vào các bước của Ticket. SMS cần mua tín dụng dịch vụ của Odoo |
+| Thông báo qua email | Mẫu email `mail.template`, gửi thư qua `mail` | Soạn mẫu và gắn vào các bước của Ticket |
 
 Ba tính năng xếp **Mở rộng** dù Odoo có sẵn khung giao diện, vì dữ liệu và logic là của nhóm:
 
@@ -118,42 +153,42 @@ Ba tính năng xếp **Mở rộng** dù Odoo có sẵn khung giao diện, vì d
 
 ### In Scope
 
-| Functional Group | Feature | Description | Scope | Priority | MVP | Odoo hỗ trợ | Thành phần Odoo dùng / phần tự làm | Việc |
+| Functional Group | Feature | Description | Scope | Priority | MVP | Odoo hỗ trợ | Thành phần Odoo dùng / phần tự làm | Việc trên Jira |
 |---|---|---|---|---|---|---|---|---|
-| Nền tảng addon và dữ liệu demo | Cài addon hoàn tiền | Cài `refund_agent` độc lập vào Odoo 19 Community đang có Sales, POS, kho, kế toán. Nâng cấp không mất dữ liệu, không nhân đôi nút | In Scope | High | Có | Có sẵn | Cơ chế cài và nâng cấp module của Odoo; nhóm viết manifest, phụ thuộc, dữ liệu khởi tạo | H01, H02 |
-| Nền tảng addon và dữ liệu demo | Phân quyền theo nhóm và công ty | Người không có quyền không thấy menu; nhân viên chỉ thấy Ticket của công ty mình | In Scope | High | Có | Có sẵn | Nhóm quyền `res.groups`, quyền model, luật bản ghi `ir.rule` có sẵn; nhóm khai báo nhóm và luật cho model mới | H02, H04 |
-| Nền tảng addon và dữ liệu demo | Cửa hàng mẫu GocSetUp | Addon `gocsetup_demo` có khách, sản phẩm, đơn Sales và POS, thanh toán; cài lại không tạo trùng | In Scope | High | Có | Có sẵn | Model đơn, khách, sản phẩm chuẩn; nhóm đóng gói dữ liệu mẫu vào addon | H03 |
-| Nền tảng addon và dữ liệu demo | Đọc dữ liệu đơn, giao nhận, thực thu | Lấy giá thực trả, mốc giao, tiền đã thu và lịch sử hoàn của từng dòng bán | In Scope | High | Có | Có sẵn | Đọc `sale.order`, `pos.order`, `account.move`, `pos.payment`, `stock.move.line`; nhóm viết lớp đọc chung | H05 |
-| Nền tảng addon và dữ liệu demo | Hồ sơ Ticket và lịch sử | Ticket theo từng dòng hàng, có phiên bản và lịch sử sự kiện | In Scope | High | Có | Mở rộng | Helpdesk là bản Enterprise nên tự làm `refund.case`, `refund.case.line` (dòng Ticket), `refund.event` (lịch sử); dùng chatter `mail.thread` có sẵn để theo dõi | H04 |
-| Nền tảng addon và dữ liệu demo | Chống ghi lặp khi thao tác đồng thời | Hai yêu cầu cùng lúc không làm hoàn hoặc chi trùng; gửi lại không tạo bản ghi thứ hai | In Scope | High | Có | Mở rộng | Khóa dòng của PostgreSQL qua ORM, khóa theo mã yêu cầu | H10 |
-| Tiếp nhận và tra cứu Ticket | Tra cứu đơn | Tìm đơn Sales hoặc POS theo mã đơn, SĐT; nhiều kết quả thì cho chọn; chưa xác minh thì che dữ liệu riêng | In Scope | High | Có | Mở rộng | Tìm kiếm qua ORM trên đơn có sẵn; dịch vụ tra cứu và che dữ liệu do nhóm viết | T02 |
-| Tiếp nhận và tra cứu Ticket | Danh sách và chi tiết Ticket | Nhân viên lọc Ticket theo trạng thái, người phụ trách; xem đủ thông tin trên form | In Scope | High | Có | Mở rộng | View danh sách, form, tìm kiếm chuẩn của Odoo cho model mới | T01 |
-| Tiếp nhận và tra cứu Ticket | Vòng đời Ticket | Ticket chuyển trạng thái đúng thứ tự, có người phụ trách và lịch sử | In Scope | High | Có | Mở rộng | Trạng thái và hàm chuyển do nhóm viết; giao việc dùng activity có sẵn | T04 |
-| Tiếp nhận và tra cứu Ticket | Khách gửi yêu cầu trên portal | Khách gửi yêu cầu trả hàng từ trang chi tiết đơn của mình | In Scope | High | Có | Mở rộng | Trang "Đơn của tôi" của `portal` và `sale` có sẵn; nhóm thêm nút, biểu mẫu và controller | T03 |
-| Chính sách và tính tiền hoàn | Chính sách theo phiên bản | Cửa hàng tự nhập chính sách theo phiên bản và ngày hiệu lực; đơn cũ dùng bản lúc mua | In Scope | High | Có | Mở rộng | Odoo không có model chính sách hoàn; tự làm `refund.policy` | Q02, Q04 |
-| Chính sách và tính tiền hoàn | Kiểm điều kiện hoàn | Xét thời hạn, tình trạng hàng, bằng chứng theo chính sách đã cấu hình; trả kết quả có căn cứ | In Scope | High | Có | Mở rộng | Logic Python của nhóm | Q01, Q03 |
-| Chính sách và tính tiền hoàn | Tính tiền hoàn | Tính theo giá thực trả, chính sách và tiền đã thu; phân biệt chưa biết và 0đ | In Scope | High | Có | Mở rộng | Logic Python dùng chung cho biểu mẫu và agent | Q05 |
-| Chính sách và tính tiền hoàn | Voucher, trả lẻ và trả cả nhóm | Tính ưu đãi mất hiệu lực khi trả lẻ, xác định khi nào phải trả cả nhóm (D21a) | In Scope | High | Có | Mở rộng | Đọc chương trình ưu đãi `sale_loyalty`, `pos_loyalty` có sẵn; phân bổ do nhóm tính | Q06 |
-| Chính sách và tính tiền hoàn | Lưu kết quả đánh giá | Mỗi lần tính lưu một bản đề xuất có căn cứ theo phiên bản Ticket | In Scope | High | Có | Mở rộng | Tự làm `refund.assessment` | Q07 |
-| Chính sách và tính tiền hoàn | Phân loại hướng xử lý | Xác định hoàn, đổi, bảo hành, sửa chữa hoặc chuyển nhân viên | In Scope | High | Có | Mở rộng | Logic của nhóm. Nhóm nâng từ P1 lên High | Q08 |
-| Chính sách và tính tiền hoàn | Biểu mẫu thiết lập, tách người duyệt và người chi | Áp dụng chính sách theo phạm vi; người duyệt và người chi là hai người khác nhau | In Scope | Medium | Có | Mở rộng | Nhóm quyền `res.groups` có sẵn; biểu mẫu thiết lập do nhóm làm | Q10 |
-| Kiểm hàng, xác nhận và duyệt | Giữ số lượng, chặn trùng serial | Không hoàn vượt số đã mua; một serial không nằm trong hai Ticket | In Scope | High | Có | Mở rộng | Đọc serial `stock.lot` có sẵn; giữ số lượng do nhóm viết | T05 |
-| Kiểm hàng, xác nhận và duyệt | Nhận và kiểm hàng | Ghi số thực nhận và tình trạng, tách khỏi lời khách khai; chưa kiểm thì chưa duyệt | In Scope | High | Có | Mở rộng | Form kiểm hàng trên dòng Ticket | T06 |
-| Kiểm hàng, xác nhận và duyệt | Lập phiếu nhận trả trên Odoo | Lập phiếu nhập hàng trả về kho, không lập trùng. Agent lập sau khi người có quyền xác nhận | In Scope | High | Có | Có sẵn | Wizard trả hàng `stock.return.picking` có sẵn; nhóm gọi từ Ticket và công cụ agent. Nhóm nâng từ P1 lên High | T06, H08 |
-| Kiểm hàng, xác nhận và duyệt | Khách xác nhận, nhân viên duyệt | Khách xác nhận phương án trên portal; người có quyền duyệt đúng phiên bản khách đã đồng ý | In Scope | High | Có | Mở rộng | Approvals là bản Enterprise nên tự làm; trang xác nhận trên `portal` | T07 |
-| Kiểm hàng, xác nhận và duyệt | Bằng chứng ảnh, video, quét hóa đơn | Khách và nhân viên gửi ảnh, video; đọc mã từ ảnh hóa đơn, lỗi thì nhập tay; dọn file hết hạn | In Scope | Medium | Có | Mở rộng | Lưu file bằng `ir.attachment` có sẵn; OCR hóa đơn của Odoo là bản Enterprise nên tự làm | T08 |
-| Chi tiền mô phỏng và quyết toán | Chứng từ chi mô phỏng | Lập đúng một chứng từ chi mô phỏng cho đề xuất đã duyệt, phân bổ về khoản đã thu | In Scope | High | Có | Mở rộng | Không ghi thanh toán thật; tự làm `refund.payout`, `refund.payout.line` và `refund.allocation` (phân bổ về khoản đã thu) | T09 |
-| Chi tiền mô phỏng và quyết toán | Chống chi trùng và đối soát | Gửi lại không chi lần hai; mất phản hồi thì giữ chờ đối soát | In Scope | High | Có | Mở rộng | Logic của nhóm | T10 |
-| Chi tiền mô phỏng và quyết toán | Bồi thường, phương thức hoàn, khiếu nại | Ghi bồi thường riêng; khiếu nại trước và sau khi chi xử lý khác nhau; đóng và mở lại Ticket | In Scope | High | Có | Mở rộng | Logic của nhóm | Q09 |
-| AI Agent | Công cụ đọc cho agent | Tìm đơn, đọc hồ sơ, tra chính sách, tính đề xuất; mọi công cụ kiểm quyền người dùng | In Scope | High | Có | Mở rộng | Module AI của Odoo là bản Enterprise; nhóm gọi API mô hình từ dịch vụ Python | H06 |
-| AI Agent | Điều phối agent, ngắt khi AI lỗi | Agent trả lời có cấu trúc, dẫn nguồn; AI lỗi hoặc quá thời gian thì nhân viên làm tiếp trên biểu mẫu | In Scope | High | Có | Mở rộng | Logic của nhóm | H07 |
-| AI Agent | Thao tác ghi có xác nhận | Agent tạo nháp Ticket, lập phiếu nhận trả sau khi người có quyền xác nhận | In Scope | High | Có | Mở rộng | Logic của nhóm, gọi wizard trả hàng có sẵn | H08 |
-| AI Agent | Hỏi agent trong Ticket | Nhân viên hỏi ngay trên form Ticket, thấy nguồn và xác nhận thao tác | In Scope | High | Có | Mở rộng | Thành phần giao diện web của nhóm trên form Ticket | T11 |
-| Vận chuyển, theo dõi và dashboard | Vận đơn GHN | Tạo và tra vận đơn GHN; thiếu dữ liệu thì báo rõ | In Scope | Medium | Có | Mở rộng | Odoo không có kết nối GHN; nhóm gọi API GHN | H09 |
-| Vận chuyển, theo dõi và dashboard | Thông báo email hoặc SMS | Gửi thông báo cho khách qua một kênh | In Scope | Medium | Có | Có sẵn | Mẫu email `mail.template` có sẵn; SMS của Odoo cần mua tín dụng dịch vụ | H09 |
-| Vận chuyển, theo dõi và dashboard | Theo dõi Ticket trên portal | Khách xem trạng thái Ticket và vận chuyển trên trang của mình | In Scope | High | Có | Mở rộng | Trang `portal` có sẵn; nhóm thêm trang theo dõi Ticket | T13 |
-| Vận chuyển, theo dõi và dashboard | Bàn giao đổi hàng và bảo hành | Ghi nhận khách đã nhận hàng đổi hoặc chuyển sang bảo hành, lưu xác nhận bàn giao rồi đóng Ticket | In Scope | Medium | Có | Mở rộng | Logic của nhóm trên Ticket. P1 trong 01 Định hướng | T13 |
-| Vận chuyển, theo dõi và dashboard | Dashboard hoàn tiền | Số Ticket theo trạng thái, thời gian xử lý, lý do, tiền đã hoàn; mở được hồ sơ gốc | In Scope | High | Có | Mở rộng | View biểu đồ, pivot có sẵn của Odoo trên dữ liệu Ticket | T12 |
+| Nền tảng addon và dữ liệu demo | Cài addon hoàn tiền | Cài `refund_agent` độc lập vào Odoo 19 Community đang có Sales, POS, kho, kế toán. Nâng cấp không mất dữ liệu, không nhân đôi nút | In Scope | High | Có | Có sẵn | Cơ chế cài và nâng cấp module của Odoo; nhóm viết manifest, phụ thuộc, dữ liệu khởi tạo | S1 · Hậu: [ITCP-148](https://thanhtanto1208.atlassian.net/browse/ITCP-148), [ITCP-89](https://thanhtanto1208.atlassian.net/browse/ITCP-89) |
+| Nền tảng addon và dữ liệu demo | Phân quyền theo nhóm và công ty | Người không có quyền không thấy menu; nhân viên chỉ thấy Ticket của công ty mình | In Scope | High | Có | Có sẵn | Nhóm quyền `res.groups`, quyền model, luật bản ghi `ir.rule` có sẵn; nhóm khai báo nhóm và luật cho model mới | S1 · Hậu: [ITCP-89](https://thanhtanto1208.atlassian.net/browse/ITCP-89), [ITCP-147](https://thanhtanto1208.atlassian.net/browse/ITCP-147) |
+| Nền tảng addon và dữ liệu demo | Cửa hàng mẫu GocSetUp | Addon `gocsetup_demo` có khách, sản phẩm, đơn Sales và POS, thanh toán; cài lại không tạo trùng | In Scope | High | Có | Có sẵn | Model đơn, khách, sản phẩm chuẩn; nhóm đóng gói dữ liệu mẫu vào addon | S1 · Hậu: [ITCP-90](https://thanhtanto1208.atlassian.net/browse/ITCP-90) |
+| Nền tảng addon và dữ liệu demo | Đọc dữ liệu đơn, giao nhận, thực thu | Lấy giá thực trả, mốc giao, tiền đã thu và lịch sử hoàn của từng dòng bán | In Scope | High | Có | Có sẵn | Đọc `sale.order`, `pos.order`, `account.move`, `pos.payment`, `stock.move.line`; nhóm viết lớp đọc chung | S1 · Hậu: [ITCP-202](https://thanhtanto1208.atlassian.net/browse/ITCP-202), [ITCP-93](https://thanhtanto1208.atlassian.net/browse/ITCP-93) |
+| Nền tảng addon và dữ liệu demo | Hồ sơ Ticket và lịch sử | Ticket theo từng dòng hàng, có phiên bản và lịch sử sự kiện | In Scope | High | Có | Mở rộng | Helpdesk là bản Enterprise nên tự làm `refund.case`, `refund.case.line` (dòng Ticket), `refund.event` (lịch sử); dùng chatter `mail.thread` có sẵn để theo dõi | S1 · Hậu: [ITCP-147](https://thanhtanto1208.atlassian.net/browse/ITCP-147) |
+| Nền tảng addon và dữ liệu demo | Chống ghi lặp khi thao tác đồng thời | Hai yêu cầu cùng lúc không làm hoàn hoặc chi trùng; gửi lại không tạo bản ghi thứ hai | In Scope | High | Có | Mở rộng | Khóa dòng của PostgreSQL qua ORM, khóa theo mã yêu cầu | S2 · Tân: [ITCP-203](https://thanhtanto1208.atlassian.net/browse/ITCP-203)<br>S3 · Tân: [ITCP-167](https://thanhtanto1208.atlassian.net/browse/ITCP-167) |
+| Tiếp nhận và tra cứu Ticket | Tra cứu đơn | Tìm đơn Sales hoặc POS theo mã đơn, SĐT; nhiều kết quả thì cho chọn; chưa xác minh thì che dữ liệu riêng | In Scope | High | Có | Mở rộng | Tìm kiếm qua ORM trên đơn có sẵn; dịch vụ tra cứu và che dữ liệu do nhóm viết | S1 · Tân: [ITCP-149](https://thanhtanto1208.atlassian.net/browse/ITCP-149), [ITCP-208](https://thanhtanto1208.atlassian.net/browse/ITCP-208) |
+| Tiếp nhận và tra cứu Ticket | Danh sách và chi tiết Ticket | Nhân viên lọc Ticket theo trạng thái, người phụ trách; xem đủ thông tin trên form | In Scope | High | Có | Mở rộng | View danh sách, form, tìm kiếm chuẩn của Odoo cho model mới | S1 · Tân: [ITCP-146](https://thanhtanto1208.atlassian.net/browse/ITCP-146) |
+| Tiếp nhận và tra cứu Ticket | Vòng đời Ticket | Ticket chuyển trạng thái đúng thứ tự, có người phụ trách và lịch sử | In Scope | High | Có | Mở rộng | Trạng thái và hàm chuyển do nhóm viết; giao việc dùng activity có sẵn | S1 · Tân: [ITCP-150](https://thanhtanto1208.atlassian.net/browse/ITCP-150)<br>S2 · Tân: [ITCP-209](https://thanhtanto1208.atlassian.net/browse/ITCP-209) |
+| Tiếp nhận và tra cứu Ticket | Khách gửi yêu cầu trên portal | Khách gửi yêu cầu trả hàng từ trang chi tiết đơn của mình | In Scope | High | Có | Mở rộng | Trang "Đơn của tôi" của `portal` và `sale` có sẵn; nhóm thêm nút, biểu mẫu và controller | S2 · Tân: [ITCP-91](https://thanhtanto1208.atlassian.net/browse/ITCP-91) |
+| Chính sách và tính tiền hoàn | Chính sách theo phiên bản | Cửa hàng tự nhập chính sách theo phiên bản và ngày hiệu lực; đơn cũ dùng bản lúc mua | In Scope | High | Có | Mở rộng | Odoo không có model chính sách hoàn; tự làm `refund.policy` | S1 · Quỳnh: [ITCP-152](https://thanhtanto1208.atlassian.net/browse/ITCP-152), [ITCP-92](https://thanhtanto1208.atlassian.net/browse/ITCP-92)<br>S2 · Quỳnh: [ITCP-211](https://thanhtanto1208.atlassian.net/browse/ITCP-211) |
+| Chính sách và tính tiền hoàn | Kiểm điều kiện hoàn | Xét thời hạn, tình trạng hàng, bằng chứng theo chính sách đã cấu hình; trả kết quả có căn cứ | In Scope | High | Có | Mở rộng | Logic Python của nhóm | S1 · Quỳnh: [ITCP-99](https://thanhtanto1208.atlassian.net/browse/ITCP-99), [ITCP-155](https://thanhtanto1208.atlassian.net/browse/ITCP-155)<br>S1 · Phong: [ITCP-207](https://thanhtanto1208.atlassian.net/browse/ITCP-207) |
+| Chính sách và tính tiền hoàn | Tính tiền hoàn | Tính theo giá thực trả, chính sách và tiền đã thu; phân biệt chưa biết và 0đ | In Scope | High | Có | Mở rộng | Logic Python dùng chung cho biểu mẫu và agent | S2 · Quỳnh: [ITCP-159](https://thanhtanto1208.atlassian.net/browse/ITCP-159) |
+| Chính sách và tính tiền hoàn | Voucher, trả lẻ và trả cả nhóm | Tính ưu đãi mất hiệu lực khi trả lẻ, xác định khi nào phải trả cả nhóm (D21a) | In Scope | High | Có | Mở rộng | Đọc chương trình ưu đãi `sale_loyalty`, `pos_loyalty` có sẵn; phân bổ do nhóm tính | S1 · Quỳnh: [ITCP-97](https://thanhtanto1208.atlassian.net/browse/ITCP-97) |
+| Chính sách và tính tiền hoàn | Lưu kết quả đánh giá | Mỗi lần tính lưu một bản đề xuất có căn cứ theo phiên bản Ticket | In Scope | High | Có | Mở rộng | Tự làm `refund.assessment` | S1 · Quỳnh: [ITCP-161](https://thanhtanto1208.atlassian.net/browse/ITCP-161) |
+| Chính sách và tính tiền hoàn | Phân loại hướng xử lý | Xác định hoàn, đổi, bảo hành, sửa chữa hoặc chuyển nhân viên | In Scope | High | Có | Mở rộng | Logic của nhóm. Nhóm nâng từ P1 lên High | S2 · Quỳnh: [ITCP-163](https://thanhtanto1208.atlassian.net/browse/ITCP-163) |
+| Chính sách và tính tiền hoàn | Biểu mẫu thiết lập, tách người duyệt và người chi | Áp dụng chính sách theo phạm vi; người duyệt và người chi là hai người khác nhau | In Scope | Medium | Có | Mở rộng | Nhóm quyền `res.groups` có sẵn; biểu mẫu thiết lập do nhóm làm | S1 · Quỳnh: [ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171) |
+| Kiểm hàng, xác nhận và duyệt | Giữ số lượng, chặn trùng serial | Không hoàn vượt số đã mua; một serial không nằm trong hai Ticket | In Scope | High | Có | Mở rộng | Đọc serial `stock.lot` có sẵn; giữ số lượng do nhóm viết | S2 · Tân: [ITCP-94](https://thanhtanto1208.atlassian.net/browse/ITCP-94), [ITCP-210](https://thanhtanto1208.atlassian.net/browse/ITCP-210) |
+| Kiểm hàng, xác nhận và duyệt | Nhận và kiểm hàng | Ghi số thực nhận và tình trạng, tách khỏi lời khách khai; chưa kiểm thì chưa duyệt | In Scope | High | Có | Mở rộng | Form kiểm hàng trên dòng Ticket | S1 · Phong: [ITCP-95](https://thanhtanto1208.atlassian.net/browse/ITCP-95), [ITCP-160](https://thanhtanto1208.atlassian.net/browse/ITCP-160) |
+| Kiểm hàng, xác nhận và duyệt | Lập phiếu nhận trả trên Odoo | Lập phiếu nhập hàng trả về kho, không lập trùng. Agent lập sau khi người có quyền xác nhận | In Scope | High | Có | Có sẵn | Wizard trả hàng `stock.return.picking` có sẵn; nhóm gọi từ Ticket và công cụ agent. Nhóm nâng từ P1 lên High | S3 · Hậu: [ITCP-194](https://thanhtanto1208.atlassian.net/browse/ITCP-194) |
+| Kiểm hàng, xác nhận và duyệt | Khách xác nhận, nhân viên duyệt | Khách xác nhận phương án trên portal; người có quyền duyệt đúng phiên bản khách đã đồng ý | In Scope | High | Có | Mở rộng | Approvals là bản Enterprise nên tự làm; trang xác nhận trên `portal` | S2 · Quỳnh: [ITCP-96](https://thanhtanto1208.atlassian.net/browse/ITCP-96), [ITCP-212](https://thanhtanto1208.atlassian.net/browse/ITCP-212) |
+| Kiểm hàng, xác nhận và duyệt | Bằng chứng ảnh, video, quét hóa đơn | Khách và nhân viên gửi ảnh, video; đọc mã từ ảnh hóa đơn, lỗi thì nhập tay; dọn file hết hạn | In Scope | Medium | Có | Mở rộng | Lưu file bằng `ir.attachment` có sẵn; OCR hóa đơn của Odoo là bản Enterprise nên tự làm | S2 · Phong: [ITCP-158](https://thanhtanto1208.atlassian.net/browse/ITCP-158)<br>S3 · Phong: [ITCP-162](https://thanhtanto1208.atlassian.net/browse/ITCP-162), [ITCP-105](https://thanhtanto1208.atlassian.net/browse/ITCP-105)<br>S3 · Hậu: [ITCP-185](https://thanhtanto1208.atlassian.net/browse/ITCP-185) |
+| Chi tiền mô phỏng và quyết toán | Chứng từ chi mô phỏng | Lập đúng một chứng từ chi mô phỏng cho đề xuất đã duyệt, phân bổ về khoản đã thu | In Scope | High | Có | Mở rộng | Không ghi thanh toán thật; tự làm `refund.payout`, `refund.payout.line` và `refund.allocation` (phân bổ về khoản đã thu) | S3 · Tân: [ITCP-101](https://thanhtanto1208.atlassian.net/browse/ITCP-101) |
+| Chi tiền mô phỏng và quyết toán | Chống chi trùng và đối soát | Gửi lại không chi lần hai; mất phản hồi thì giữ chờ đối soát | In Scope | High | Có | Mở rộng | Logic của nhóm | S3 · Tân: [ITCP-170](https://thanhtanto1208.atlassian.net/browse/ITCP-170) |
+| Chi tiền mô phỏng và quyết toán | Bồi thường, phương thức hoàn, khiếu nại | Ghi bồi thường riêng; khiếu nại trước và sau khi chi xử lý khác nhau; đóng và mở lại Ticket | In Scope | High | Có | Mở rộng | Logic của nhóm | S3 · Quỳnh: [ITCP-172](https://thanhtanto1208.atlassian.net/browse/ITCP-172), [ITCP-107](https://thanhtanto1208.atlassian.net/browse/ITCP-107), [ITCP-108](https://thanhtanto1208.atlassian.net/browse/ITCP-108) |
+| AI Agent | Công cụ đọc cho agent | Tìm đơn, đọc hồ sơ, tra chính sách, tính đề xuất; mọi công cụ kiểm quyền người dùng | In Scope | High | Có | Mở rộng | Module AI của Odoo là bản Enterprise; nhóm gọi API mô hình từ dịch vụ Python | S2 · Hậu: [ITCP-182](https://thanhtanto1208.atlassian.net/browse/ITCP-182), [ITCP-183](https://thanhtanto1208.atlassian.net/browse/ITCP-183)<br>S2 · Quỳnh: [ITCP-215](https://thanhtanto1208.atlassian.net/browse/ITCP-215), [ITCP-216](https://thanhtanto1208.atlassian.net/browse/ITCP-216) |
+| AI Agent | Điều phối agent, ngắt khi AI lỗi | Agent trả lời có cấu trúc, dẫn nguồn; AI lỗi hoặc quá thời gian thì nhân viên làm tiếp trên biểu mẫu | In Scope | High | Có | Mở rộng | Logic của nhóm | S2 · Hậu: [ITCP-156](https://thanhtanto1208.atlassian.net/browse/ITCP-156) |
+| AI Agent | Thao tác ghi có xác nhận | Agent tạo nháp Ticket, lập phiếu nhận trả sau khi người có quyền xác nhận | In Scope | High | Có | Mở rộng | Logic của nhóm, gọi wizard trả hàng có sẵn | S3 · Hậu: [ITCP-166](https://thanhtanto1208.atlassian.net/browse/ITCP-166) |
+| AI Agent | Hỏi agent trong Ticket | Nhân viên hỏi ngay trên form Ticket, thấy nguồn và xác nhận thao tác | In Scope | High | Có | Mở rộng | Thành phần giao diện web của nhóm trên form Ticket | S2 · Hậu: [ITCP-102](https://thanhtanto1208.atlassian.net/browse/ITCP-102) |
+| Vận chuyển, theo dõi và dashboard | Vận đơn GHN | Tạo và tra vận đơn GHN; thiếu dữ liệu thì báo rõ | In Scope | Medium | Có | Mở rộng | Odoo không có kết nối GHN; nhóm gọi API GHN | S3 · Hậu: [ITCP-195](https://thanhtanto1208.atlassian.net/browse/ITCP-195) |
+| Vận chuyển, theo dõi và dashboard | Thông báo qua email | Gửi thông báo cho khách qua email | In Scope | Medium | Có | Có sẵn | Mẫu email `mail.template` có sẵn; nhóm soạn nội dung và gắn vào các bước của Ticket | S3 · Quỳnh: [ITCP-196](https://thanhtanto1208.atlassian.net/browse/ITCP-196) |
+| Vận chuyển, theo dõi và dashboard | Theo dõi Ticket trên portal | Khách xem trạng thái Ticket và vận chuyển trên trang của mình | In Scope | High | Có | Mở rộng | Trang `portal` có sẵn; nhóm thêm trang theo dõi Ticket | S3 · Phong: [ITCP-164](https://thanhtanto1208.atlassian.net/browse/ITCP-164) |
+| Vận chuyển, theo dõi và dashboard | Bàn giao đổi hàng và bảo hành | Ghi nhận khách đã nhận hàng đổi hoặc chuyển sang bảo hành, lưu xác nhận bàn giao rồi đóng Ticket | In Scope | Medium | Có | Mở rộng | Logic của nhóm trên Ticket. P1 trong 01 Định hướng | S3 · Quỳnh: [ITCP-169](https://thanhtanto1208.atlassian.net/browse/ITCP-169) |
+| Vận chuyển, theo dõi và dashboard | Dashboard hoàn tiền | Số Ticket theo trạng thái, thời gian xử lý, lý do, tiền đã hoàn; mở được hồ sơ gốc | In Scope | High | Có | Mở rộng | View biểu đồ, pivot có sẵn của Odoo trên dữ liệu Ticket | S2 · Phong: [ITCP-103](https://thanhtanto1208.atlassian.net/browse/ITCP-103)<br>S3 · Phong: [ITCP-104](https://thanhtanto1208.atlassian.net/browse/ITCP-104) |
 
 ### Out of Scope
 

@@ -1,57 +1,53 @@
 # Nghiệm thu và demo
 
+Tiêu chí chi tiết của từng ca nằm ở [Nghiệm thu và demo](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/acceptance-and-demo.md) trên nhánh `staging`. File này tóm tắt cách nhóm kiểm thử và kịch bản demo.
+
 ## Dữ liệu dùng để kiểm thử
 
-Nhóm dùng 300 đơn hàng mô phỏng do script sinh cho một cửa hàng đồ công nghệ giả định. Dữ liệu dùng để nạp vào database thử nghiệm Odoo 19. Cách sinh, nội dung từng file và cách nạp được mô tả trong [Dữ liệu mô phỏng](data-mau.md). Trước khi demo, cần có thêm một tài khoản khách hàng trên portal (gắn với khách KH01), một tài khoản nhân viên quầy và một tài khoản trưởng ca.
+Addon `gocsetup_demo` nạp 300 đơn mẫu vào Odoo, gồm 189 đơn Sales và 111 đơn POS. Kết quả mong đợi của các ca tính tiền lấy từ [bộ chính sách mẫu và ca tính tay](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/sample-policies-and-cases.md).
 
-Ca demo chính dùng đơn SO001 của khách KH01: một laptop giá 15.000.000đ và một con chuột giá 450.000đ được giảm 50.000đ. Khách nhận hàng được một ngày thì chuột bị lỗi.
+Không dùng `data/mau/refund_cases_expected.csv` làm kết quả chuẩn. File này sinh theo quy tắc cũ, còn nhãn tự duyệt và cách làm tròn đến nghìn đồng.
 
 ## Kịch bản demo
 
-1. **Gửi yêu cầu.** Đăng nhập portal bằng tài khoản khách, mở đơn SO001 và gửi yêu cầu trả con chuột với lý do sản phẩm bị hỏng. Kiểm tra hồ sơ vừa tạo ghi đúng sản phẩm, số lượng và lý do.
-2. **Nhận đề xuất.** Đăng nhập tài khoản nhân viên, mở hồ sơ. Agent đọc hồ sơ hoàn tiền, đối chiếu đơn gốc rồi gợi ý nhân viên kiểm tra sản phẩm.
-3. **Kiểm tra sản phẩm.** Nhân viên ghi tình trạng là lỗi nhà sản xuất, đủ hộp và phụ kiện. Hệ thống tính ra 400.000đ, đạt cả bảy điều kiện và tự duyệt. Hồ sơ hiển thị số tiền, mã quy định CS-2.1 và CS-8.1.
-4. **Chi tiền.** Hệ thống tạo hóa đơn điều chỉnh giảm 400.000đ và phiếu chi ở trạng thái nháp. Khách nhìn thấy trạng thái "Đang chờ nhận tiền".
-5. **Xác nhận.** Kế toán xác nhận chứng từ. Kiểm tra hồ sơ ghi nhận đúng một lần hoàn 400.000đ với các chứng từ mô phỏng tương ứng, và phía khách chuyển sang "Đã hoàn tiền".
+Đơn gồm một laptop và một con chuột giá 450.000đ được giảm 50.000đ, đã thu đủ tiền. Chuột bị lỗi và khách muốn trả riêng chuột.
 
-Sau ca chính, nhóm chạy thêm ca RC04 (chuột trên 500.000đ nên chờ trưởng ca duyệt) và ca RC03 (khách tại quầy, nhận tiền mặt) để cho thấy hai nhánh còn lại.
+1. **Tiếp nhận.** Tìm đơn, xác minh khách, chọn đúng dòng chuột và lập Ticket.
+2. **Kiểm hàng.** Kho xác nhận đã nhận một chuột và ghi kết quả kiểm lỗi.
+3. **Tính tiền.** Odoo tính 400.000đ. Agent giải thích từng khoản và dẫn nguồn.
+4. **Xác nhận và duyệt.** Khách xác nhận số tiền và phương thức. Người có quyền duyệt đúng phương án đó.
+5. **Chi mô phỏng.** Người xác nhận chi ghi nhận kết quả. Kiểm tra chỉ có một chứng từ 400.000đ, dòng laptop không đổi và chuột không còn số lượng để trả.
 
-## Ca nghiệm thu bổ sung
+## Các ca nghiệm thu
 
-| Ca kiểm tra | Kết quả cần quan sát |
-| --- | --- |
-| Khách dùng mã đơn của người khác | Odoo từ chối truy cập nhờ record rule trên portal; agent nhận lỗi thiếu quyền và không đọc được dữ liệu đơn. |
-| Đơn chưa thu tiền | Đi theo nhánh xử lý trả hàng phù hợp, không phát sinh lệnh chi hoàn. |
-| Đã hoàn một phần trước đó | Đề xuất của agent phản ánh đúng số tiền còn lại; module chặn nếu số lượng hoặc số tiền vượt phần còn được hoàn. |
-| Hai hồ sơ khác nhau xin hoàn cho cùng phần tiền và được xử lý đồng thời | Chỉ một lần hoàn được ghi nhận cho phần tiền đó. Hồ sơ còn lại báo lý do cần kiểm tra hoặc phần tiền đã được xử lý. |
-| Nhân viên sửa số lượng sau khi đã duyệt | Module tính lại số tiền và yêu cầu duyệt lại phương án mới trước khi chi. |
-| Nhân viên bấm tạo chứng từ chi hai lần | Module trả về chứng từ đã có, không tạo chứng từ thứ hai. |
-| Dịch vụ AI timeout, trả sai dữ liệu hoặc thiếu thông tin | Agent dừng, báo ngay cho nhân viên và không tạo hay đổi trạng thái hồ sơ. Nhân viên có thể tiếp tục xử lý tay. |
-| Khách chưa gửi bằng chứng cần thiết | Agent liệt kê dữ liệu còn thiếu. Nhân viên xác nhận chuyển hồ sơ sang Chờ bổ sung. |
-| Đơn online mang tới quầy hoặc đơn POS hoàn qua chuyển khoản | Kênh mua và kênh tiếp nhận được lưu riêng. Phương thức hoàn phản ánh lựa chọn đã xác nhận. Nếu nhận tiền mặt, kiểm tra người nhận, quỹ và hạn mức. |
-| Khách mất hóa đơn | Nhân viên tra đơn qua liên hệ đã lưu, đối chiếu email mua hàng hoặc xác minh OTP. Sai thông tin hoặc OTP thất bại thì dừng và báo nhân viên. |
-| Nhân viên nhờ agent tạo hồ sơ | Chỉ ghi hồ sơ sau yêu cầu rõ ràng, đủ trường bắt buộc và xác nhận của nhân viên có quyền. Lịch sử ghi người xác nhận và thời điểm. |
+| Nhóm | Ca | Kiểm gì |
+|---|---|---|
+| Quyền và dòng hàng | P0-01, P0-02 | Che dữ liệu khi chưa xác minh, chọn đúng dòng bán |
+| Chống trả trùng | P0-03, P0-04 | Số lượng còn được trả, serial, hai yêu cầu cùng lúc |
+| Tính tiền | P0-05 đến P0-09 | Tiền thực thu, đồng lẻ, voucher, trả cả nhóm |
+| Kiểm hàng và thay đổi | P0-10, P0-11 | Chưa tìm thấy lỗi, sửa dữ liệu sau khi duyệt |
+| Chi và đối soát | P0-12 | Gửi lại yêu cầu, mất phản hồi |
+| Agent | P0-13 | Không ghi ngoài quyền, biểu mẫu vẫn dùng được khi AI lỗi |
+| Lịch sử và cài đặt | P0-14 đến P0-17 | Chính sách lúc mua, nâng cấp, cài riêng và cài cùng cửa hàng mẫu |
+| Tích hợp | P1-01 đến P1-04 | GHN và kho, ảnh và video, xác nhận của khách, bàn giao |
+
+## Ai kiểm gì
+
+| Tầng | Người làm | Cách làm |
+|---|---|---|
+| Từng chức năng | Người viết chức năng | Pytest hoặc test của Odoo, có cả ca đúng, sai quyền, thiếu dữ liệu và gửi lại |
+| Tự động khi mở PR | GitHub Actions | Chạy pytest, cài và nâng cấp addon trên Odoo 19 |
+| Kiểm thử chung | Phong điều phối | Một lượt cuối mỗi sprint trên giao diện Odoo, dùng cùng một đơn hàng |
+
+Mỗi lượt kiểm ghi môi trường, dữ liệu, kết quả mong đợi, kết quả thực tế và trạng thái đạt, không đạt hoặc chưa chạy. Ca bị bỏ qua không tính là đạt.
 
 ## Đánh giá đóng góp của agent
 
-Chạy cùng một tập hồ sơ qua hai lượt: lượt thứ nhất nhân viên thao tác trực tiếp bằng biểu mẫu và quy tắc cố định; lượt thứ hai dùng agent chuẩn bị sẵn đề xuất. Cả hai lượt dùng chung bộ chính sách đổi trả và phân quyền duyệt.
+Việc này ([ITCP-173](https://thanhtanto1208.atlassian.net/browse/ITCP-173)) chưa được xếp vào sprint nào. Khi làm, nhóm chạy cùng một tập hồ sơ hai lượt, một lượt chỉ dùng biểu mẫu và một lượt có agent chuẩn bị đề xuất.
 
 | Chỉ số | Cách ghi nhận |
-| --- | --- |
-| Thời gian thao tác trực tiếp | Tổng thời gian nhân viên xử lý trên mỗi hồ sơ, tách riêng thời gian chờ kiểm hàng hoặc chờ kế toán xác nhận. |
-| Số lần chuyển tiếp | Số lần hồ sơ phải chuyển qua lại giữa các bộ phận hoặc nhân sự khác nhau. |
-| Số lần phải sửa đề xuất | Số điểm nhân viên phải chỉnh lại trên đề xuất do agent tạo ra. |
-| Độ chính xác cuối ca | Đối chiếu số khoản đã hoàn, số tiền thực chi và trạng thái cuối cùng của từng hồ sơ. |
-
-Nếu nhóm thử `Code Mode` sau MVP, dùng cùng một model và cùng tập dữ liệu để so sánh trực tiếp với phương án gọi từng công cụ MCP. Các chỉ số đối chiếu gồm độ chính xác, thời gian xử lý, chi phí trên mỗi hồ sơ và số lượt gọi công cụ, ưu tiên các ca có nhiều nguồn dữ liệu hoặc lịch sử giao dịch phức tạp để xác định nhóm ca mà `Code Mode` mang lại lợi ích rõ rệt.
-
-## Phân tầng kiểm thử
-| Tầng | Kiểm gì | Công cụ |
-|---|---|---|
-| Unit | 40 ca trong refund_cases_expected.csv: kết quả, số tiền, kênh chi | pytest / Odoo TransactionCase |
-| Model/workflow Odoo | Chuyển trạng thái, version, record rule | Odoo test |
-| Quyền | Khách A không đọc được hồ sơ khách B; bot nhận lỗi thiếu quyền | Odoo test với user khác nhau |
-| Integration | Tool + LLM giả (mock) trả tool call cố định | pytest |
-| AI | 80 phiếu mẫu trong tickets_phan_loai.csv: đúng nhóm, đúng định dạng JSON | Chạy thật, ghi bảng |
-| E2E | Kịch bản demo 5 bước và các ca nghiệm thu bổ sung | Tay, có ảnh chụp |
-| Lỗi | API AI timeout, output sai định dạng, bấm chi hai lần | Mock |
+|---|---|
+| Thời gian thao tác trực tiếp | Thời gian nhân viên xử lý mỗi hồ sơ, không tính lúc chờ kho hoặc chờ xác nhận chi |
+| Số lần chuyển tiếp | Số lần hồ sơ chuyển qua lại giữa các bộ phận |
+| Số lần phải sửa đề xuất | Số điểm nhân viên chỉnh lại trên đề xuất của agent |
+| Độ chính xác cuối ca | So số khoản đã hoàn, số tiền đã chi và trạng thái cuối của hồ sơ |

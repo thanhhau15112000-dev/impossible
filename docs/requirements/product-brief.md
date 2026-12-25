@@ -6,7 +6,7 @@ Retail Refund Agent là module `refund_agent` chạy trên Odoo 19 Community, c�
 
 ## Người dùng
 
-Người dùng chính là **nhân viên chăm sóc khách hàng và nhân viên quầy**. Ngoài ra còn có **trưởng ca và quản lý** duyệt hồ sơ, **kế toán** xác nhận chứng từ chi, và **khách hàng** gửi yêu cầu qua cổng khách hàng của Odoo.
+Người dùng chính là **nhân viên chăm sóc khách hàng và nhân viên quầy**. Ngoài ra còn có **nhân viên kho** kiểm hàng trả, **người duyệt** xét phương án hoàn, **kế toán** xác nhận chứng từ chi, và **khách hàng** gửi yêu cầu, xác nhận phương án trên cổng khách hàng của Odoo.
 
 ## Vấn đề
 
@@ -15,17 +15,17 @@ Khi khách trả một món trong đơn có nhiều món, nhân viên cần bi�
 ## Mục tiêu
 
 - Mỗi yêu cầu có một hồ sơ chung, gắn với đúng dòng hàng khách muốn trả.
-- Số tiền hoàn được tính giống nhau cho mọi hồ sơ, theo một [chính sách đổi trả](../business/chinh-sach-doi-tra.md) viết rõ ràng.
-- Hồ sơ đơn giản dưới 500.000đ được tự duyệt, nhân viên chỉ tập trung vào các ca phức tạp.
+- Số tiền hoàn được tính giống nhau cho mọi hồ sơ, theo phiên bản chính sách cửa hàng đã duyệt và có hiệu lực lúc khách mua.
+- Người duyệt thấy đủ căn cứ, phép tính và cảnh báo trên một màn hình trước khi quyết định. Mọi khoản hoàn đều do người có quyền duyệt.
 - Hồ sơ chỉ báo "Đã hoàn tiền" khi kế toán đã xác nhận chứng từ chi.
 
 ## Đóng góp của chatbot
 
-Agent đọc yêu cầu của khách và hiểu khách muốn gì. Sau đó agent tìm đơn hàng, xếp yêu cầu vào một trong năm nhóm (hoàn tiền, đổi, sửa, tư vấn, chuyển nhân viên), tra chính sách và trình bày đề xuất cho nhân viên kèm mã quy định. Agent cũng trả lời nhân viên khi họ hỏi về chính sách. Agent không tính tiền và không duyệt; hai việc này do code Python trong module thực hiện.
+Agent đọc yêu cầu của khách và hiểu khách muốn gì. Sau đó agent tìm đơn hàng, gợi ý một trong năm hướng xử lý (hoàn tiền, đổi, bảo hành hoặc sửa chữa, tư vấn, chuyển nhân viên), tra chính sách và giải thích đề xuất cho nhân viên kèm nguồn. Agent cũng trả lời nhân viên khi họ hỏi về chính sách. Agent không tính tiền và không duyệt; hai việc này do code Python trong module thực hiện.
 
 ## Kết quả mong đợi
 
-Demo chạy trọn ca chính: khách trả con chuột 400.000đ trong đơn gồm laptop và chuột, hệ thống tự duyệt và ghi nhận đúng một lần hoàn mô phỏng, kèm chứng từ theo phương thức đã xác nhận. Ngoài ra hệ thống cho kết quả đúng ở 40 ca kiểm thử và phân loại đúng ít nhất 80% trong 80 phiếu mẫu. Chi tiết ở [chiến lược kiểm thử](../testing/test-strategy.md).
+Demo chạy trọn ca chính: khách trả con chuột 400.000đ trong đơn gồm laptop và chuột, kho kiểm hàng, khách xác nhận, người có quyền duyệt và hệ thống ghi nhận đúng một lần chi mô phỏng. Ngoài ca chính, sản phẩm được kiểm bằng 21 ca nghiệm thu. Chi tiết ở [Nghiệm thu và demo](../testing/test-strategy.md).
 
 ## Phạm vi
 
@@ -34,8 +34,8 @@ Demo chạy trọn ca chính: khách trả con chuột 400.000đ trong đơn g�
 | Trả hàng hoàn tiền cho đơn online và đơn tại quầy, một hoặc nhiều món trong đơn | Đơn từ sàn thương mại điện tử như Shopee, vì phải theo quy trình tranh chấp của sàn |
 | Phân loại yêu cầu, gợi ý đổi sản phẩm và chuyển bảo hành | Tự động tạo đơn đổi hàng và hủy đơn; agent chỉ gợi ý, nhân viên thao tác |
 | Tính tiền theo giá thực trả, khấu trừ theo chính sách, chống chi trùng | Agent tự duyệt hoặc tự chi tiền |
-| Tự duyệt hồ sơ dưới 500.000đ khi đạt đủ bảy điều kiện | Chi tiền thật qua ngân hàng; demo dùng chứng từ mô phỏng trong Odoo |
-| Đọc ảnh hóa đơn bằng OCR để tìm đơn, nếu POC đạt | Trả hàng tại chi nhánh khác |
+| Khách xác nhận phương án, người có quyền duyệt từng khoản hoàn | Chi tiền thật qua ngân hàng; demo dùng chứng từ mô phỏng trong Odoo |
+| Đọc mã đơn từ ảnh hóa đơn, nhập tay khi ảnh lỗi | Trả hàng tại chi nhánh khác |
 
 ## Liên hệ với yêu cầu chính thức của mentor
 

@@ -1,5 +1,7 @@
 # Công nghệ sử dụng
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Kiến trúc](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/architecture.md).
+
 Hệ thống chạy trên **Odoo 19 Community** (chốt 2026-12-10). Dữ liệu đơn, hóa đơn, kho, POS đều lấy từ Odoo; nhóm viết thêm module `refund_agent` và dịch vụ agent bằng Python. Không dùng website hay cổng thanh toán bên ngoài; chi tiền trong demo là **giả lập** (credit note + payment trong Odoo).
 
 ## Stack

@@ -1,5 +1,7 @@
 # Nghiên cứu kỹ thuật Odoo 19 Community
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Mô hình dữ liệu](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/data-model.md).
+
 Tài liệu này ghi lại dữ liệu nào của Odoo được dùng cho nghiệp vụ đổi trả, nằm ở model nào, và nhóm đã kiểm chứng bằng cách nào. Mọi field và method trong bảng đã được đối chiếu với mã nguồn Odoo nhánh 19.0 (commit `fd2d3ff0`, ngày 13/12/2026). Đường dẫn trong cột "Nguồn" là file trong repo [odoo/odoo](https://github.com/odoo/odoo/tree/19.0). Danh sách module có và không có trong bản Community nằm ở [odoo-modules.md](odoo-modules.md). Các mục thử nạp trong bảng dùng dữ liệu mô phỏng và được ghi nhận theo [bàn giao POC](feasibility-poc.md).
 
 ## 1. Dữ liệu cần dùng
