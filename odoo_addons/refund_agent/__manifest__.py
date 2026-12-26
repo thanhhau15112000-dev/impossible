@@ -12,6 +12,7 @@
         "security/rules.xml",
         "data/ir_sequence.xml",
         "views/refund_case_views.xml",
+        "views/refund_credit_views.xml",
         "views/menus.xml",
         "wizard/order_lookup_wizard_views.xml",
         "views/policy.xml",

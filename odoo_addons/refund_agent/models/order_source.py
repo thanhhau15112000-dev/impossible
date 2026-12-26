@@ -5,8 +5,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from odoo import api, models
-from odoo.exceptions import AccessError
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, ValidationError as OdooValidationError
 
 from ..services.contracts import (
     NotFoundError, OrderLineData, OrderLineRef, OrderSnapshot, OrderSource, PaymentEvidence,
@@ -25,6 +25,31 @@ _STANDARD_CATEGORIES = {
     "Đèn bàn", "Bàn nâng hạ", "Ghế công thái học", "Tựa tay bàn phím", "Giá treo laptop",
     "Khay để đồ", "Kẹp cốc bàn", "Gác chân", "Kẹp dây từ tính",
 }
+
+
+class RefundCreditLine(models.Model):
+    _inherit = "account.move.line"
+
+    refund_stock_move_id = fields.Many2one(
+        "stock.move", string="Dòng nhập trả", copy=False, check_company=True,
+        ondelete="restrict", help="Dòng kho tương ứng khi hoàn cho hàng đã nhận lại.",
+    )
+    _refund_move_unique = models.Constraint(
+        "UNIQUE(refund_stock_move_id)", "Dòng nhập trả đã gắn với chứng từ khác."
+    )
+
+    @api.constrains("refund_stock_move_id", "sale_line_ids", "product_id", "quantity", "product_uom_id")
+    def _check_refund_stock_move(self):
+        for row in self.filtered("refund_stock_move_id"):
+            move = row.refund_stock_move_id
+            if (row.move_id.move_type != "out_refund" or move.state != "done"
+                    or move.location_id.usage != "customer" or move.product_id != row.product_id
+                    or len(row.sale_line_ids) != 1
+                    or move.origin_returned_move_id.sale_line_id != row.sale_line_ids
+                    or not row.product_uom_id or move.product_uom._compute_quantity(
+                        move.quantity, row.product_uom_id, round=False
+                    ) != row.quantity):
+                raise OdooValidationError("Phiếu trả phải khớp dòng bán, sản phẩm và số lượng.")
 
 
 def _refund_category(product: Any) -> str | None:
@@ -305,7 +330,6 @@ class RefundOrderSource(models.AbstractModel):
 
     @api.model
     def _pos_snapshot(self, order: Any, lines: tuple[OrderLineData, ...]) -> OrderSnapshot:
-        lines = self._with_pos_deliveries(order, lines)
         payments = order.payment_ids
         payments.check_access("read")
         complete = (
@@ -423,24 +447,78 @@ class RefundOrderSource(models.AbstractModel):
             for line in lines:
                 returned, held = self._quantities(line)
                 result.append(self._line_data(line, returned_qty=returned, held_qty=held))
+            if source == "pos" and lines:
+                return self._with_pos_deliveries(lines[0].order_id, tuple(result))
             return tuple(result)
         except AccessError as exc:
             raise PermissionDeniedError("Không có quyền xem lịch sử trả hàng.") from exc
+
+    @api.model
+    def _credited_units(self, line: Any) -> tuple[int, int, int]:
+        """Chỉ tính chứng từ hoàn đủ giá trị của từng chiếc trên đúng dòng bán."""
+        units = pending = linked = 0
+        for row in line.invoice_lines:
+            credit = row.move_id
+            if (credit.move_type != "out_refund" or credit.state != "posted"
+                    or credit.payment_state not in ("paid", "in_payment") or credit.reversal_move_ids):
+                continue
+            if (row.sale_line_ids != line or row.product_id != line.product_id
+                    or credit.company_id != line.company_id or credit.currency_id != line.currency_id
+                    or line not in credit.reversed_entry_id.invoice_line_ids.sale_line_ids
+                    or not row.product_uom_id or not line.product_uom_qty):
+                continue
+            qty = row.product_uom_id._compute_quantity(row.quantity, line.product_uom_id, round=False)
+            full_value = line.currency_id.compare_amounts(
+                row.price_total, line.price_total * qty / line.product_uom_qty
+            ) == 0
+            if qty > 0 and qty.is_integer() and row.price_total > 0 and (full_value or row.refund_stock_move_id):
+                if row.refund_stock_move_id:
+                    row._check_refund_stock_move()
+                    linked += int(qty)
+                if credit.payment_state == "paid":
+                    units += int(qty)
+                else:
+                    pending += int(qty)
+        return units, pending, linked
+
+    @api.model
+    def _stock_returned_qty(self, line: Any) -> float:
+        moves = self.env["stock.move"].search([
+            ("company_id", "=", self.env.company.id), ("state", "=", "done"),
+            ("origin_returned_move_id.sale_line_id", "=", line.id),
+            ("location_id.usage", "=", "customer"),
+        ])
+        active = self.env["refund.case"].search([
+            ("return_picking_id", "in", moves.picking_id.ids),
+            ("state", "not in", ["paid", "closed", "cancelled"]),
+        ])
+        closed = self.env["refund.case"].search([
+            ("return_picking_id", "in", moves.picking_id.ids), ("state", "=", "closed"),
+        ]).return_picking_id
+        return sum(
+            move.product_uom._compute_quantity(move.quantity, line.product_uom_id, round=False)
+            for move in moves if move.picking_id not in active.return_picking_id
+            and not (move.picking_id in closed and move.returned_move_ids.filtered(
+                lambda m: m.state == "done" and m.location_dest_id.usage == "customer"
+                and m.quantity == move.quantity
+            ))
+        )
+
+    @api.model
+    def _ticket_paid(self, case: Any) -> bool:
+        return case.state == "paid" or (
+            case.state in ("closed", "reopened") and any(
+                json.loads(event.changes or "{}").get("state", {}).get("new") == "paid"
+                for event in case.event_ids
+            )
+        )
 
     @api.model
     def _quantities(self, line: Any) -> tuple[float, int]:
         sales = line._name == "sale.order.line"
         company = self.env.company.id
         if sales:
-            moves = self.env["stock.move"].search([
-                ("company_id", "=", company), ("state", "=", "done"),
-                ("origin_returned_move_id.sale_line_id", "=", line.id),
-                ("location_id.usage", "=", "customer"),
-            ])
-            returned = sum(
-                move.product_uom._compute_quantity(move.quantity, line.product_uom_id, round=False)
-                for move in moves
-            )
+            returned = self._stock_returned_qty(line)
         else:
             refunds = self._pos_return_lines([line.id])
             returned = -sum(refunds.mapped("qty"))
@@ -448,27 +526,48 @@ class RefundOrderSource(models.AbstractModel):
         tickets = self.env["refund.case.line"].search([
             ("company_id", "=", company),
             ("sale_line_id" if sales else "pos_line_id", "=", line.id),
-            ("case_id.state", "not in", ["draft", "verified", "cancelled"]),
+            ("case_id.state", "not in", ["draft", "cancelled"]),
         ])
         held = paid = 0
         for ticket in tickets:
             case = ticket.case_id
-            was_paid = case.state == "paid" or (
-                case.state in ("closed", "reopened") and any(
-                    json.loads(event.changes or "{}").get("state", {}).get("new") == "paid"
-                    for event in case.event_ids
-                )
-            )
-            if was_paid:
+            if self._ticket_paid(case):
                 if not ticket.eligible_qty:
                     raise ValidationError("Chưa xác định được số lượng đã hoàn tiền.")
-                paid += ticket.eligible_qty
+                if not (case.credit_id or case.pos_refund_id):
+                    paid += ticket.eligible_qty
             elif case.state != "closed":
                 held += ticket.requested_qty
-        # Chưa có liên kết Ticket với phiếu trả để loại trừ trường hợp tính hai lần.
-        if returned and (paid or held):
-            raise ValidationError("Cần đối chiếu phiếu trả hàng với Ticket của dòng này.")
+        if sales:
+            credited, pending, linked = self._credited_units(line)
+            if (credited or pending or returned) and paid:
+                raise ValidationError("Cần đối chiếu chứng từ hoàn tiền với Ticket đã chi.")
+            # Không tự ghép hai chứng từ chỉ vì số lượng bằng nhau.
+            if linked > returned:
+                raise ValidationError("Chưa xác nhận được dòng nhập trả đã liên kết.")
+            if returned > linked and credited + pending > linked and line.product_uom_qty > 1:
+                raise ValidationError("Cần gắn dòng nhập trả vào chứng từ hoàn để tránh tính trùng.")
+            if returned and line.product_uom_qty == 1:
+                linked = min(1, credited + pending)
+            returned = returned - linked + credited
+            held += pending
+        elif returned and paid:
+            raise ValidationError("Cần đối chiếu phiếu trả POS với Ticket đã chi.")
         return returned + paid, held
+
+    @api.model
+    def _delivered_sales_qty(self, line: Any) -> float:
+        # qty_delivered có thể đã trừ phiếu trả. Dùng lượng giao gốc để chỉ trừ một lần.
+        outgoing = line.move_ids.filtered(
+            lambda move: move.state == "done" and move.location_dest_id.usage == "customer"
+            and not move.origin_returned_move_id and move.product_id == line.product_id
+        )
+        if not outgoing:
+            return line.qty_delivered
+        return sum(
+            move.product_uom._compute_quantity(move.quantity, line.product_uom_id, round=False)
+            for move in outgoing
+        )
 
     @api.model
     def _line_data(
@@ -484,7 +583,7 @@ class RefundOrderSource(models.AbstractModel):
             product_name=line.product_id.name,
             product_category=_refund_category(line.product_id),
             ordered_qty=line.product_uom_qty if sales else line.qty,
-            delivered_qty=line.qty_delivered if sales else None,
+            delivered_qty=self._delivered_sales_qty(line) if sales else None,
             discounted_line_amount=line.price_total if sales else line.price_subtotal_incl,
             returned_qty=returned_qty,
             held_qty=held_qty,

@@ -81,7 +81,7 @@ class TestOrderToTicket(TransactionCase):
                 product_code="SP25",
                 product_name="Chuột",
                 ordered_qty=int(line.product_uom_qty if source == "sales" else line.qty),
-                delivered_qty=None,
+                delivered_qty=int(line.product_uom_qty if source == "sales" else line.qty),
                 returned_qty=self.returned.get(line.id, 0),
                 held_qty=0,
                 net_paid_amount=int(line.price_unit) if source == "sales" else None,
@@ -134,12 +134,12 @@ class TestOrderToTicket(TransactionCase):
         # Chưa xác minh chủ đơn nên chưa gán khách.
         self.assertFalse(case.partner_id)
 
-    def test_many_lines_make_separate_tickets(self) -> None:
-        """Chọn hai dòng thì ra hai Ticket riêng, bấm lại không tạo trùng."""
+    def test_many_lines_make_one_ticket(self) -> None:
+        """Chọn hai dòng thì ra một Ticket, bấm lại không tạo trùng."""
         lookup = self._open()
         lookup.product_ids.write({"chosen": True, "reason_code": "wrong_item"})
         cases = self._create(lookup)
-        self.assertEqual(len(cases), 2)
+        self.assertEqual(len(cases), 1)
         self.assertEqual(cases.line_ids.sale_line_id, self.sale.order_line)
         with self.assertRaisesRegex(UserError, "chọn đơn trước"):
             lookup.action_create_tickets()

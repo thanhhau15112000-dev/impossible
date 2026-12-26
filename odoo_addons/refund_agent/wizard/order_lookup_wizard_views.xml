@@ -63,15 +63,24 @@
                     <h3>
                         Đơn <field name="selected_name" class="oe_inline"/>
                         <field name="selected_source" widget="badge" class="ms-2"/>
-                        <span class="badge text-bg-warning ms-2">Chưa xác minh</span>
+                        <field name="session_verified" invisible="1"/>
+                        <span invisible="session_verified" class="badge text-bg-warning ms-2">Chưa xác minh khách hàng</span>
+                        <span invisible="not session_verified" class="badge text-bg-success ms-2">Đã xác minh trong phiên này</span>
                     </h3>
                     <p class="text-muted">
                         Khách <field name="selected_customer" class="oe_inline"/>.
-                        Chọn sản phẩm cần trả. Mỗi dòng được chọn sẽ tạo một Ticket nháp.
+                        Bấm vào dòng sản phẩm để chọn hoặc bỏ chọn. Các sản phẩm đã chọn sẽ nằm trong cùng một Ticket.
                     </p>
                     <div class="mb-3 p-3 bg-light rounded border">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
-                            <strong>Thanh toán đến hiện tại</strong>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <strong>Thông tin thanh toán</strong>
+                                <field name="payment_status" widget="badge" class="oe_inline mb-0"
+                                       invisible="payment_error"
+                                       decoration-success="payment_status == 'paid'"
+                                       decoration-info="payment_status in ('refunding', 'part_refund')"
+                                       decoration-warning="payment_status in ('unknown', 'cod', 'unpaid', 'partial')"/>
+                            </div>
                             <div class="text-muted" invisible="payment_error">
                                 <span invisible="selected_source != 'pos'">Ngày mua</span>
                                 <span invisible="selected_source != 'sales'">Ngày giao</span>
@@ -81,6 +90,10 @@
                         <field name="payment_error" invisible="not payment_error" class="text-muted"/>
                         <div invisible="payment_error" style="font-variant-numeric: tabular-nums">
                             <div class="d-flex justify-content-between mt-2">
+                                <span>Tổng giá trị đơn hàng</span>
+                                <field name="order_total_text" class="oe_inline mb-0"/>
+                            </div>
+                            <div class="d-flex justify-content-between mt-1">
                                 <span>Đã thu từ khách</span>
                                 <field name="collected_text" class="oe_inline mb-0"/>
                             </div>
@@ -93,16 +106,19 @@
                                 <field name="pending_text" class="oe_inline mb-0"/>
                             </div>
                             <div class="d-flex justify-content-between border-top mt-2 pt-2 fw-bold">
-                                <span>Còn lại của đơn</span>
+                                <span>Số dư thanh toán của đơn</span>
                                 <field name="balance_text" class="oe_inline mb-0 text-nowrap"/>
                             </div>
-                            <small class="text-muted">Số tiền được hoàn lần này còn tùy sản phẩm và chính sách trả hàng.</small>
+                            <field name="payment_note" class="text-muted mb-0 small"/>
                         </div>
                     </div>
-                    <field name="product_ids" nolabel="1" class="refund_products w-100">
+                    <div class="alert alert-info py-2 mb-2" role="status" invisible="not return_block">
+                        <field name="return_block" class="mb-0"/>
+                    </div>
+                    <field name="product_ids" nolabel="1" widget="refund_rows" class="w-100">
                         <list create="0" delete="0" editable="bottom" decoration-muted="available_qty == 0">
                             <field name="order_line_id" column_invisible="1"/>
-                            <field name="chosen" width="55px" readonly="available_qty == 0"/>
+                            <field name="chosen" column_invisible="1" readonly="available_qty == 0"/>
                             <field name="product_code" width="70px"/>
                             <field name="product_name" width="230px"/>
                             <field name="paid_amount" width="110px"/>
@@ -117,7 +133,15 @@
                     </field>
                 </div>
                 <footer>
-                    <button name="action_create_tickets" type="object" string="Tạo Ticket" class="btn-primary" invisible="not selected_id" data-hotkey="s"/>
+                    <button name="action_create_tickets" type="object" string="Tạo Ticket"
+                            class="btn-primary" data-hotkey="s"
+                            invisible="not selected_id or return_block or payment_status not in ('paid', 'partial', 'part_refund', 'refunding', 'refunded')"/>
+                    <button name="action_create_tickets" type="object" string="Tạo yêu cầu trả hàng"
+                            class="btn-primary" data-hotkey="s"
+                            invisible="not selected_id or return_block or payment_status not in ('cod', 'unpaid', 'free')"/>
+                    <button name="action_create_tickets" type="object" string="Tạo Ticket đối soát"
+                            class="btn-primary" data-hotkey="s"
+                            invisible="not selected_id or return_block or (payment_status and payment_status != 'unknown')"/>
                     <button name="action_back" type="object" string="Quay lại danh sách đơn" class="btn-secondary" invisible="not selected_id"/>
                     <button name="action_search" type="object" string="Tìm" class="btn-primary" invisible="selected_id or filter_product_id or matched_by == 'recent'" data-hotkey="q" />
                     <button special="cancel" string="Đóng" class="btn-secondary" data-hotkey="x"/>

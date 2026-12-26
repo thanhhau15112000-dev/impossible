@@ -24,50 +24,174 @@
         <field name="model">refund.case</field>
         <field name="arch" type="xml">
             <form string="Ticket hoàn tiền" create="0" duplicate="0">
-                <header>
-                    <field name="state" widget="statusbar"
-                           statusbar_visible="draft,verified,waiting_return,inspected,waiting_confirm"/>
-                </header>
                 <sheet>
+                    <field name="state" widget="refund_progress" readonly="1" class="w-100"/>
                     <field name="flow_step" invisible="1"/>
+                    <field name="review_summary" invisible="1"/>
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                        <h2 class="m-0"><field name="name" readonly="1"/></h2>
-                        <div>
-                            <button name="action_flow" type="object" string="Tiếp nhận trả hàng" class="btn-primary" invisible="flow_step != 'reserve'" groups="refund_agent.group_refund_intake"/>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <h2 class="m-0"><field name="name" readonly="1"/></h2>
+                            <span class="badge rounded-pill text-bg-success" role="status" invisible="not verified_at">
+                                <i class="fa fa-check me-1" aria-hidden="true"/>Đã xác minh
+                            </span>
+                        </div>
+                    </div>
+                    <div class="rf_review rf_review_0 border rounded p-3">
+                        <h4>Thông tin tiếp nhận · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
+                        <group>
+                            <field name="partner_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="intake_channel" readonly="1" options="{'no_open': True}"/>
+                            <field name="requested_at" readonly="1" options="{'no_open': True}"/>
+                            <field name="created_by_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="verification_method" readonly="1" options="{'no_open': True}"/>
+                            <field name="verified_by_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="verified_at" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                        <field name="line_ids" readonly="1" nolabel="1" widget="ticket_products" options="{'stage': 'intake'}">
+                            <list create="0" delete="0" edit="0" no_open="1">
+                                <field name="return_product"/>
+                                <field name="requested_qty"/>
+                                <field name="reason_code"/>
+                                <field name="customer_note"/>
+                                <field name="edit_info" widget="refund_edit" width="110px"/>
+                            </list>
+                        </field>
+                    </div>
+                    <div class="rf_review rf_review_1 border rounded p-3">
+                        <h4>Thông tin nhận hàng · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
+                        <group>
+                            <field name="return_method" readonly="1" options="{'no_open': True}"/>
+                            <field name="tracking_code" readonly="1" options="{'no_open': True}"/>
+                            <field name="shipping_status" readonly="1" options="{'no_open': True}"/>
+                            <field name="return_picking_id" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                        <field name="line_ids" readonly="1" nolabel="1" widget="ticket_products" options="{'stage': 'receipt'}">
+                            <list create="0" delete="0" edit="0" no_open="1">
+                                <field name="return_product"/>
+                                <field name="requested_qty"/>
+                                <field name="received_qty"/>
+                                <field name="reserved_serials"/>
+                            </list>
+                        </field>
+                    </div>
+                    <div class="rf_review rf_review_2 border rounded p-3">
+                        <h4>Kết quả kiểm hàng · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
+                        <group>
+                            <field name="finding" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                        <field name="line_ids" readonly="1" nolabel="1" widget="ticket_products" options="{'stage': 'inspect'}">
+                            <list create="0" delete="0" edit="0" no_open="1">
+                                <field name="return_product"/>
+                                <field name="received_qty"/>
+                                <field name="review_error" column_invisible="True"/>
+                                <field name="conclusion" widget="refund_conclusion"/>
+                                <field name="disposition"/>
+                                <field name="inspection_note"/>
+                                <field name="reserved_serials"/>
+                                <field name="edit_info" widget="refund_edit" width="110px"/>
+                            </list>
+                        </field>
+                    </div>
+                    <div class="rf_review rf_review_3 border rounded p-3">
+                        <h4>Xác nhận và phê duyệt · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
+                        <group>
+                            <field name="current_assessment_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="approved_assessment_id" readonly="1" options="{'no_open': True}"/>
+                        </group>
+                        <field name="line_ids" readonly="1" nolabel="1" widget="ticket_products" options="{'stage': 'approval'}">
+                            <list create="0" delete="0" edit="0" no_open="1">
+                                <field name="return_product"/>
+                                <field name="received_qty"/>
+                                <field name="review_error" column_invisible="True"/>
+                                <field name="conclusion" widget="refund_conclusion"/>
+                                <field name="disposition"/>
+                            </list>
+                        </field>
+                    </div>
+                    <div class="rf_live">
+                    <div class="border rounded p-3 mb-3">
+                        <div class="text-muted mb-1">Đơn <field name="flow_order" class="oe_inline fw-bold"/> · <field name="purchase_channel" class="oe_inline"/></div>
+                        <field name="line_ids" readonly="1" nolabel="1" widget="ticket_products" options="{'stage': 'live'}">
+                            <list create="0" delete="0">
+                                <field name="return_product"/>
+                                <field name="requested_qty"/>
+                                <field name="reason_code"/>
+                                <field name="received_qty"/>
+                                <field name="review_error" column_invisible="True"/>
+                                <field name="conclusion" widget="refund_conclusion"/>
+                                <field name="disposition"/>
+                                <field name="inspection_note" optional="show"/>
+                                <field name="inspection_photo" widget="image" options="{'size': [48, 48]}"/>
+                                <field name="reserved_serials"/>
+                                <field name="customer_note"/>
+                                <field name="edit_info" widget="refund_edit" width="110px"/>
+                            </list>
+                        </field>
+                    </div>
+                    <div invisible="not return_method" class="border rounded p-3 mb-3">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <strong>Phương thức trả hàng</strong>
+                            <field name="return_method" class="oe_inline mb-0"/>
+                            <field name="shipping_mode" widget="badge" invisible="return_method != 'ghn'"/>
+                        </div>
+                        <div invisible="return_method != 'ghn'">
+                            <div class="d-flex gap-3 align-items-center mt-2 flex-wrap">
+                                <field name="shipping_status" widget="badge" decoration-success="shipping_status == 'delivered'"
+                                       decoration-warning="shipping_status in ('issue','unknown','failed')"/>
+                                <span invisible="not tracking_code">Mã vận đơn <field name="tracking_code" class="oe_inline fw-bold"/></span>
+                            </div>
+
+                        </div>
+                    </div>
+                    <div name="current_work" class="border rounded p-3 mb-3">
+                    <field name="no_collection" invisible="not no_collection" class="fw-bold text-primary w-100 mb-2"/>
+                    <field name="masked_email" widget="refund_email_code" class="w-100" invisible="flow_step != 'verify'" groups="refund_agent.group_refund_intake"/>
+                    <div class="mb-2" invisible="flow_message or not flow_step or flow_step == 'verify'">
+                        <strong class="text-primary">Việc cần làm</strong>
+                        <div invisible="flow_step != 'reserve'">Chọn trả tại cửa hàng hoặc đặt GHN đến lấy hàng.</div>
+                        <div invisible="flow_step != 'shipping'">Theo dõi vận đơn. Kho chỉ xác nhận thực nhận sau khi GHN báo giao thành công.</div>
+                        <div invisible="flow_step != 'receive'">Kho kiểm đếm và xác nhận số lượng thực nhận trước khi kiểm hàng.</div>
+                        <div invisible="flow_step != 'inspect'">Ghi nhận tình trạng thực tế và niêm phong của sản phẩm.</div>
+                        <div invisible="flow_step != 'calculate'">Đối chiếu chính sách lúc mua, số tiền đã thu và lịch sử hoàn.</div>
+                    </div>
+                    <div class="mb-2" invisible="not flow_message">
+                        <div invisible="not flow_amount or no_collection" class="mb-2">
+                            <field name="amount_label" nolabel="1" class="d-block w-100 text-muted"/>
+                            <field name="flow_amount" class="fs-2 fw-bold text-success"/>
+                            <div invisible="state != 'waiting_confirm'">Chờ khách xác nhận phương án hoàn tiền.</div>
+                            <div invisible="state != 'waiting_approval'">Chờ người có quyền phê duyệt.</div>
+                            <div invisible="state != 'approved'">Đã duyệt, chờ chi hoàn.</div>
+                        </div>
+                        <h4 invisible="flow_step != 'resolve'">Xử lý chênh lệch khi kiểm hàng</h4>
+                        <field name="flow_message" class="w-100 mb-0" style="white-space: pre-line; line-height: 1.7"/>
+                    </div>
+                    <div name="step_actions" class="d-flex flex-wrap align-items-center gap-2">
+                            <button name="action_flow" type="object" string="Chọn phương thức trả hàng" class="btn-primary" invisible="flow_step != 'reserve'" groups="refund_agent.group_refund_intake"/>
                             <button name="action_flow" type="object" string="Nhận hàng trả" class="btn-primary" invisible="flow_step != 'receive'" groups="refund_agent.group_refund_inspection"/>
                             <button name="action_flow" type="object" string="Kiểm hàng" class="btn-primary" invisible="flow_step != 'inspect'" groups="refund_agent.group_refund_inspection"/>
                             <button name="action_flow" type="object" string="Tính tiền hoàn" class="btn-primary" invisible="flow_step != 'calculate' or flow_message" groups="refund_agent.group_refund_intake"/>
                             <button name="action_flow" type="object" string="Tính lại" class="btn-secondary" invisible="flow_step != 'calculate' or not flow_message" groups="refund_agent.group_refund_intake"/>
+                            <div invisible="flow_step != 'shipping'" class="d-flex gap-2 mt-2 flex-wrap" groups="refund_agent.group_refund_intake">
+                                <button name="action_shipping_sync" string="Cập nhật từ GHN" type="object" class="btn-secondary" invisible="shipping_mode != 'sandbox'"/>
+                                <button name="action_shipping_sync" string="Mô phỏng bước tiếp" type="object" class="btn-secondary" invisible="shipping_mode != 'mock'"/>
+                                <button name="action_shipping_fail" string="Mô phỏng lấy thất bại" type="object" class="btn-secondary" invisible="shipping_mode != 'mock' or shipping_status != 'ready'"/>
+                                <button name="action_shipping_cancel" string="Hủy vận đơn" type="object" class="btn-link text-danger" confirm="Hủy vận đơn và chọn lại cách trả hàng?" invisible="shipping_status not in ('ready','failed')"/>
+                            </div>
+                        <div invisible="flow_step != 'resolve'" class="d-flex flex-wrap gap-2" groups="refund_agent.group_refund_intake">
+                            <button name="action_flow" type="object" context="{'resolution': 'accept'}" string="Xác nhận theo kết quả kho" class="btn-primary"/>
+                            <button name="action_flow" type="object" context="{'resolution': 'recheck'}" string="Yêu cầu kiểm tra lại" class="btn-secondary"/>
+                            <button name="action_flow" type="object" context="{'resolution': 'reject'}" string="Từ chối yêu cầu" class="btn-outline-danger" groups="refund_agent.group_refund_approval"/>
                         </div>
+                        <field name="can_cancel" invisible="1"/>
+                        <button name="action_cancel_request" type="object" string="Hủy yêu cầu" class="btn-link text-danger ms-auto" invisible="not can_cancel" groups="refund_agent.group_refund_intake"/>
                     </div>
-                    <div class="border rounded p-3 mb-3">
-                        <div class="text-muted mb-1">Đơn <field name="flow_order" class="oe_inline fw-bold"/> · <field name="purchase_channel" class="oe_inline"/></div>
-                        <h4><field name="flow_product" class="w-100"/></h4>
-                        <div class="row g-2 mt-1">
-                            <div class="col-6 col-md-3"><div class="text-muted">Lý do trả</div><field name="reason_code" readonly="1" class="fw-bold"/></div>
-                            <div class="col-6 col-md-3"><div class="text-muted">SL yêu cầu</div><field name="requested_qty" readonly="1" class="fw-bold"/></div>
-                            <div class="col-6 col-md-3"><div class="text-muted">Đã nhận lại</div><field name="received_count" class="fw-bold"/></div>
-                            <div class="col-6 col-md-3"><div class="text-muted">Kiểm hàng</div><span invisible="finding">Chưa kiểm</span><field name="finding" class="fw-bold"/></div>
-                        </div>
-                        <div invisible="not request_note" class="border-top mt-2 pt-2">Ghi chú của khách · <field name="request_note"/></div>
                     </div>
-                    <field name="masked_email" widget="refund_email_code" class="w-100" invisible="flow_step != 'verify'" groups="refund_agent.group_refund_intake"/>
-                    <div class="bg-light p-3 rounded border mb-3" invisible="flow_message or not flow_step or flow_step == 'verify'">
-                        <strong class="text-primary">Bước tiếp theo</strong>
-                        <div invisible="flow_step != 'reserve'">Kiểm tra số lượng có thể trả trước khi tiếp nhận.</div>
-                        <div invisible="flow_step != 'receive'">Đếm hàng khách giao lại và nhập số lượng thực nhận.</div>
-                        <div invisible="flow_step != 'inspect'">Ghi nhận tình trạng thực tế và niêm phong của sản phẩm.</div>
-                        <div invisible="flow_step != 'calculate'">Đối chiếu chính sách lúc mua, số tiền đã thu và lịch sử hoàn.</div>
-                    </div>
-                    <div class="border rounded p-3 mb-3" invisible="not flow_message">
-                        <div invisible="not flow_amount" class="mb-2">
-                            <div class="text-muted">Số tiền đề xuất hoàn</div>
-                            <field name="flow_amount" class="fs-2 fw-bold text-success"/>
-                            <div>Chưa phê duyệt · Chưa chi tiền</div>
-                        </div>
-                        <h4 invisible="flow_amount">Chưa có số tiền đề xuất</h4>
-                        <field name="flow_message" class="w-100 mb-0" style="white-space: pre-line; line-height: 1.7"/>
-                    </div>
+                    <group string="Chứng từ Odoo" invisible="not return_picking_id and not credit_id and not pos_refund_id">
+                        <field name="return_picking_id" invisible="not return_picking_id"/>
+                        <field name="credit_id" invisible="not credit_id"/>
+                        <field name="payment_id" invisible="not payment_id"/>
+                        <field name="pos_refund_id" invisible="not pos_refund_id"/>
+                    </group>
                     <notebook>
                         <page string="Thông tin Ticket">
                             <group>
@@ -86,20 +210,21 @@
                                 </group>
                             </group>
                         </page>
-                        <page string="Lịch sử" name="events">
+                        <page string="Nhật ký thao tác" name="events">
                             <field name="event_ids" readonly="1">
                                 <list string="Sự kiện" create="0" edit="0" delete="0">
                                     <field name="occurred_at"/>
                                     <field name="version"/>
-                                    <field name="event_type"/>
+                                    <field name="audit_title"/>
                                     <field name="actor_id"/>
                                     <field name="rule_code"/>
-                                    <field name="changes"/>
+                                    <field name="audit_detail"/>
                                     <field name="reason"/>
                                 </list>
                             </field>
                         </page>
                     </notebook>
+                    </div>
                 </sheet>
             </form>
         </field>
@@ -118,25 +243,80 @@
                 <field name="case_id" invisible="1"/>
                 <field name="revision" invisible="1"/>
                 <field name="step" invisible="1"/>
+                <field name="assessment" invisible="1" force_save="1"/>
+                <group invisible="step != 'resolve'">
+                    <field name="resolution" readonly="1" force_save="1"/>
+                    <field name="decision_note" required="step == 'resolve' and resolution == 'reject'" placeholder="Ghi căn cứ xử lý chênh lệch"/>
+                </group>
+                <div invisible="step != 'resolve'" class="mb-3">
+                    <span invisible="resolution != 'accept'">Giữ nguyên lời khách khai và tính lại theo kết luận kho cho các dòng chênh lệch.</span>
+                    <span invisible="resolution != 'recheck'">Chuyển các dòng chênh lệch về kho kiểm lại. Không nhập hàng lần hai.</span>
+                    <span invisible="resolution != 'reject'">Từ chối toàn bộ yêu cầu. Cần bàn giao lại hàng cho khách trước khi đóng.</span>
+                </div>
+                <p invisible="step != 'cancel'">Sau khi hủy, khách có thể yêu cầu lại sản phẩm này. Phiếu nhập trả chưa nhận cũng bị hủy.</p>
                 <div class="bg-light border rounded p-3 mb-3">
                     <h5><field name="product" class="w-100"/></h5>
-                    Đơn <field name="order_code" class="oe_inline fw-bold"/> · SL yêu cầu <field name="requested" class="oe_inline fw-bold"/> · <field name="reason" class="oe_inline"/>
+                    Đơn <field name="order_code" class="oe_inline fw-bold"/> · Khách muốn trả <field name="requested" class="oe_inline fw-bold"/> <field name="reason" class="oe_inline" invisible="step != 'inspect'"/>
+                </div>
+                <group invisible="step != 'reserve'">
+                    <field name="method" widget="radio" required="step == 'reserve'"/>
+                </group>
+                <div invisible="step != 'reserve' or method != 'ghn'">
+                    <field name="mode" invisible="1"/>
+                    <div class="alert alert-info" role="status" invisible="mode != 'mock'">Mô phỏng GHN. Không đặt tài xế, không gửi thông tin ra ngoài.</div>
+                    <div class="alert alert-info" role="status" invisible="mode != 'sandbox'">GHN Sandbox. Chỉ nhập dữ liệu thử.</div>
+                    <group>
+                        <group string="Địa chỉ lấy hàng">
+                            <field name="pickup_name"/>
+                            <field name="pickup_phone"/>
+                            <field name="pickup_address"/>
+                            <field name="pickup_ward"/>
+                            <field name="pickup_province"/>
+                        </group>
+                        <group string="Kiện hàng">
+                            <field name="grams"/>
+                            <field name="length"/>
+                            <field name="width"/>
+                            <field name="height"/>
+                        </group>
+                    </group>
+                    <field name="confirm_pickup" class="oe_inline"/> <label for="confirm_pickup"/>
                 </div>
                 <p invisible="step != 'reserve'">Khi tiếp nhận, số lượng này sẽ được tính vào mục Đang xử lý để tránh yêu cầu trùng.</p>
+                <field name="available_lots" invisible="1"/>
+                <field name="choose_serial" invisible="1"/>
+                <field name="serial_required" invisible="1"/>
+                <group invisible="not choose_serial">
+                    <field name="selected_lots" widget="many2many_tags" domain="[('id','in',available_lots)]"
+                           options="{'no_create': True, 'no_open': True}" required="choose_serial"/>
+                </group>
+                <group invisible="not serial_required">
+                    <field name="serials" string="Số sê-ri trên hàng nhận lại" required="serial_required" placeholder="Quét hoặc nhập mã trên sản phẩm"/>
+                </group>
                 <group invisible="step != 'receive'">
                     <field name="quantity"/>
                 </group>
                 <div invisible="step != 'inspect'">
                     <group>
+                        <field name="inspection_photo" widget="image" options="{'size': [110, 110]}" required="step == 'inspect' and condition == 'loi_nsx'"/>
+                        <field name="inspection_note" placeholder="Mô tả lỗi hoặc ghi nhận khi kiểm hàng"/>
+                        <field name="disposition" required="step == 'inspect'"/>
                         <field name="condition" placeholder="Chọn tình trạng thực tế" required="step == 'inspect'"/>
                         <field name="seal" placeholder="Chọn tình trạng niêm phong" required="step == 'inspect'"/>
                         <field name="missing_box"/>
                     </group>
                     <field name="complete" class="oe_inline"/> <label for="complete"/>
                 </div>
+                <group invisible="step != 'cancel'">
+                    <field name="decision_note" string="Lý do hủy" required="step == 'cancel'" placeholder="Ví dụ: khách đổi ý, tạo nhầm sản phẩm"/>
+                </group>
                 <p invisible="step != 'calculate'">Hệ thống sẽ lưu kết quả đánh giá theo chính sách lúc mua. Bước này chưa chi tiền cho khách.</p>
                 <footer>
-                    <button name="action_apply" type="object" string="Xác nhận" class="btn-primary" invisible="step == 'calculate'"/>
+                    <button name="action_apply" type="object" string="Xác nhận" class="btn-primary" invisible="step in ('calculate', 'inspect', 'reserve', 'receive', 'cancel')"/>
+                    <button name="action_apply" type="object" string="Hủy yêu cầu" class="btn-danger" invisible="step != 'cancel'"/>
+                    <button name="action_apply" type="object" string="Hoàn tất kiểm hàng" class="btn-primary" invisible="step != 'inspect'"/>
+                    <button name="action_apply" type="object" string="Xác nhận nhận hàng" class="btn-primary" invisible="step != 'receive'"/>
+                    <button name="action_apply" type="object" string="Xác nhận phương thức trả" class="btn-primary" invisible="step != 'reserve'"/>
                     <button name="action_apply" type="object" string="Tính và lưu kết quả" class="btn-primary" invisible="step != 'calculate'"/>
                     <button special="cancel" string="Quay lại" class="btn-secondary"/>
                 </footer>

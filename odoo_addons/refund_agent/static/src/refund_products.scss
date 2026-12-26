@@ -1,138 +1,70 @@
-.refund_products {
-    container: refund-products / inline-size;
+.rf_progress {
+    margin-bottom: 20px;
+    strong { font-size: 1.1rem; }
+    ol { display: flex; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
+    li { flex: 1; border-top: 4px solid var(--border-color,#dedee5); padding-top: 7px; color: var(--body-color); opacity: .65; }
+    .complete { border-color: #148074; opacity: 1; }
+    .current { border-color: #7862ac; opacity: 1; font-weight: 600; }
+    li button {
+        background: transparent; border: none; color: inherit; font: inherit;
+        text-align: left; width: 100%; padding: 0 0 5px;
+        &:enabled { cursor: pointer; text-decoration: none; }
+        &:enabled:hover { color: #7862ac; text-decoration-style: solid; }
+    }
+    @media(max-width: 640px) { ol { overflow-x: auto; } li { min-width: 100px; } }
+}
+.rf_rows {
+    font-variant-numeric: tabular-nums;
+    section { border: 1px solid var(--border-color,#dedee5); border-radius: 10px; margin-bottom: 10px; }
+    .selected { border-color: #7862ac; }
+    .rf_row {
+        width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 12px;
+        background: transparent; color: inherit; text-align: left; padding: 16px;
+        border: 0; border-radius: 9px;
+        &:enabled:hover, &[aria-expanded=true] { background: rgba(120,98,172,.065); }
+        &:focus-visible { outline: 2px solid #7862ac; }
+        &:disabled { opacity: .7; cursor: not-allowed; }
+        small { display: block; margin-top: 4px; opacity: .75; }
+        .rf_action { font-weight: 600; }
+        &:enabled .rf_action { color: var(--o-brand-primary,#71639e); }
+    }
+    .rf_inputs {
+        display: grid; grid-template-columns: 110px 1fr 1.25fr; gap: 12px; padding: 16px;
+        label { min-width: 0; font-weight: 600; }
+        select, input { margin-top: 6px; height: 40px; border-radius: 6px; font-weight: 400; }
+        select { cursor: pointer; }
+    }
+    @media(max-width: 760px) {
+        .rf_inputs, .rf_row { grid-template-columns: 1fr; gap: 8px; }
+        .rf_row .text-end { text-align: left !important; }
+    }
+}
+.o_form_sheet {
+    .rf_review { display: none; }
+    &:has(.rf_progress[data-review]) .rf_live { display: none; }
+    @for $step from 0 through 3 {
+        &:has(.rf_progress[data-review="#{$step}"]) .rf_review_#{$step} { display: block; }
+    }
 }
 
-@container refund-products (min-width: 0px) {
-    .refund_products .o_list_renderer {
-        .o_list_table, tbody {
-            display: block;
-            width: 100% !important;
-            min-width: 0 !important;
-        }
-        thead, tfoot, tbody > tr:not(.o_data_row) {
-            display: none;
-        }
-        tr.o_data_row {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            grid-template-areas:
-                "title title title price"
-                "code code code price"
-                "bought returned held remaining"
-                "qty reason reason reason"
-                "note note note note";
-            padding: 12px;
-            margin-bottom: 12px;
-            border: 1px solid var(--border-color, #dee2e6);
-            border-radius: 8px;
-            height: auto !important;
-            position: relative;
-            &:has(input[type="checkbox"]:checked) {
-                border-color: var(--o-brand-primary, #71639e);
-            }
-            > td.o_data_cell {
-                width: auto !important;
-                min-width: 0 !important;
-                max-width: none !important;
-                height: auto !important;
-                padding: 5px 6px !important;
-                text-align: left !important;
-                white-space: normal;
-                overflow-wrap: anywhere;
-                border: 0;
-                box-shadow: none;
-                background: transparent;
-                &::before {
-                    display: block;
-                    font-size: .88em;
-                    font-weight: 400;
-                    color: var(--body-color, inherit);
-                    opacity: .8;
-                }
-                &[name="chosen"] {
-                    position: absolute;
-                    top: 12px;
-                    left: 10px;
-                    z-index: 1;
-                }
-                &[name="product_name"] {
-                    grid-area: title;
-                    font-weight: 600;
-                    padding: 5px 4px 0 34px !important;
-                }
-                &[name="product_code"] {
-                    grid-area: code;
-                    padding: 0 4px 8px 34px !important;
-                    opacity: .75;
-                }
-                &[name="paid_amount"] {
-                    grid-area: price;
-                    text-align: right !important;
-                    &::before { content: "Thành tiền"; }
-                }
-                &[name="ordered_qty"] { grid-area: bought; &::before { content: "Đã mua"; } }
-                &[name="returned_qty"] { grid-area: returned; &::before { content: "Đã trả"; } }
-                &[name="held_qty"] { grid-area: held; &::before { content: "Đang xử lý"; } }
-                &[name="available_qty"] {
-                    grid-area: remaining;
-                    font-weight: 700;
-                    background: rgba(0, 143, 128, .09);
-                    border-radius: 5px;
-                    &::before { content: "Còn lại"; }
-                }
-                &[name="return_qty"], &[name="reason_code"], &[name="customer_note"] {
-                    &.o_readonly_modifier { display: none !important; }
-                    margin: 10px 5px 0;
-                    padding: 8px 12px !important;
-                    border: 1px solid var(--border-color, #ced4da) !important;
-                    border-radius: 6px;
-                    background: var(--o-input-background-color, var(--body-bg, white));
-                    cursor: text;
-                    &::before {
-                        font-size: .9rem;
-                        font-weight: 600;
-                        opacity: 1;
-                        margin-bottom: 4px;
-                    }
-                    &:hover, &:focus-within {
-                        border-color: var(--o-brand-primary, #71639e) !important;
-                    }
-                    &:focus-within { box-shadow: 0 0 0 2px rgba(113, 99, 158, .16); }
-                    .o_field_widget, .o_input {
-                        width: 100%;
-                        max-width: 100%;
-                        text-align: left !important;
-                    }
-                    .o_input { border: 0; }
-                }
-                &[name="return_qty"] {
-                    grid-area: qty;
-                    &::before { content: "SL muốn trả"; }
-                }
-                &[name="reason_code"] {
-                    grid-area: reason;
-                    cursor: pointer;
-                    &::before { content: "Lý do"; }
-                }
-                &[name="customer_note"] {
-                    grid-area: note;
-                    &::before { content: "Ghi chú (không bắt buộc)"; }
-                }
-                &[name="reason_code"]:empty::after { content: "Chọn lý do ▾"; }
-                &[name="customer_note"]:empty::after { content: "Nhập ghi chú của khách"; }
-                &:empty::after { color: var(--text-muted, #667085); }
-            }
-        }
-    }
+.rf_progress .rf_invalid { opacity: 1; border-color: #b42318; color: #b42318; font-weight: 600; }
+.rf_conflict {
+    white-space: normal; min-width: 155px; border: 1px solid #c1352c; border-radius: 6px;
+    color: #94271e; padding: 6px 8px; background: #fff5f4;
+    small { margin-top: 4px; line-height: 1.4; }
 }
-@container refund-products (max-width: 460px) {
-    .refund_products .o_list_renderer tr.o_data_row {
-        grid-template-areas:
-            "title title title title"
-            "code code price price"
-            "bought bought returned returned"
-            "held held remaining remaining"
-            "qty qty reason reason"
-            "note note note note";
-    }
+
+.rf_progress .rf_reconfirm { opacity: 1; border-color: #ce7900; color: #925000; font-weight: 600; }
+.rf_progress li button[aria-pressed="true"] { font-weight: 700; }
+
+.rf_products {
+    article { border-top: 1px solid var(--border-color, #dee2e6); margin-top: 12px; padding: 14px 0 3px; overflow-wrap: anywhere; }
+    header strong { font-size: 1.06rem; }
+    .rf_edit { padding: 2px 0; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; margin: 0; }
+    dt, p span { color: var(--text-muted, #627083); font-weight: 400; font-size: .94rem; }
+    dd { font-weight: 500; margin: 4px 0 0; }
+    p { white-space: pre-line; margin: 10px 0 0; }
+    p span { display: block; margin-bottom: 2px; }
 }
+.o_form_sheet .o_field_widget:has(.rf_products) { width: 100% !important; display: block; }

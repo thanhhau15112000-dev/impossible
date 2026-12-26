@@ -1,5 +1,6 @@
 """Email verification for the staff intake screen. Only digests reach the database."""
 import re
+from odoo.http import request
 import secrets
 from datetime import timedelta
 
@@ -60,7 +61,7 @@ class RefundEmailVerification(models.Model):
         self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [self.id])
         self.invalidate_recordset()
         if (self.state != "draft" or self.version != revision or self.cancel_hold != "none"
-                or self.company_id != self.env.company or len(self.line_ids) != 1):
+                or self.company_id != self.env.company or not self.line_ids):
             raise UserError("Ticket đã thay đổi. Hãy tải lại trang.")
         order = self._otp_order()
         order.check_access("read")
@@ -129,8 +130,63 @@ class RefundEmailVerification(models.Model):
                 return {"error": "Đã nhập sai 5 lần. Hãy gửi mã mới."}
             return {"error": f"Mã không đúng. Còn {5 - row.attempts} lần thử."}
         row.digest = False
+        self._mark_order_verified(order, fields.Datetime.now())
+        session_key = self._intake_key(order)
+        if session_key:
+            entry = request.session.get(session_key, {})
+            for other in self.browse(entry.get("drafts", [])).exists():
+                if (other != self and other.state == "draft" and other.create_uid == self.env.user
+                        and other.cancel_hold == "none" and other._otp_order() == order
+                        and other.company_id == self.company_id and other.intake_channel == "counter"):
+                    other._otp_context(other.version)
+                    if other._hold_problem():
+                        continue
+                    other._mark_order_verified(order, self.verified_at)
+            request.session[session_key] = {"proof": self.id}
+        return {"verified": True}
+
+    def _mark_order_verified(self, order, timestamp):
+        problem = self._hold_problem()
+        if problem:
+            raise UserError(problem)
         self.write({"verification_method": "OTP qua email", "verification_ref": order.name,
-                    "verified_at": fields.Datetime.now(), "verified_by_id": self.env.uid,
+                    "verified_at": timestamp, "verified_by_id": self.env.uid,
                     "partner_id": order.partner_id.id})
         self._transition_state("draft", "verified", rule_code="D05")
-        return {"verified": True}
+
+    def _intake_key(self, order):
+        if not request or request.session.uid != self.env.uid or not order:
+            return None
+        order.check_access("read")
+        email = self._otp_address(order)
+        if not email or order.company_id != self.env.company:
+            return None
+        scope = (self.env.cr.dbname, request.session.sid, self.env.uid, order.company_id.id,
+                 order._name, order.id, order.partner_id.id, email.lower())
+        return "refund_order_" + hmac(self.sudo().env, "refund.intake", repr(scope))
+
+    def _intake_proof(self, order):
+        key = self._intake_key(order)
+        proof_id = key and request.session.get(key, {}).get("proof")
+        if not proof_id or not self.env.user.has_group("refund_agent.group_refund_intake"):
+            return False
+        proof = self.browse(proof_id).exists()
+        if (proof and proof.state != "draft" and proof.verified_by_id == self.env.user
+                and proof.verification_method == "OTP qua email" and proof.partner_id == order.partner_id
+                and proof._otp_order() == order and proof.verification_ref == order.name):
+            return proof.verified_at
+        return False
+
+    def _register_intake(self):
+        for case in self:
+            order = case._otp_order()
+            key = case._intake_key(order)
+            if not key:
+                continue
+            verified_at = case._intake_proof(order)
+            if verified_at:
+                case._otp_context(case.version)
+                case._mark_order_verified(order, verified_at)
+            else:
+                drafts = request.session.get(key, {}).get("drafts", [])
+                request.session[key] = {"drafts": [*drafts, case.id]}

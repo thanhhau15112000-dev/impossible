@@ -28,11 +28,11 @@ access_refund_case_line_approval,refund.case.line approval,model_refund_case_lin
 access_refund_case_line_payout,refund.case.line payout,model_refund_case_line,group_refund_payout,1,0,0,0
 access_refund_case_line_admin,refund.case.line admin,model_refund_case_line,group_refund_admin,1,1,1,0
 access_refund_case_line_report,refund.case.line report,model_refund_case_line,group_refund_report,1,0,0,0
-access_refund_event_intake,refund.event intake,model_refund_event,group_refund_intake,1,0,1,0
-access_refund_event_inspection,refund.event inspection,model_refund_event,group_refund_inspection,1,0,1,0
+access_refund_event_intake,refund.event intake,model_refund_event,group_refund_intake,1,0,0,0
+access_refund_event_inspection,refund.event inspection,model_refund_event,group_refund_inspection,1,0,0,0
 access_refund_event_approval,refund.event approval,model_refund_event,group_refund_approval,1,0,0,0
 access_refund_event_payout,refund.event payout,model_refund_event,group_refund_payout,1,0,0,0
-access_refund_event_admin,refund.event admin,model_refund_event,group_refund_admin,1,0,1,0
+access_refund_event_admin,refund.event admin,model_refund_event,group_refund_admin,1,0,0,0
 access_refund_event_report,refund.event report,model_refund_event,group_refund_report,1,0,0,0
 access_refund_order_lookup_intake,refund.order.lookup intake,model_refund_order_lookup,group_refund_intake,1,1,1,1
 access_refund_order_lookup_line_intake,refund.order.lookup.line intake,model_refund_order_lookup_line,group_refund_intake,1,1,1,1

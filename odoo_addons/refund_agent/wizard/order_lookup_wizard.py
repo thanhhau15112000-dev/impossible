@@ -39,6 +39,16 @@ class RefundOrderLookup(models.TransientModel):
         "refund.order.lookup.line", "lookup_id", string="Đơn tìm được", readonly=True
     )
     # Đơn đang được chọn để lấy sản phẩm. Trống nghĩa là đang ở bước tìm đơn.
+    session_verified = fields.Boolean(compute="_compute_session_verified")
+
+    @api.depends("selected_id")
+    def _compute_session_verified(self):
+        for wizard in self:
+            row = wizard.selected_id
+            model = "sale.order" if row.source == "sales" else "pos.order"
+            order = row and self.env[model].browse(row.order_id).exists()
+            wizard.session_verified = bool(order and self.env["refund.case"]._intake_proof(order))
+
     selected_id = fields.Many2one(
         "refund.order.lookup.line", string="Đơn đã chọn", readonly=True, ondelete="set null"
     )
@@ -220,6 +230,30 @@ class RefundOrderLookup(models.TransientModel):
             # Không nói rõ là thiếu quyền hay không có đơn, để không lộ thông tin.
             raise UserError("Không mở được đơn này. Hãy tìm lại đơn.") from error
 
+    order_total_text = fields.Char(compute="_compute_payment_summary")
+    payment_status = fields.Selection([
+        ("unknown", "Chưa xác định thanh toán"), ("cod", "COD · Chưa thu tiền"),
+        ("unpaid", "Chưa thu tiền"), ("partial", "Thanh toán một phần"),
+        ("paid", "Đã thanh toán"), ("refunding", "Đang chờ hoàn"),
+        ("part_refund", "Đã hoàn một phần"), ("refunded", "Đã hoàn toàn bộ"),
+        ("free", "Đơn 0 ₫"),
+    ], compute="_compute_payment_summary")
+    payment_note = fields.Char(compute="_compute_payment_summary")
+    return_block = fields.Char(compute="_compute_return_block")
+
+    @api.depends("product_ids.available_qty", "product_ids.held_qty")
+    def _compute_return_block(self) -> None:
+        for wizard in self:
+            rows = wizard.product_ids
+            wizard.return_block = False
+            if rows and not any(rows.mapped("available_qty")):
+                if any(rows.mapped("held_qty")):
+                    wizard.return_block = (
+                        "Không thể tạo thêm Ticket. Sản phẩm đang được xử lý trong yêu cầu trước."
+                    )
+                else:
+                    wizard.return_block = "Không còn sản phẩm có thể chọn để trả trong đơn này."
+
     payment_date_text = fields.Char(compute="_compute_payment_summary")
     collected_text = fields.Char(compute="_compute_payment_summary")
     refunded_text = fields.Char(compute="_compute_payment_summary")
@@ -230,6 +264,9 @@ class RefundOrderLookup(models.TransientModel):
     @api.depends("selected_id")
     def _compute_payment_summary(self) -> None:
         for wizard in self:
+            wizard.order_total_text = False
+            wizard.payment_status = False
+            wizard.payment_note = False
             wizard.payment_date_text = False
             wizard.collected_text = False
             wizard.refunded_text = False
@@ -252,6 +289,35 @@ class RefundOrderLookup(models.TransientModel):
             refunded = data.already_refunded_amount
             pending = data.pending_refund_amount
             balance = None if None in (paid, refunded, pending) else paid - refunded - pending
+            model = "sale.order" if data.source == "sales" else "pos.order"
+            record = self.env[model].browse(order.order_id)
+            total = int(record.amount_total)
+            wizard.order_total_text = _format_amount(total)
+            note = "Số dư của cả đơn chưa tính điều kiện trả hàng của từng sản phẩm."
+            if paid is None:
+                status = "unknown"
+                note = "Chưa đủ chứng từ để xác định số tiền đã thu."
+            elif not paid and total:
+                # Chỉ dữ liệu GocSetUp quy ước lưu kênh thanh toán ở mã tham chiếu.
+                cod = (data.source == "sales"
+                       and (record.client_order_ref or "").split("/")[0].strip().lower() == "cod"
+                       and record.get_external_id().get(record.id, "").startswith("gocsetup_demo."))
+                status = "cod" if cod else "unpaid"
+                note = "Đơn chưa thu tiền. Có thể tiếp nhận trả hàng nhưng không phát sinh hoàn tiền."
+            elif not total and not paid:
+                status, note = "free", "Đơn này không phát sinh thanh toán."
+            elif balance is None:
+                status, note = "unknown", "Cần đối chiếu lịch sử hoàn tiền trước khi tính số dư."
+            elif pending:
+                status, note = "refunding", "Số dư đã trừ khoản đang chờ hoàn."
+            elif refunded:
+                status = "part_refund" if balance else "refunded"
+                if not balance:
+                    note = "Toàn bộ số tiền đã thu đã được hoàn cho khách."
+            else:
+                status = "partial" if paid < total else "paid"
+            wizard.payment_status = status
+            wizard.payment_note = note
             stamp = data.purchased_at if data.source == "pos" else data.received_at
             wizard.payment_date_text = (fields.Datetime.context_timestamp(
                 wizard, stamp.replace(tzinfo=None)
@@ -270,7 +336,8 @@ class RefundOrderLookup(models.TransientModel):
                 fields.Command.create({
                     "order_line_id": line.line_ref.line_id,
                     "product_code": line.product_code,
-                    "product_name": line.product_name,
+                    "product_name": (line.product_name if line.delivered_qty else
+                                     f"{line.product_name} · Chưa xác nhận giao hàng"),
                     "ordered_qty": line.ordered_qty,
                     "returned_qty": line.returned_qty,
                     "held_qty": line.held_qty,
@@ -312,19 +379,17 @@ class RefundOrderLookup(models.TransientModel):
 
         source_field = "sale_line_id" if order.source == "sales" else "pos_line_id"
         # Để trống khách hàng: chỉ điền sau khi xác minh chủ đơn.
-        cases = self.env["refund.case"].create([
-            {
-                "company_id": self.env.company.id,
-                "intake_channel": "counter",
-                "line_vals": {
-                    source_field: choice.line_ref.line_id,
-                    "requested_qty": choice.quantity,
-                    "reason_code": choice.reason_code,
-                    "customer_note": choice.note,
-                },
-            }
-            for choice in choices
-        ])
+        cases = self.env["refund.case"].create({
+            "company_id": self.env.company.id,
+            "intake_channel": "counter",
+            "line_ids": [fields.Command.create({
+                source_field: choice.line_ref.line_id,
+                "requested_qty": choice.quantity,
+                "reason_code": choice.reason_code,
+                "customer_note": choice.note,
+            }) for choice in choices],
+        })
+        cases._register_intake()
         # Xóa lựa chọn để không tạo trùng nếu bấm lại.
         self.write({"selected_id": False, "product_ids": [fields.Command.clear()]})
         action: dict[str, object] = {
@@ -333,13 +398,7 @@ class RefundOrderLookup(models.TransientModel):
             "res_model": "refund.case",
             "target": "current",
         }
-        if len(cases) == 1:
-            return {**action, "res_id": cases.id, "views": [(False, "form")]}
-        return {
-            **action,
-            "domain": [("id", "in", cases.ids)],
-            "views": [(False, "list"), (False, "form")],
-        }
+        return {**action, "res_id": cases.id, "views": [(False, "form")]}
 
     def _not_found_message(self) -> str:
         """Nêu lại nội dung vừa tìm để người dùng tự đối chiếu."""
@@ -413,7 +472,7 @@ class RefundOrderLookupProduct(models.TransientModel):
     ordered_qty = fields.Integer(string="SL mua", readonly=True)
     returned_qty = fields.Integer(string="Đã trả", readonly=True)
     held_qty = fields.Integer(string="Đang xử lý", readonly=True)
-    available_qty = fields.Integer(string="SL còn lại", readonly=True)
+    available_qty = fields.Integer(string="SL có thể trả", readonly=True)
     paid_amount = fields.Char(string="Thành tiền", readonly=True)
     chosen = fields.Boolean(string="Chọn")
     return_qty = fields.Integer(string="SL trả", default=1)

@@ -1,0 +1,61 @@
+.rf_portal {
+    font-variant-numeric: tabular-nums;
+
+    .alert-info {
+        background: var(--bs-body-bg);
+        color: var(--bs-body-color);
+        border-color: var(--bs-border-color);
+    }
+
+    input[type="file"]::file-selector-button {
+        background: var(--bs-body-bg);
+        color: var(--bs-body-color);
+        border: 0;
+        border-right: 1px solid var(--bs-border-color);
+    }
+
+    .rf_card {
+        background: var(--bs-body-bg);
+        color: var(--bs-body-color);
+        border: 1px solid var(--bs-border-color);
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .rf_head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+    .rf_status { font-size: 1.15rem; font-weight: 600; }
+    .rf_ref, .rf_label { opacity: .8; font-size: .9rem; }
+    .rf_label { display: block; }
+    .rf_money { margin-top: 12px; strong { font-size: 2rem; line-height: 1.2; } }
+    .rf_lines { list-style: none; padding: 0; margin: 16px 0; li + li { margin-top: 8px; } }
+    .rf_next { margin-bottom: 12px; }
+    .rf_more { margin-top: 12px; summary { cursor: pointer; padding: 4px 0; } }
+
+    .rf_item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 6rem 12rem;
+        gap: 8px 12px;
+        align-items: center;
+        padding: 12px 0;
+        border-top: 1px solid var(--bs-border-color);
+    }
+    .rf_note { grid-column: 1 / -1; }
+    .rf_files { display: block; margin: 4px 0 16px; input { margin: 4px 0; } }
+
+    .rf_secondary {
+        color: var(--bs-body-color);
+        border: 1px solid currentColor;
+        margin-right: 8px;
+        margin-bottom: 8px;
+
+        &:hover { color: var(--bs-body-color); text-decoration: underline; }
+        &:focus-visible { outline: 2px solid var(--bs-body-color); outline-offset: 2px; }
+    }
+
+    @media (max-width: 575.98px) {
+        .rf_item { grid-template-columns: 5rem minmax(0, 1fr); }
+        .rf_name { grid-column: 1 / -1; }
+    }
+}

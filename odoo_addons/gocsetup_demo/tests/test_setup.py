@@ -89,7 +89,7 @@ class TestGocSetUpSetup(TransactionCase):
 
     def test_seeded_300_orders_and_history_counts(self):
         self.assertEqual(self._seeded_xmlid_count("customer_kh"), 80)
-        self.assertEqual(self._seeded_xmlid_count("product_sp"), 40)
+        self.assertEqual(self._seeded_xmlid_count("gs_prod_"), 20)
         self.assertEqual(self._seeded_xmlid_count("order_so"), 189)
         self.assertEqual(self._seeded_xmlid_count("order_pos"), 111)
         self.assertEqual(self._seeded_xmlid_count("refund_"), 21)
@@ -107,14 +107,14 @@ class TestGocSetUpSetup(TransactionCase):
     def test_rc01_demo_order_and_policy_sample_file(self):
         so001 = self.env.ref("gocsetup_demo.order_so001")
         self.assertEqual(so001.partner_id.ref, "KH01")
-        self.assertEqual(so001.amount_total, 15400000.0)
+        self.assertEqual(so001.amount_total, 6330000.0)
 
-        mouse_line = so001.order_line.filtered(lambda l: l.product_id.default_code == "SP02")
+        mouse_line = so001.order_line.filtered(lambda l: l.product_id.default_code == "GS-09")
         self.assertEqual(len(mouse_line), 1)
         self.assertEqual(mouse_line.product_uom_qty, 1.0)
-        self.assertEqual(mouse_line.price_unit, 400000.0)
+        self.assertEqual(mouse_line.price_unit, 840000.0)
         self.assertEqual(mouse_line.qty_delivered, 1.0)
-        self.assertIn("450.000đ", mouse_line.name)
+        self.assertIn("890.000đ", mouse_line.name)
         self.assertIn("50.000đ", mouse_line.name)
 
         posted_invoices = so001.invoice_ids.filtered(
@@ -123,9 +123,9 @@ class TestGocSetUpSetup(TransactionCase):
         self.assertEqual(len(posted_invoices), 1)
         self.assertIn(posted_invoices.payment_state, ("in_payment", "paid"))
 
-        laptop_line = so001.order_line.filtered(lambda l: l.product_id.default_code == "SP01")
-        self.assertEqual(len(laptop_line), 1)
-        self.assertIn("ASU0124181213", laptop_line.name)
+        desk_line = so001.order_line.filtered(lambda l: l.product_id.default_code == "GS-13")
+        self.assertEqual(len(desk_line), 1)
+        self.assertIn("GS-13-0001", desk_line.name)
 
         policy_path = Path(__file__).resolve().parent.parent / "data" / "policy_gocsetup_v1.json"
         self.assertTrue(policy_path.is_file())
