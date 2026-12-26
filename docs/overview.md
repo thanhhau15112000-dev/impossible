@@ -43,7 +43,7 @@ Khách có thể hỏi trước khi biết mình muốn hoàn tiền, đổi hà
 
 Sau khi xác minh quyền đối với đơn, nhân viên chọn đúng dòng chuột. Khi khách gửi yêu cầu hoàn, Odoo kiểm tra số lượng còn được trả và giữ một chiếc cho Ticket này. Laptop vẫn nằm trên đơn gốc và không bị giữ.
 
-Mỗi Ticket hoàn gắn với **một dòng bán trong một lần yêu cầu**. Ba chiếc cùng dòng có thể nằm trên một Ticket. Ba dòng khác nhau tạo ba Ticket để kho kiểm và xử lý độc lập. Nếu các dòng hưởng chung voucher, phép tính vẫn phải xét cả nhóm.
+Mỗi Ticket hoàn gồm **các dòng bán khách chọn trong một lần yêu cầu** trên cùng một đơn. Kho kiểm từng dòng, còn trạng thái, duyệt và chi là chung của Ticket. Nếu các dòng hưởng chung voucher, phép tính phải xét cả nhóm.
 
 ### 3. Cửa hàng nhận và kiểm hàng
 

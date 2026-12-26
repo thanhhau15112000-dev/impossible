@@ -1,0 +1,17 @@
+<odoo>
+    <record id="rule_assessment_company" model="ir.rule">
+        <field name="name">Đánh giá theo công ty</field>
+        <field name="model_id" ref="model_refund_assessment"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_policy_company" model="ir.rule">
+        <field name="name">policy theo công ty</field>
+        <field name="model_id" ref="model_refund_policy"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_policy_clause_company" model="ir.rule">
+        <field name="name">policy_clause theo công ty</field>
+        <field name="model_id" ref="model_refund_policy_clause"/>
+        <field name="domain_force">[('policy_id.company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

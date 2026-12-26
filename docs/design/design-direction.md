@@ -19,7 +19,7 @@ Phát triển hai addon trong cùng repo Impossible. `refund_agent` là sản ph
 
 | Mức | Phải đạt | Giới hạn |
 | --- | --- | --- |
-| P0 · Luồng chính | Cài addon, thiết lập chính sách mẫu, tìm đơn theo mã hoặc SĐT, Ticket từng dòng, kiểm hàng, tính hoàn lẻ và voucher, chống trùng, agent tra cứu bằng công cụ và giải thích, con người duyệt và xác nhận chi, lịch sử và dashboard cơ bản | Ưu tiên một luồng hoàn chỉnh có bằng chứng và đường xử lý thủ công khi AI lỗi |
+| P0 · Luồng chính | Cài addon, thiết lập chính sách mẫu, tìm đơn theo mã hoặc SĐT, Ticket nhiều dòng theo đơn, kiểm hàng, tính hoàn lẻ và voucher, chống trùng, agent tra cứu bằng công cụ và giải thích, con người duyệt và xác nhận chi, lịch sử và dashboard cơ bản | Ưu tiên một luồng hoàn chỉnh có bằng chứng và đường xử lý thủ công khi AI lỗi |
 | P1 · Tích hợp trong MVP | Một kết nối GHN tạo và tra vận đơn, quét ảnh hoặc camera, lưu và dọn media, lập phiếu trả trên Odoo, một kênh email hoặc SMS, biểu mẫu thiết lập, nhóm quyền Odoo, bàn giao đổi hàng và bảo hành | Chỉ triển khai luồng cơ bản và báo rõ khi tích hợp thiếu dữ liệu. Quyền truy cập, kiểm kê và kiểm soát tiền của P0 luôn bắt buộc |
 | P2 · Sau MVP | App độc lập, kết nối ngoài Odoo, chuyển tiền thật, nhiều hãng vận chuyển, trình tạo quy trình hoặc quy tắc tùy ý, học máy phát hiện gian lận, dự báo, quản lý sửa chữa và hàng đã qua sử dụng | DoAnJS là ví dụ merchant. Chỉ tách máy chủ MCP khi có nhu cầu dùng công cụ từ ứng dụng ngoài |
 

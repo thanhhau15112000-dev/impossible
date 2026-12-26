@@ -283,11 +283,21 @@ a {
   }
 }
 
+// Menu điện thoại cùng nền tối với trang.
+.o_navbar_mobile.offcanvas {
+  background: #0c0e12 !important;
+  color: #fff;
+
+  .btn-close { filter: invert(1); }
+  a, .nav-link { color: #fff !important; }
+}
+
+header#top [data-bs-toggle="offcanvas"] .navbar-toggler-icon { filter: invert(1); }
+
 /* Clean frosted dark header */
+// Không dùng backdrop-filter ở header: menu trượt (position: fixed) nằm trong header sẽ bị neo theo header.
 header#top {
-  background: rgba(12, 14, 18, 0.72) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: #0c0e12 !important;
   border-bottom: 1px solid var(--gs-line) !important;
   box-shadow: none !important;
 
