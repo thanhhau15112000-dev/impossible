@@ -1,5 +1,7 @@
 # Module Odoo 19 CE dùng cho flow refund
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Kiến trúc](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/architecture.md).
+
 Căn cứ: kiểm `addons/<module>/__manifest__.py` trên nhánh 19.0 của github.com/odoo/odoo (11/12/2026). "Không có trong CE" = file không tồn tại ở repo Community.
 
 | Bước flow | Module CE (tên kỹ thuật) | Dùng gì sẵn có | Phần nhóm tự làm |

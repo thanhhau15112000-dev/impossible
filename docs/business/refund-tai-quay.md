@@ -1,5 +1,7 @@
 # Xử lý đổi trả tại quầy
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md).
+
 Nhân viên quầy tiếp nhận cả đơn mua tại quầy và đơn mua online mà khách mang tới trả. Agent hỗ trợ tìm đơn, đối chiếu chính sách và gợi ý phương án. Xem thêm [Quy trình xử lý](refund-workflow.md).
 
 ## 1. Xác minh người yêu cầu

@@ -1,5 +1,7 @@
 # Kiến trúc và thiết kế tích hợp AI
 
+> Tài liệu này theo bản D3 và chưa được cập nhật. Bản đang dùng: [Kiến trúc](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/architecture.md).
+
 ```mermaid
 flowchart LR
   U[Nhân viên] --> UI[Chat nội bộ trong Odoo]

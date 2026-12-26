@@ -1,5 +1,7 @@
 # Quy ước làm việc trong dự án Impossible
 
+> Khi viết code hoặc sửa nghiệp vụ, dùng [AGENTS.md](https://github.com/thanhhau15112000-dev/impossible/blob/staging/AGENTS.md) và [quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md) trên nhánh `staging`. Chính sách trong `docs/business/` và `tools/refund_rules.py` ở nhánh `main` theo bản D3, còn quy tắc tự duyệt đã bỏ.
+
 Impossible là đồ án môn Chuyên đề Python của nhóm, về xử lý đổi trả và hoàn tiền cho cửa hàng bán lẻ đồ công nghệ. Nhóm dự kiến xây module `refund_agent` trên Odoo 19 Community để AI hỗ trợ nhân viên tìm đơn, phân loại yêu cầu, tra chính sách và đề xuất số tiền hoàn. Khi thay đổi nghiệp vụ, đối chiếu với [chính sách đổi trả](docs/business/chinh-sach-doi-tra.md), [quy trình xử lý](docs/business/refund-workflow.md) và [SRS](docs/requirements/srs.md).
 
 ## Công nghệ và phiên bản

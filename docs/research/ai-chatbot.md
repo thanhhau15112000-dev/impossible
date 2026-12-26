@@ -1,4 +1,7 @@
 # Nghiên cứu AI & chatbot
+
+> Tài liệu này theo bản D3 và chưa được cập nhật. Bản đang dùng: [Agent và công cụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/integration.md).
+
 | Mục | Quyết định / đề xuất | Trạng thái |
 |---|---|---|
 | Provider | OpenAI hoặc Claude API (slide 7) | Chốt sau POC2 |

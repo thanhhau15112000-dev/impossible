@@ -1,5 +1,7 @@
 # Phân loại yêu cầu của khách
 
+> Tài liệu này theo bản D3. Thời hạn và mã CS trong file là của chính sách cũ, hiện mỗi cửa hàng tự cấu hình chính sách. Bản đang dùng: [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md).
+
 Khi khách gửi một yêu cầu, việc đầu tiên là xác định khách cần gì: muốn lấy lại tiền, muốn đổi sản phẩm, cần sửa chữa, chỉ hỏi thông tin, hay đang có vấn đề cần người xử lý. Đây là bước 3 trong [Quy trình xử lý](refund-workflow.md). Phân loại đúng thì yêu cầu đi đúng hướng ngay từ đầu, nhân viên không phải chuyển qua chuyển lại.
 
 Yêu cầu có thể đến từ cổng khách hàng hoặc do nhân viên nhập tại quầy. Agent hỗ trợ phân loại bằng nội dung yêu cầu và dữ liệu đã được kiểm tra. Khi thiếu căn cứ hoặc có lỗi, agent báo ngay cho nhân viên và dừng thao tác tự động.

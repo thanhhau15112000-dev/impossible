@@ -1,63 +1,44 @@
-# Timeline & năng lực nhóm
+# Timeline và năng lực nhóm
+
+Số liệu lấy từ [backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) ngày 25/12/2026. Khi Jira và file này khác nhau, dùng Jira. Việc của từng người nằm ở [Kế hoạch theo sprint](project-plan.md).
 
 ## 1. Giờ làm dự kiến
 
-Mỗi thành viên ước tính 10 giờ mỗi tuần cho dự án. Nhóm cập nhật lại sau Sprint 1 nếu số giờ thực tế khác nhiều.
+Mỗi thành viên dành 10 giờ mỗi tuần cho dự án, cả nhóm 40 giờ mỗi tuần.
 
-| Thành viên | Vai trò | Giờ/tuần tập trung dự án |
-|---|---|---|
-| Tân | Leader, Quality, Odoo model | 10 |
-| Quỳnh | Business & project, Odoo model | 10 |
-| Hậu | Architecture | 10 |
-| Phong | Quality | 10 |
-| **Nhóm** | | **40h/tuần = 80h/sprint** |
+| Thành viên | Mảng phụ trách |
+|---|---|
+| Hậu | Nền tảng, cửa hàng mẫu GocSetUp, tích hợp và trợ lý AI |
+| Tân | Tạo và quản lý yêu cầu trả hàng, chứng từ chi mô phỏng |
+| Quỳnh | Chính sách, tính tiền hoàn, phê duyệt và chăm sóc khách |
+| Phong | Kho, bằng chứng, báo cáo và điều phối kiểm thử chung |
 
-Kế hoạch chỉ xếp **70% = 56h/sprint** (30% dự phòng họp, học, sửa lỗi). Sprint có lễ (Tết dương, Tết âm 6/2/2027) xếp 50%.
+## 2. Các mốc
 
-## 2. Mốc theo sprint và buổi học
+| Sprint | Thời gian | Mục tiêu | Demo cuối sprint |
+|---|---|---|---|
+| 1 | 16/12–27/12/2026 | Tiếp nhận yêu cầu | Tìm đơn GocSetUp theo mã hoặc số điện thoại, xem danh sách và chi tiết Ticket, nhập và duyệt chính sách hoàn tiền. Phần chuyển trạng thái và kiểm điều kiện hoàn đạt kiểm thử tự động |
+| 2 | 28/12/2026–10/01/2027 | Đánh giá và phê duyệt | Khách gửi yêu cầu trả chuột trên portal, kho nhận chuột lỗi, Odoo tính 450.000đ − 50.000đ = 400.000đ, agent giải thích, khách xác nhận, trưởng ca duyệt |
+| 3 | 11/01–31/01/2027 | Chi hoàn, tích hợp và nghiệm thu | Lập đúng một chứng từ chi mô phỏng 400.000đ, laptop giữ nguyên, truy được người duyệt và người chi. Tuần cuối kiểm thử chung, sửa lỗi và chạy lại các ca P0 |
+| Demo cuối kỳ | Khoảng 23/02/2027, sau Tết | Trình bày sản phẩm | Ngày chính thức theo lịch lớp |
 
-Sprint phát triển trên Jira được lập theo chu kỳ hai tuần. Số buổi trong bảng dùng để đối chiếu thứ tự công việc với kế hoạch theo buổi.
-
-Ngày 04/04/2027 là mốc kết thúc Sprint 8 theo kế hoạch nội bộ. Nếu lớp học mỗi tuần một buổi từ 01/12/2026 và nghỉ Tết hai tuần, buổi 19 dự kiến rơi vào 20/04/2027. Dùng lịch lớp đã xác nhận để chốt ngày review giữa kỳ và demo cuối.
-
-| Sprint | Ngày | Buổi | Epic trong sprint | Goal | Review point |
-|---|---|---|---|---|---|
-| 0 | 10–13/12 | 4 | ITCP-1 | Nộp đủ docs D3 | Mentor chấm D3 |
-| 1 | 14–27/12 | 5–6 | 1, 2, 3, 4, 6 | Module cài được, data mẫu, tính đúng tiền 10 ca | Demo cài module |
-| 2 | 28/12–10/01 | 7–8 | 1, 2, 3, 4 | Tạo refund tại quầy + online; < 500k tự duyệt | |
-| 3 | 11–24/01 | 9–10 | 2, 4, 5, 7 | Thử nối luồng tạo hồ sơ, đề xuất, duyệt và chi giả lập. Có thể dùng phản hồi AI và bước chi mô phỏng để kiểm tra luồng trước | |
-| 4 | 25/01–07/02 | 11–12 | 1, 2, 5, 6 | Phân loại ticket, hàng đợi nhân viên và chuẩn bị ca thử OCR ở buổi 13 | **Giữa kỳ** (trùng Tết, cần hỏi) |
-| 5 | 08–21/02 | 13–14 | 2, 5 | Kho xác nhận, version check, gợi ý đổi/sửa (Tết, nhẹ) | |
-| 6 | 22/02–07/03 | 15–16 | 4, 7 | Chống chi trùng, chi tiền mặt, fallback AI | |
-| 7 | 08–21/03 | 17–18 | 1, 6 | Regression toàn bộ + sửa lỗi | Test report |
-| 8 | 22/03–04/04 | 19 | 1 | Cài từ clone mới, báo cáo, demo | Kết thúc Sprint 8. Ngày demo theo lịch buổi 19 |
+Nhóm review cuối mỗi sprint, không có buổi review giữa kỳ riêng. Nhóm chưa rà lại phân công Sprint 3 nên các việc của sprint này còn có thể thay đổi. Từ 01/02 đến ngày demo cuối kỳ, Jira chưa có sprint nào.
 
 ```mermaid
 gantt
   dateFormat YYYY-MM-DD
   axisFormat %d/%m
-  section Research/Design
-  S0 Docs D3            :s0, 2026-12-10, 4d
-  section Nền + lõi
-  S1 Module + data + tính tiền :s1, 2026-12-14, 14d
-  S2 Tạo refund + tự duyệt     :s2, after s1, 14d
-  section AI
-  S3 Tra chính sách + đề xuất  :s3, after s2, 14d
-  S4 Phân loại + hàng đợi + chuẩn bị OCR          :s4, after s3, 14d
-  section Duyệt & chi
-  S5 Kho + gợi ý đổi/sửa           :s5, after s4, 14d
-  S6 Chi an toàn + fallback AI           :s6, after s5, 14d
-  section Test & bàn giao
-  S7 Regression + sửa lỗi               :s7, after s6, 14d
-  S8 Báo cáo + demo            :s8, after s7, 14d
-  Nộp D3        :milestone, 2026-12-13, 0d
-  Giữa kỳ       :milestone, 2027-02-07, 0d
-  Kết thúc Sprint 8 :milestone, 2027-04-04, 0d
+  section Phát triển
+  Sprint 1 Tiếp nhận yêu cầu      :s1, 2026-12-16, 2026-12-28
+  Sprint 2 Đánh giá và phê duyệt  :s2, 2026-12-28, 2027-01-11
+  Sprint 3 Chi hoàn và nghiệm thu :s3, 2027-01-11, 2027-02-01
+  section Kết thúc
+  Demo cuối kỳ (dự kiến)          :milestone, 2027-02-23, 0d
 ```
 
-Mỗi story có sub-task Test (người test ≠ người code); cuối mỗi sprint demo được. Nghi thức: đầu sprint planning (≤ 4h), giữa sprint refinement, cuối sprint review + retro. Backlog chi tiết trên Jira (space ITCP).
+## 3. Tiêu chí hoàn thành chung
 
-## 3. Tiêu chí hoàn thành chung (DoD)
-- Code có test pytest/odoo test pass trên CI; PR được 1 người review.
-- Tính năng chạy trên dữ liệu mẫu, khớp `refund_cases_expected.csv`.
-- Docs liên quan cập nhật; task Jira có link PR.
+- Tính năng chạy được trên Odoo 19 với dữ liệu GocSetUp và khớp phần nghiệm thu ghi trong việc trên Jira.
+- Người làm tự kiểm thử chức năng của mình. CI xanh và PR được một thành viên khác duyệt trước khi gộp vào `staging`.
+- Tài liệu liên quan được cập nhật, việc trên Jira có link PR.
+- Cuối mỗi sprint có một lượt kiểm thử chung do Phong điều phối. Lỗi thuộc module nào thì người phụ trách module đó sửa.
