@@ -15,6 +15,7 @@ LINE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
         "requested_qty",
         "reason_code",
         "received_qty",
+        "return_move_id",
         "eligible_qty",
         "inspection_state",
         "condition_code",
@@ -98,6 +99,38 @@ class RefundCaseLine(models.Model):
     )
 
     # Nhóm trường kiểm hàng dành cho T06 (D11c dùng inspection_state = 'fault_not_reproduced')
+    # D05: bộ lọc chỉ cần ID, không đọc tên dòng bán có thể kèm tên khách.
+    return_sale_line_id = fields.Integer(compute="_compute_return_sale_line_id")
+
+    @api.depends("sale_line_id")
+    def _compute_return_sale_line_id(self) -> None:
+        for item in self:
+            item.return_sale_line_id = item.sale_line_id.id
+
+    return_move_id = fields.Many2one(
+        "stock.move", string="Dòng nhập trả Sales", copy=False, check_company=True,
+        ondelete="restrict", help="Chọn đúng dòng kho đã nhận lại hàng của Ticket này.",
+    )
+    _return_move_unique = models.Constraint(
+        "UNIQUE(return_move_id)", "Dòng nhập trả đã gắn với Ticket khác."
+    )
+
+    @api.constrains("return_move_id", "sale_line_id", "requested_qty", "received_qty", "case_id")
+    def _check_return_move(self) -> None:
+        for item in self.filtered("return_move_id"):
+            move = item.return_move_id
+            sale = item.sale_line_id
+            if (
+                not sale or move.company_id != item.company_id or move.state != "done"
+                or move.origin_returned_move_id.sale_line_id != sale
+                or move.location_id.usage != "customer" or move.product_id != sale.product_id
+                or not 0 < item.received_qty <= item.requested_qty
+                or move.product_uom._compute_quantity(
+                    move.quantity, sale.product_uom_id, round=False
+                ) != item.received_qty
+            ):
+                raise ValidationError("Dòng nhập trả phải khớp công ty, dòng bán và số thực nhận.")
+
     received_qty = fields.Integer(string="SL thực nhận")
     eligible_qty = fields.Integer(string="SL đủ điều kiện")
     inspection_state = fields.Selection(
