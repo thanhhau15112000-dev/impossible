@@ -190,6 +190,22 @@ class RefundCase(models.Model):
         compute="_compute_line_summary",
         store=True,
     )
+    # Thông tin đơn gốc để xem, lọc và gom nhóm (T01). Đọc bằng quyền nội bộ vì nhóm
+    # Phê duyệt, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
+    order_name = fields.Char(
+        string="Mã đơn", compute="_compute_order_info", store=True, index=True
+    )
+    product_id = fields.Many2one(
+        "product.product", string="Sản phẩm", compute="_compute_order_info", store=True, index=True
+    )
+    purchased_at = fields.Datetime(
+        string="Ngày mua", compute="_compute_purchased_at", compute_sudo=True
+    )
+    customer_display = fields.Char(string="Khách", compute="_compute_customer_display")
+    verified_partner_id = fields.Many2one(
+        "res.partner", string="Khách hàng", compute="_compute_customer_display",
+        inverse="_set_verified_partner",
+    )
     event_ids = fields.One2many(
         "refund.event",
         "case_id",
@@ -227,6 +243,41 @@ class RefundCase(models.Model):
                 case.requested_qty = 0
                 case.reason_code = False
                 case.inspection_state = False
+
+    @api.depends(
+        "line_ids.sale_line_id.order_id.name",
+        "line_ids.sale_line_id.product_id",
+        "line_ids.pos_line_id.order_id.name",
+        "line_ids.pos_line_id.product_id",
+    )
+    def _compute_order_info(self) -> None:
+        for case in self:
+            source = case.line_ids[:1].sale_line_id or case.line_ids[:1].pos_line_id
+            case.order_name = source.order_id.name
+            case.product_id = source.product_id
+
+    @api.depends("line_ids.sale_line_id", "line_ids.pos_line_id")
+    def _compute_purchased_at(self) -> None:
+        for case in self:
+            source = case.line_ids[:1].sale_line_id or case.line_ids[:1].pos_line_id
+            case.purchased_at = source.order_id.date_order
+
+    @api.depends("partner_id.name", "verified_at", "verification_method", "verified_by_id")
+    def _compute_customer_display(self) -> None:
+        """D05: chưa xác minh chủ đơn thì không lấy tên khách từ đơn gốc ra xem."""
+        for case in self:
+            # Đã xác minh bằng hóa đơn nhưng đơn không lưu khách thì là khách lẻ.
+            verified = case._has_customer_verification()
+            case.customer_display = (case.partner_id.name or "Khách lẻ") if verified else "Chưa xác minh"
+            case.verified_partner_id = case.partner_id if verified else False
+
+    def _has_customer_verification(self) -> bool:
+        self.ensure_one()
+        return bool(self.verified_at and self.verified_by_id and (self.verification_method or "").strip())
+
+    def _set_verified_partner(self) -> None:
+        for case in self:
+            case.partner_id = case.verified_partner_id
 
     @api.model
     def _next_case_name(self, company_id: int) -> str:
@@ -305,6 +356,19 @@ class RefundCase(models.Model):
             raise UserError("Không được sửa trực tiếp trạng thái Ticket; hãy dùng hàm chuyển trạng thái.")
         if "version" in vals and not self.env.context.get("refund_internal_version_bump"):
             raise UserError("Không được sửa trực tiếp phiên bản dữ liệu Ticket.")
+
+        # Ghi cả khách và căn cứ trong một lần lưu trên form, chỉ tăng phiên bản một lần.
+        if "verified_partner_id" in vals:
+            vals = dict(vals)
+            vals["partner_id"] = vals.pop("verified_partner_id")
+        # Xác minh chỉ áp dụng cho khách đã đối chiếu. Không chuyển sang khách khác.
+        if "partner_id" in vals and not {"verified_at", "verified_by_id", "verification_method"} <= vals.keys():
+            changed = self.filtered(lambda case: case.partner_id.id != vals["partner_id"])
+            if changed and changed != self:
+                return changed.write(vals) and (self - changed).write(vals)
+            if changed:
+                vals = dict(vals, verified_at=False, verified_by_id=False,
+                            verification_method=False, verification_ref=False)
 
         tracked_keys = CASE_VERSION_TRIGGER_FIELDS.intersection(vals.keys())
         if not tracked_keys or self.env.context.get("refund_creating_case"):
