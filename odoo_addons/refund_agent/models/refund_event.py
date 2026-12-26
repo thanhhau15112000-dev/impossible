@@ -1,27 +1,9 @@
 """Model nhật ký sự kiện bất biến (refund.event) của refund_agent."""
 
 import json
-from typing import Any
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
-
-
-EVENT_LABELS: dict[str, str] = {
-    "created": "Tạo Ticket",
-    "state_changed": "Chuyển trạng thái",
-    "data_updated": "Sửa thông tin",
-    "line_updated": "Sửa dòng yêu cầu",
-    "note_updated": "Sửa mô tả của khách",
-    "evidence_updated": "Cập nhật bằng chứng",
-    # Phương án hoàn tiền và yêu cầu hủy (Q07).
-    "assessment_attached": "Tính tiền hoàn",
-    "assessment_approved": "Duyệt phương án",
-    "cancel_request": "Khách xin hủy",
-    "cancel_withdraw": "Rút yêu cầu hủy",
-    "cancel_release": "Gỡ giữ chi",
-    "cancel_reconcile": "Đối soát yêu cầu hủy",
-}
 
 
 class RefundEvent(models.Model):
@@ -55,59 +37,90 @@ class RefundEvent(models.Model):
     )
     rule_code = fields.Char(string="Mã quy tắc")
     occurred_at = fields.Datetime(
-        string="Thời điểm (UTC)",
+        string="Thời điểm",
         required=True,
         default=fields.Datetime.now,
         index=True,
     )
     changes = fields.Text(string="Thay đổi (JSON)")
     reason = fields.Text(string="Lý do")
-    # Bản dễ đọc của event_type và changes, để nhân viên không phải đọc JSON.
-    event_label = fields.Char(string="Sự kiện", compute="_compute_summary")
-    summary = fields.Text(string="Nội dung thay đổi", compute="_compute_summary")
 
-    @api.depends(
-        "event_type", "changes", "case_id.partner_id", "case_id.verified_at",
-        "case_id.verified_by_id", "case_id.verification_method",
-    )
-    def _compute_summary(self) -> None:
+    audit_title = fields.Char(string="Thao tác", compute="_compute_audit")
+    audit_detail = fields.Text(string="Thay đổi", compute="_compute_audit")
+    audit_stage = fields.Integer(compute="_compute_audit")
+
+    @api.depends("event_type", "changes", "case_id.partner_id", "case_id.customer_display")
+    def _compute_audit(self) -> None:
+        from ..wizard.return_flow import CONDITIONS
+
+        titles = {
+            "correction": "Điều chỉnh sản phẩm", "created": "Tạo ticket", "data_updated": "Cập nhật ticket",
+            "state_changed": "Chuyển trạng thái", "return_picking": "Tạo phiếu nhận hàng",
+            "ghn_booking": "Đặt GHN lấy hàng", "ghn_status": "Cập nhật vận đơn",
+            "line_updated": "Cập nhật sản phẩm", "note_updated": "Sửa ghi chú",
+            "evidence_updated": "Cập nhật bằng chứng", "assessment": "Đánh giá chính sách",
+            "inspection_resolution": "Xử lý chênh lệch",
+        }
+        stages = {"draft": 0, "verified": 0, "waiting_return": 1, "received": 1,
+                  "inspected": 2, "waiting_confirm": 3, "waiting_approval": 3,
+                  "approved": 3, "paid": 4, "closed": 4}
         for event in self:
-            event.event_label = EVENT_LABELS.get(event.event_type, event.event_type)
-            changes = json.loads(event.changes or "{}")
-            event.summary = "\n".join(
-                event._describe(name, change) for name, change in sorted(changes.items())
-            )
+            try:
+                data = json.loads(event.changes or "{}")
+            except ValueError:
+                data = {}
+            if not isinstance(data, dict):
+                data = {}
+            kind = event.event_type
+            stage = 0
+            if kind in ("return_picking", "ghn_booking", "ghn_status") or "received_qty" in data:
+                stage = 1
+            if kind in ("inspection_resolution", "assessment", "evidence_updated") or (
+                kind == "line_updated" and set(data) - {"received_qty", "return_move_id", "serial_ids"}
+            ):
+                stage = 2
+            details = []
+            for key, change in data.items():
+                if not isinstance(change, dict) or "new" not in change:
+                    continue
+                if key == "state":
+                    stage = stages.get(str(change["new"]), stage)
+                model = "refund.case.line" if kind in ("line_updated", "note_updated") else "refund.case"
+                field = self.env[model]._fields.get(key)
+                if any(x in key for x in ("otp", "token", "password")):
+                    continue
+                # T08 ghi thay đổi ảnh bằng khóa riêng, không phải trường của Ticket.
+                if not field and kind != "evidence_updated":
+                    continue
+                name = field.string if field else "Bằng chứng"
+                labels = {}
+                if field and field.type == "selection":
+                    labels = dict(field._description_selection(self.env))
+                elif key == "condition_code":
+                    labels = dict(CONDITIONS)
 
-    def _describe(self, name: str, change: dict[str, Any]) -> str:
-        """Một dòng kiểu ``Trạng thái: Nháp tiếp nhận → Đã xác minh``."""
-        field = self.env["refund.case"]._fields.get(name)
-        field = self.env["refund.case.line"]._fields.get(name) or field
-        labels = dict(field.selection) if field and field.type == "selection" else {}
+                def display(value, key=key, labels=labels):
+                    if isinstance(value, (list, tuple)):
+                        return ", ".join(display(item) for item in value) or "—"
+                    if value is None or value is False or value == "":
+                        return "—"
+                    if isinstance(value, dict):
+                        # D05: chỉ hiện tên khách đang gắn với Ticket và đã xác minh.
+                        if key == "partner_id" and (
+                            not event.case_id._has_customer_verification()
+                            or value.get("id") != event.case_id.partner_id.id
+                        ):
+                            return "đã che"
+                        if key in ("sale_line_id", "pos_line_id"):
+                            # Tên dòng bán của Odoo có thể kèm tên khách.
+                            return f"dòng số {value.get('id')}"
+                        return value.get("name") or str(value.get("id") or "—")
+                    return labels.get(str(value), str(value))
 
-        def show(value: Any) -> str:
-            if isinstance(value, (list, tuple)):
-                return ", ".join(show(item) for item in value) or "trống"
-            if isinstance(value, dict):
-                if name == "partner_id" and (
-                    not self.case_id._has_customer_verification()
-                    or value.get("id") != self.case_id.partner_id.id
-                ):
-                    # D05: chỉ hiện tên khách đang gắn với Ticket, giống ô Khách.
-                    return "đã che"
-                if name in ("sale_line_id", "pos_line_id"):
-                    # Tên dòng bán của Odoo có thể kèm tên khách.
-                    return f"dòng số {value.get('id')}"
-                value = value.get("name") or value.get("id")
-            if isinstance(value, bool) and field and field.type == "boolean":
-                return "Có" if value else "Không"
-            if value is None or value is False or value == "":
-                return "trống"
-            return str(labels.get(value, value))
-
-        label = field.string if field else name
-        if change.get("old") is None:
-            return f"{label}: {show(change.get('new'))}"
-        return f"{label}: {show(change['old'])} → {show(change.get('new'))}"
+                details.append(f"{name} · {display(change.get('old'))} → {display(change['new'])}")
+            event.audit_title = titles.get(kind, kind)
+            event.audit_detail = "\n".join(details)
+            event.audit_stage = stage
 
     def write(self, vals: dict) -> bool:
         if not self.env.is_superuser():

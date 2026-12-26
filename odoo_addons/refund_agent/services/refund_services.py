@@ -1,5 +1,6 @@
 """Khung chữ ký hàm cho các dịch vụ hoàn tiền (H01).
 
+Các điểm tích hợp chưa triển khai báo ``NotImplementedError``.
 Chi tiết chủ sở hữu, quyền đọc/ghi và xử lý lỗi xem tại ``docs/contracts.md``.
 """
 
@@ -91,7 +92,9 @@ def get_policy(
     Quyền: chỉ đọc. Báo thiếu dữ liệu trong kết quả khi không xác định được
     phiên bản lúc mua; không tự dùng chính sách hiện hành thay thế.
     """
-    raise NotImplementedError("Q02 chưa triển khai get_policy.")
+    from .policy import lookup
+
+    return lookup(session, line_ref, reason_code, purchased_at)
 
 
 def check_eligibility(
@@ -104,7 +107,9 @@ def check_eligibility(
 
     Không truy cập ORM. Tách trạng thái thiếu dữ liệu khỏi không đủ điều kiện.
     """
-    raise NotImplementedError("Q03 chưa triển khai check_eligibility.")
+    from .eligibility import evaluate
+
+    return evaluate(ticket, order, policy, evaluated_at)
 
 
 def calculate_refund(
@@ -118,7 +123,9 @@ def calculate_refund(
     Tách ``extra_refund`` khỏi trần hoàn hàng. Không tự làm tròn nghìn hoặc
     tự suy ra ``0`` đồng khi thiếu căn cứ thanh toán.
     """
-    raise NotImplementedError("Q05 chưa triển khai calculate_refund.")
+    from .refund_calc import calculate
+
+    return calculate(ticket, order, policy, eligibility)
 
 
 def reserve_quantity(

@@ -1,4 +1,4 @@
-"""Nạp bộ dữ liệu mẫu GocSetUp (80 khách, 40 SP, 189 Sales, 111 POS, 21 lịch sử hoàn)."""
+"""Nạp bộ dữ liệu mẫu GocSetUp (80 khách, 20 sản phẩm, 189 Sales, 111 POS, 21 lịch sử hoàn)."""
 
 import base64
 import csv
@@ -7,7 +7,7 @@ import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from odoo import Command
+from odoo import Command, fields
 
 MODULE_DIR = Path(__file__).resolve().parent
 DATA_DIR = MODULE_DIR / "data" / "mau"
@@ -18,117 +18,6 @@ BASE_ANCHOR_DATE = date(2026, 12, 15)
 MODULE_NAME = "gocsetup_demo"
 # KH01: có đơn RC01 (SO001) + 1 đơn POS; KH02: đối chứng chéo Sales; KH03: chỉ có đơn POS
 PORTAL_CUSTOMER_CODES = ("KH01", "KH02", "KH03")
-
-PUBLIC_CATEGORY_LABELS: dict[str, str] = {
-    "laptop": "Laptop",
-    "chuot": "Chuột",
-    "ban_phim": "Bàn phím",
-    "tai_nghe": "Tai nghe",
-    "man_hinh": "Màn hình",
-    "phu_kien": "Phụ kiện",
-    "dien_thoai": "Điện thoại",
-    "tablet": "Máy tính bảng",
-    "dong_ho": "Đồng hồ thông minh",
-    "loa": "Loa",
-    "linh_kien": "Linh kiện",
-    "mang": "Thiết bị mạng",
-    "sac_cap": "Sạc & cáp",
-    "phan_mem": "Phần mềm",
-    "qua_tang": "Quà tặng",
-}
-
-CATEGORY_IMAGE_FILES: dict[str, str] = {
-    "laptop": "laptop-stand.png",
-    "chuot": "mouse.jpg",
-    "ban_phim": "keyboard.webp",
-    "tai_nghe": "headphones.png",
-    "man_hinh": "monitor-riser.jpg",
-    "phu_kien": "desk-mat.png",
-    "dien_thoai": "webcam.png",
-    "tablet": "desk-mat.png",
-    "dong_ho": "desk-lamp.jpg",
-    "loa": "headphone-stand.png",
-    "linh_kien": "monitor-arm.png",
-    "mang": "cable-holder.jpg",
-    "sac_cap": "cable-holder.jpg",
-    "phan_mem": "standing-desk.jpg",
-    "qua_tang": "mousepad.png",
-}
-
-
-def _load_product_image_b64(row: dict[str, str]) -> bytes | None:
-    name_l = row["ten"].lower()
-    if "lót chuột" in name_l or "mousepad" in name_l:
-        candidate = PRODUCT_IMG_DIR / "mousepad.png"
-    elif "kê tay" in name_l:
-        candidate = PRODUCT_IMG_DIR / "wrist-rest.jpg"
-    elif "đèn" in name_l:
-        candidate = PRODUCT_IMG_DIR / "desk-lamp.jpg"
-    elif "ghế" in name_l:
-        candidate = PRODUCT_IMG_DIR / "chair.jpg"
-    elif "tay nâng" in name_l or "arm" in name_l:
-        candidate = PRODUCT_IMG_DIR / "monitor-arm.png"
-    else:
-        filename = CATEGORY_IMAGE_FILES.get(row["danh_muc"])
-        candidate = (PRODUCT_IMG_DIR / filename) if filename else (IMG_DIR / "desk-detail.png")
-    if not candidate.is_file():
-        candidate = IMG_DIR / "desk-detail.png"
-    return base64.b64encode(candidate.read_bytes()) if candidate.is_file() else None
-
-
-SPECIAL_TYPE_TAGS: dict[str, str] = {
-    "thiet_bi_tk": "Tài khoản",
-    "in_ear": "In-ear",
-    "key": "Bản quyền số",
-}
-
-
-def _slugify_xmlid(value: str) -> str:
-    import re
-    import unicodedata
-
-    norm = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
-    slug = re.sub(r"[^a-z0-9]+", "_", norm.lower()).strip("_")
-    return slug or "tag"
-
-
-def _ensure_tag(env, name: str, color: str = "#1f232c", visible_to_customers: bool = True):
-    Tag = env["product.tag"]
-    xmlid = f"tag_{_slugify_xmlid(name)}"
-    tag = _get_by_xmlid(env, xmlid)
-    if not tag:
-        tag = Tag.search([("name", "=", name)], limit=1)
-        if not tag:
-            vals = {"name": name, "color": color}
-            if "visible_to_customers" in Tag._fields:
-                vals["visible_to_customers"] = visible_to_customers
-            tag = Tag.create(vals)
-        _register_xmlid(env, xmlid, tag)
-    if "visible_to_customers" in Tag._fields and tag.visible_to_customers != visible_to_customers:
-        tag.visible_to_customers = visible_to_customers
-    return tag
-
-
-def _csv_product_tags(env, row: dict[str, str]):
-    names: list[tuple[str, str]] = []
-    warranty = int(row.get("bao_hanh_thang") or 0)
-    if warranty > 0:
-        names.append((f"BH {warranty}T", "#1f232c"))
-    special = SPECIAL_TYPE_TAGS.get(row.get("loai_dac_thu", ""))
-    if special:
-        names.append((special, "#2b2430"))
-    if row.get("co_serial") == "1":
-        names.append(("Serial", "#1c2530"))
-    if row.get("duoc_tra") == "0":
-        names.append(("Không đổi trả", "#332222"))
-    raw_acc = (row.get("phu_kien_kem") or "").strip()
-    if raw_acc:
-        first_acc = raw_acc.split(";")[0].strip()
-        if first_acc:
-            names.append((f"Kèm {first_acc}", "#1f232c"))
-    # SP01..SP40 chỉ dùng cho lịch sử đơn hàng backend, không hiển thị tag trên storefront
-    return [_ensure_tag(env, n, c, visible_to_customers=False) for n, c in names]
-
 
 def _gocsetup_product_tags(env, prod: dict):
     # Không biến mô tả sản phẩm thành tag gắn lên ảnh card; giữ mô tả trong description_sale.
@@ -157,25 +46,6 @@ def _gocsetup_product_tags(env, prod: dict):
     if stale_tags and "visible_to_customers" in env["product.tag"]._fields:
         stale_tags.write({"visible_to_customers": False})
     return []
-
-
-def _csv_clean_description(row: dict[str, str]) -> str:
-    raw_acc = (row.get("phu_kien_kem") or "").strip()
-    return f"Phụ kiện kèm: {raw_acc}" if raw_acc else ""
-
-
-def _ensure_public_category(env, code: str, seq: int):
-    PubCat = env["product.public.category"]
-    xmlid = f"public_cat_{code}"
-    pub_cat = _get_by_xmlid(env, xmlid)
-    if pub_cat:
-        return pub_cat
-    label = PUBLIC_CATEGORY_LABELS.get(code, code)
-    pub_cat = PubCat.search([("name", "=", label)], limit=1)
-    if not pub_cat:
-        pub_cat = PubCat.create({"name": label, "sequence": seq})
-    _register_xmlid(env, xmlid, pub_cat)
-    return pub_cat
 
 
 def _compute_shift_days() -> int:
@@ -209,9 +79,7 @@ def _line_description(row: dict[str, str], product) -> str:
     if int(row["giam_dong"]):
         text += f" | Giá niêm yết {_format_vnd(row['don_gia'])}, giảm {_format_vnd(row['giam_dong'])}"
     if row["la_qua"] == "1":
-        text += " | QUÀ TẶNG kèm laptop"
-    if row["serial"]:
-        text += f" | Serial: {row['serial']}"
+        text += " | QUÀ TẶNG"
     return text
 
 
@@ -241,87 +109,6 @@ def _register_xmlid(env, name: str, record) -> None:
 
 def _get_by_xmlid(env, name: str):
     return env.ref(f"{MODULE_NAME}.{name}", raise_if_not_found=False)
-
-
-def _seed_products(env, all_lines: list[dict[str, str]], warehouse):
-    Cat = env["product.category"]
-    Tmpl = env["product.template"]
-    root_cat = Cat.search([("name", "=", "Đồ công nghệ")], limit=1) or Cat.create(
-        {"name": "Đồ công nghệ"}
-    )
-
-    sold_by_code: dict[str, int] = {}
-    for ln in all_lines:
-        sold_by_code[ln["ma_sp"]] = sold_by_code.get(ln["ma_sp"], 0) + int(ln["sl"])
-
-    products = {}
-    pub_cat_order = list(PUBLIC_CATEGORY_LABELS.keys())
-    for row in _read_csv("products.csv"):
-        code = row["ma_sp"]
-        xmlid = f"product_{code.lower()}"
-        cat_code = row["danh_muc"]
-        seq = pub_cat_order.index(cat_code) + 1 if cat_code in pub_cat_order else 99
-        pub_cat = _ensure_public_category(env, cat_code, seq)
-        img_b64 = _load_product_image_b64(row)
-        tag_records = _csv_product_tags(env, row)
-        clean_desc = _csv_clean_description(row)
-
-        tmpl = _get_by_xmlid(env, xmlid)
-        if not tmpl:
-            cat = Cat.search(
-                [("name", "=", cat_code), ("parent_id", "=", root_cat.id)],
-                limit=1,
-            ) or Cat.create({"name": cat_code, "parent_id": root_cat.id})
-
-            tmpl = Tmpl.search([("default_code", "=", code)], limit=1)
-            if not tmpl:
-                vals = {
-                    "name": row["ten"],
-                    "default_code": code,
-                    "list_price": float(row["gia_niem_yet"]),
-                    "type": "consu",
-                    "is_storable": True,
-                    "categ_id": cat.id,
-                    "product_tag_ids": [Command.set([t.id for t in tag_records])],
-                    "website_published": False,
-                    "sale_ok": True,
-                    "available_in_pos": True,
-                    "taxes_id": [Command.clear()],
-                    "description_sale": clean_desc,
-                }
-                if img_b64:
-                    vals["image_1920"] = img_b64
-                tmpl = Tmpl.create(vals)
-                # Tồn đầu = tồn cuối mong muốn + tổng SL đã bán trong CSV
-                initial_qty = int(row["ton_kho"]) + sold_by_code.get(code, 0)
-                if initial_qty and warehouse:
-                    env["stock.quant"].with_context(inventory_mode=True).create(
-                        {
-                            "product_id": tmpl.product_variant_id.id,
-                            "location_id": warehouse.lot_stock_id.id,
-                            "inventory_quantity": initial_qty,
-                        }
-                    ).action_apply_inventory()
-            _register_xmlid(env, xmlid, tmpl)
-
-        # Giữ SP01..SP40 ẩn khỏi storefront /shop & gỡ khỏi danh mục công khai (chỉ phục vụ 300 đơn backend & /my/orders)
-        sync_vals = {}
-        if tmpl.website_published:
-            sync_vals["website_published"] = False
-        if tmpl.public_categ_ids:
-            sync_vals["public_categ_ids"] = [Command.clear()]
-        if img_b64 and not tmpl.image_1920:
-            sync_vals["image_1920"] = img_b64
-        target_tag_ids = [t.id for t in tag_records]
-        if set(tmpl.product_tag_ids.ids) != set(target_tag_ids):
-            sync_vals["product_tag_ids"] = [Command.set(target_tag_ids)]
-        if (tmpl.description_sale or "") != clean_desc:
-            sync_vals["description_sale"] = clean_desc
-        if sync_vals:
-            tmpl.write(sync_vals)
-
-        products[code] = tmpl.product_variant_id
-    return products
 
 
 def _seed_customers(env):
@@ -436,6 +223,17 @@ def _seed_sales_orders(
 
         so = SO.create(order_vals)
         so.action_confirm()
+        for move in so.picking_ids.move_ids:
+            if move.product_id.tracking != "serial":
+                continue
+            row = next(r for r in lines_by_order[order_code] if r["ma_sp"] == move.product_id.default_code)
+            lots = env["stock.lot"].search([("product_id", "=", move.product_id.id), ("name", "in", row["serials"])])
+            move._do_unreserve()
+            move.move_line_ids = [Command.create({
+                "product_id": move.product_id.id, "product_uom_id": move.product_uom.id,
+                "location_id": move.location_id.id, "location_dest_id": move.location_dest_id.id,
+                "lot_id": lot.id, "quantity": 1,
+            }) for lot in lots]
         so.date_order = _shift_datetime_utc(order_row["ngay_mua"], shift_days)
 
         if order_row["ngay_nhan"]:
@@ -530,6 +328,7 @@ def _seed_pos_orders(
                             "product_id": products[ln["ma_sp"]].id,
                             "full_product_name": _line_description(ln, products[ln["ma_sp"]]),
                             "qty": int(ln["sl"]),
+                            "pack_lot_ids": [Command.create({"lot_name": sn}) for sn in ln["serials"]],
                             "price_unit": _unit_net_price(ln),
                             "price_subtotal": float(ln["thanh_tien"]),
                             "price_subtotal_incl": float(ln["thanh_tien"]),
@@ -577,6 +376,7 @@ def _seed_refund_history(env, pos_config, shift_days: int) -> bool:
                 lambda line: line.product_id.default_code != product_code
             ).unlink()
             refund_order.lines.write({"qty": -int(hist["sl"])})
+            refund_order.lines.pack_lot_ids[int(hist["sl"]):].unlink()
             refund_order.lines._onchange_amount_line_all()
             refund_order._compute_prices()
             refund_dt = _shift_datetime_utc(hist["ngay"], shift_days)
@@ -622,6 +422,31 @@ def _seed_refund_history(env, pos_config, shift_days: int) -> bool:
             credit_note.invoice_line_ids.filtered(lambda line: line.product_id).write(
                 {"quantity": int(hist["sl"])}
             )
+            sale_line = credit_note.invoice_line_ids.filtered(lambda l: l.product_id).sale_line_ids
+            outbound = sale_line.move_ids.filtered(lambda m: m.location_dest_id.usage == "customer")
+            ret = env["stock.return.picking"].with_context(
+                active_id=outbound.picking_id.id, active_ids=outbound.picking_id.ids,
+                active_model="stock.picking",
+            ).create({})
+            for row in ret.product_return_moves:
+                row.quantity = int(hist["sl"]) if row.move_id == outbound else 0
+            back = ret._create_return()
+            move = back.move_ids
+            if outbound.product_id.tracking == "serial":
+                move.move_line_ids = [Command.clear()] + [Command.create({
+                    "product_id": move.product_id.id, "product_uom_id": move.product_uom.id,
+                    "location_id": move.location_id.id, "location_dest_id": move.location_dest_id.id,
+                    "lot_id": lot.id, "quantity": 1,
+                }) for lot in outbound.move_line_ids.lot_id[:int(hist["sl"])]]
+            else:
+                move.quantity = int(hist["sl"])
+            move.picked = True
+            back.with_context(skip_sms=True).button_validate()
+            if back.state != "done":
+                raise ValueError(order_code)
+            back.date_done = _shift_datetime_utc(hist["ngay"], shift_days)
+            if "refund_stock_move_id" in env["account.move.line"]._fields:
+                credit_note.invoice_line_ids.filtered(lambda l: l.product_id).refund_stock_move_id = move
             credit_note.action_post()
             _register_payment(env, credit_note, refund_date)
             _register_xmlid(env, xmlid, credit_note)
@@ -629,10 +454,49 @@ def _seed_refund_history(env, pos_config, shift_days: int) -> bool:
     return created_pos_refund
 
 
-def _seed_gocsetup_catalog(env, warehouse) -> None:
-    """Bê nguyên 20 danh mục + 20 sản phẩm thật từ repo GocSetUp (không đụng SP01..SP40)."""
-    if not CATALOG_JSON.is_file():
-        return
+# Trọng lượng đóng gói mẫu (kg) theo thứ tự danh mục GS-01..20.
+WEIGHTS = (1, .65, .7, .25, .9, .6, .4, .45, .15, 2, 4, 1.3, 35, 18, .4, .7, .9, .3, 1.4, .12)
+
+
+def _receive_stock(env, warehouse, product, qty, serials):
+    supplier = env.ref("stock.stock_location_suppliers")
+    target = warehouse.lot_stock_id
+    picking = env["stock.picking"].create({
+        "picking_type_id": warehouse.in_type_id.id, "origin": "GocSetUp / Nhập kho đầu kỳ",
+        "location_id": supplier.id, "location_dest_id": target.id,
+        "move_ids": [Command.create({
+            "product_id": product.id, "product_uom_qty": qty, "product_uom": product.uom_id.id,
+            "location_id": supplier.id, "location_dest_id": target.id,
+        })],
+    })
+    picking.action_confirm()
+    move = picking.move_ids
+    if product.tracking == "serial":
+        names = serials + [f"{product.default_code}-STOCK-{n:04}" for n in range(qty - len(serials))]
+        lots = env["stock.lot"].create([dict(name=n, product_id=product.id, company_id=env.company.id) for n in names])
+        move.move_line_ids = [Command.clear()] + [Command.create({
+            "product_id": product.id, "product_uom_id": product.uom_id.id,
+            "location_id": supplier.id, "location_dest_id": target.id,
+            "lot_id": lot.id, "quantity": 1,
+        }) for lot in lots]
+    else:
+        move.quantity = qty
+    move.picked = True
+    picking.with_context(skip_sms=True).button_validate()
+    if picking.state != "done":
+        raise ValueError(f"Chưa nhập được {product.default_code}")
+    picking.date_done = fields.Datetime.now() - timedelta(days=180)
+
+
+def _seed_gocsetup_catalog(env, warehouse, lines):
+    """Dùng cùng danh mục cho website, Sales và POS."""
+    products = {}
+    sold = {}
+    for line in lines:
+        code = line["ma_sp"]
+        sold[code] = sold.get(code, 0) + int(line["sl"])
+    for refund in _read_csv("refund_history.csv"):
+        sold[refund["ma_sp"]] -= int(refund["sl"])
     catalog = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))
     Cat = env["product.category"]
     PubCat = env["product.public.category"]
@@ -690,6 +554,8 @@ def _seed_gocsetup_catalog(env, warehouse) -> None:
                     "list_price": float(prod["price_vnd"]),
                     "type": "consu",
                     "is_storable": True,
+                    "weight": WEIGHTS[idx - 1],
+                    "tracking": "serial" if any(r["serials"] for r in lines if r["ma_sp"] == code) else "none",
                     "categ_id": int_cat.id,
                     "product_tag_ids": [Command.set([t.id for t in tag_records])],
                     "website_published": False,
@@ -703,15 +569,10 @@ def _seed_gocsetup_catalog(env, warehouse) -> None:
                 if img_b64:
                     vals["image_1920"] = img_b64
                 tmpl = Tmpl.create(vals)
-                qty = int(prod.get("stock", 0))
+                qty = int(prod.get("stock", 0)) + sold.get(code, 0)
                 if qty and warehouse:
-                    env["stock.quant"].with_context(inventory_mode=True).create(
-                        {
-                            "product_id": tmpl.product_variant_id.id,
-                            "location_id": warehouse.lot_stock_id.id,
-                            "inventory_quantity": qty,
-                        }
-                    ).action_apply_inventory()
+                    serials = [sn for row in lines if row["ma_sp"] == code for sn in row["serials"]]
+                    _receive_stock(env, warehouse, tmpl.product_variant_id, qty, serials)
             _register_xmlid(env, xmlid, tmpl)
 
         sync_vals = {}
@@ -726,6 +587,8 @@ def _seed_gocsetup_catalog(env, warehouse) -> None:
             sync_vals["product_tag_ids"] = [Command.set(target_tag_ids)]
         if sync_vals:
             tmpl.write(sync_vals)
+        products[code] = tmpl.product_variant_id
+    return products
 
 
 def load_demo_data(env, pricelist=None, pos_config=None) -> None:
@@ -760,10 +623,15 @@ def load_demo_data(env, pricelist=None, pos_config=None) -> None:
     all_lines = _read_csv("order_lines.csv")
     lines_by_order: dict[str, list[dict[str, str]]] = {}
     for ln in all_lines:
+        # Chỉ theo dõi serial cho thiết bị. Dòng có nhiều chiếc cần từng mã riêng.
+        tracked = int(ln["ma_sp"][3:]) in (1, 4, 7, 11, 12, 13, 14)
+        ln["serials"] = [
+            ln["serial"] if i == 0 and ln["serial"] else f"{ln['ma_sp']}-{ln['ma_don']}-{i+1}"
+            for i in range(int(ln["sl"]))
+        ] if tracked else []
         lines_by_order.setdefault(ln["ma_don"], []).append(ln)
 
-    products = _seed_products(fast_env, all_lines, warehouse)
-    _seed_gocsetup_catalog(fast_env, warehouse)
+    products = _seed_gocsetup_catalog(fast_env, warehouse, all_lines)
     customers = _seed_customers(fast_env)
     _seed_portal_users(fast_env, customers)
     _seed_sales_orders(fast_env, orders, lines_by_order, products, customers, pricelist, shift_days)

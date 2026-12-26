@@ -85,7 +85,7 @@ class TestGocSetUpPortalHttp(HttpCase):
         detail_resp = self.url_open(f"/my/orders/{so001.id}")
         self.assertEqual(detail_resp.status_code, 200)
         self.assertIn("SO001", detail_resp.text)
-        self.assertIn("M331", detail_resp.text)
+        self.assertIn("HyperWork Macro Wireless Mouse", detail_resp.text)
 
         # Khách A mở thẳng URL đơn của khách B phải bị chặn / chuyển hướng về /my
         other_resp = self.url_open(f"/my/orders/{so002.id}", allow_redirects=True)

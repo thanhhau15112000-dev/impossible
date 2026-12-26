@@ -43,7 +43,7 @@ Mỗi dòng nối một thao tác của người dùng với nơi kiểm tra đi
 | --- | --- | --- |
 | Cài đặt và thiết lập cửa hàng | Giao diện đơn hàng chuẩn của Odoo cung cấp điểm mở rộng. `refund_agent` thêm thao tác hỗ trợ. `refund.policy` lưu phiên bản theo phạm vi và thời gian hiệu lực. | Cài độc lập hoặc cùng cửa hàng mẫu đều mở được Ticket. Nâng cấp giữ lịch sử và không nhân đôi nút. P0-14 đến P0-17. |
 | Tìm giao dịch | Portal dùng quyền khách. Biểu mẫu nội bộ và `tim_don_hang` đọc Sales hoặc POS theo phiên và công ty. | Kết quả giữ đúng nguồn và dòng bán. Tra cứu công khai che thông tin riêng. P0-01, P0-02. |
-| Tiếp nhận và giữ số lượng | `refund.case` giữ mã và lịch sử qua `refund.event`. Khi chuyển sang hoàn, dịch vụ kiểm tra `refund.case.line` và giữ số lượng trong cùng giao dịch. | Nháp chưa xác minh không giữ hàng. Hai yêu cầu cho chiếc cuối chỉ có một yêu cầu thành công. P0-03, P0-04. |
+| Tiếp nhận và giữ số lượng | `refund.case` giữ mã và lịch sử qua `refund.event`. Khi chuyển sang hoàn, dịch vụ kiểm tra từng dòng `refund.case.line` và giữ số lượng trong cùng giao dịch. | Nháp chưa xác minh không giữ hàng. Hai yêu cầu cho chiếc cuối chỉ có một yêu cầu thành công. P0-03, P0-04. |
 | Nhận trả và kiểm hàng | Dịch vụ vận chuyển đối chiếu mã yêu cầu GHN. Phiếu trả Odoo ghi nhận luồng kho. Dòng Ticket tách số yêu cầu, thực nhận và đủ điều kiện. | Không lập trùng phiếu. Lời khách, trạng thái giao hàng và kết luận kiểm hàng vẫn phân biệt được. P0-10, P1-01, P1-02. |
 | Tính và giải thích tiền hoàn | Lớp đọc dữ liệu đối chiếu giao dịch, thanh toán, lịch sử và `refund.policy`. Python tính theo từng đơn vị và nhóm ưu đãi. Dịch vụ đánh giá lưu `refund.assessment` theo phiên bản Ticket. | Mỗi khoản có căn cứ. Phân biệt chưa biết và 0đ. Tổng các lần hoàn khớp giới hạn. P0-05 đến P0-09. |
 | Hỏi agent về Ticket | `doc_ho_so`, `tra_chinh_sach` và `tinh_de_xuat` dùng cùng dữ liệu được phép xem và phép tính của biểu mẫu. Hai thao tác ghi giới hạn cần xác nhận riêng. | Agent giải thích được con số, không tự duyệt hoặc chi. Khi AI lỗi, biểu mẫu vẫn dùng được. P0-13 và demo chính. |
@@ -84,7 +84,7 @@ Trong [ca trả chuột](../overview.md), hai điểm vào đều yêu cầu Odo
 
 Trước khi trình duyệt và khi quyết toán, dịch vụ Odoo đối chiếu điều khoản lúc mua, các dòng tham gia và lịch sử trả cùng nhóm. Tính khoản hoàn và ưu đãi mất hiệu lực trên cùng cơ sở giá, loại trừ khoản đã thu hồi. Nếu khoản hoàn nhỏ hơn số cần thu hồi, dừng trả lẻ và hiển thị các món còn phải trả. Thiếu căn cứ xác định nhóm thì chuyển nhân viên xác minh.
 
-Giữ Ticket riêng theo dòng. Khi bắt buộc trả cả nhóm, chỉ quyết toán khi đã đối chiếu đủ số lượng của cả nhóm, kể cả phần đã trả trước. Khi tính lại, trừ tiền đã chi và các khoản khấu trừ hợp lệ một lần. Kiểm tra lại số dư chung trong giao dịch ghi để tránh hai Ticket cùng dùng kết quả cũ. Nếu phương án thay đổi, áp dụng D26 và duyệt lại.
+Các dòng khách trả trong cùng lần nằm trên một Ticket. Khi bắt buộc trả cả nhóm, chỉ quyết toán khi đã đối chiếu đủ số lượng của cả nhóm, kể cả phần đã trả trước. Khi tính lại, trừ tiền đã chi và các khoản khấu trừ hợp lệ một lần. Kiểm tra lại số dư chung trong giao dịch ghi để tránh hai Ticket cùng dùng kết quả cũ. Nếu phương án thay đổi, áp dụng D26 và duyệt lại.
 
 ## Ghi chứng từ và chống hoàn trùng
 
