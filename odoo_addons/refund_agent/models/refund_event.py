@@ -1,6 +1,8 @@
 """Model nhật ký sự kiện bất biến (refund.event) của refund_agent."""
 
-from odoo import fields, models
+import json
+
+from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 
@@ -35,13 +37,75 @@ class RefundEvent(models.Model):
     )
     rule_code = fields.Char(string="Mã quy tắc")
     occurred_at = fields.Datetime(
-        string="Thời điểm (UTC)",
+        string="Thời điểm",
         required=True,
         default=fields.Datetime.now,
         index=True,
     )
     changes = fields.Text(string="Thay đổi (JSON)")
     reason = fields.Text(string="Lý do")
+
+    audit_title = fields.Char(string="Thao tác", compute="_compute_audit")
+    audit_detail = fields.Text(string="Thay đổi", compute="_compute_audit")
+    audit_stage = fields.Integer(compute="_compute_audit")
+
+    @api.depends("event_type", "changes")
+    def _compute_audit(self) -> None:
+        from ..wizard.return_flow import CONDITIONS
+
+        titles = {
+            "correction": "Điều chỉnh sản phẩm", "created": "Tạo ticket", "data_updated": "Cập nhật ticket",
+            "state_changed": "Chuyển trạng thái", "return_picking": "Tạo phiếu nhận hàng",
+            "ghn_booking": "Đặt GHN lấy hàng", "ghn_status": "Cập nhật vận đơn",
+            "line_updated": "Cập nhật sản phẩm", "note_updated": "Sửa ghi chú",
+            "evidence_updated": "Cập nhật bằng chứng", "assessment": "Đánh giá chính sách",
+            "inspection_resolution": "Xử lý chênh lệch",
+        }
+        stages = {"draft": 0, "verified": 0, "waiting_return": 1, "received": 1,
+                  "inspected": 2, "waiting_confirm": 3, "waiting_approval": 3,
+                  "approved": 3, "paid": 4, "closed": 4}
+        for event in self:
+            try:
+                data = json.loads(event.changes or "{}")
+            except ValueError:
+                data = {}
+            if not isinstance(data, dict):
+                data = {}
+            kind = event.event_type
+            stage = 0
+            if kind in ("return_picking", "ghn_booking", "ghn_status") or "received_qty" in data:
+                stage = 1
+            if kind in ("inspection_resolution", "assessment", "evidence_updated") or (
+                kind == "line_updated" and set(data) - {"received_qty", "return_move_id", "serial_ids"}
+            ):
+                stage = 2
+            details = []
+            for key, change in data.items():
+                if not isinstance(change, dict) or "new" not in change:
+                    continue
+                if key == "state":
+                    stage = stages.get(str(change["new"]), stage)
+                model = "refund.case.line" if kind in ("line_updated", "note_updated") else "refund.case"
+                field = self.env[model]._fields.get(key)
+                if not field or any(x in key for x in ("otp", "token", "password")):
+                    continue
+                labels = {}
+                if field.type == "selection":
+                    labels = dict(field._description_selection(self.env))
+                elif key == "condition_code":
+                    labels = dict(CONDITIONS)
+
+                def display(value):
+                    if value is None or value is False or value == "":
+                        return "—"
+                    if isinstance(value, dict):
+                        return value.get("name") or "—"
+                    return labels.get(str(value), str(value))
+
+                details.append(f"{field.string} · {display(change.get('old'))} → {display(change['new'])}")
+            event.audit_title = titles.get(kind, kind)
+            event.audit_detail = "\n".join(details)
+            event.audit_stage = stage
 
     def write(self, vals: dict) -> bool:
         if not self.env.is_superuser():

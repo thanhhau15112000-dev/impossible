@@ -508,9 +508,18 @@ class RefundOrderSource(models.AbstractModel):
 
     @api.model
     def _stock_returned_qty(self, line: Any, ticket_moves: Any) -> float:
+        moves = self._stock_return_moves(line) - ticket_moves
+        closed = self.env["refund.case"].search([
+            ("return_picking_id", "in", moves.picking_id.ids), ("state", "=", "closed"),
+        ]).return_picking_id
+        # Hàng bị từ chối đã bàn giao lại cho khách thì không tính là đã trả.
         return sum(
             move.product_uom._compute_quantity(move.quantity, line.product_uom_id, round=False)
-            for move in self._stock_return_moves(line) - ticket_moves
+            for move in moves
+            if not (move.picking_id in closed and move.returned_move_ids.filtered(
+                lambda m: m.state == "done" and m.location_dest_id.usage == "customer"
+                and m.quantity == move.quantity
+            ))
         )
 
     @api.model
@@ -529,7 +538,7 @@ class RefundOrderSource(models.AbstractModel):
         tickets = self.env["refund.case.line"].search([
             ("company_id", "=", company),
             ("sale_line_id" if sales else "pos_line_id", "=", line.id),
-            ("case_id.state", "not in", ["draft", "verified", "cancelled"]),
+            ("case_id.state", "not in", ["draft", "cancelled"]),
         ])
         held = paid = 0
         ticket_moves = self.env["stock.move"]
@@ -545,11 +554,14 @@ class RefundOrderSource(models.AbstractModel):
                     raise ValidationError(str(error)) from error
                 if was_paid and ticket.eligible_qty != ticket.received_qty:
                     raise ValidationError("Cần đối chiếu số đã chi với số thực nhận.")
-                ticket_moves |= ticket.return_move_id
+                # Đã chi kèm chứng từ hoàn: chiếc này được khớp theo chứng từ, không trừ ở đây.
+                if not (was_paid and case.credit_id):
+                    ticket_moves |= ticket.return_move_id
             if was_paid:
                 if not ticket.eligible_qty:
                     raise ValidationError("Chưa xác định được số lượng đã hoàn tiền.")
-                paid += ticket.eligible_qty
+                if not (case.credit_id or case.pos_refund_id):
+                    paid += ticket.eligible_qty
             elif case.state != "closed":
                 held += ticket.requested_qty
                 unlinked_receipt |= bool(ticket.received_qty and not ticket.return_move_id)

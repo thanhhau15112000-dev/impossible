@@ -1,10 +1,13 @@
+from datetime import timedelta
 from dataclasses import replace
 from unittest.mock import patch
 
 from odoo import Command, fields
+from odoo.exceptions import UserError
 from odoo.exceptions import ValidationError as OdooValidationError
 from odoo.tests import TransactionCase, tagged
 
+from ..services.settlement import SettlementState
 from ..services import NotFoundError, PermissionDeniedError, ValidationError, read_order_lines, read_order_snapshot
 
 
@@ -172,8 +175,11 @@ class TestOrderSource(TransactionCase):
         case.line_id.return_move_id = move
         line = read_order_lines(self.session, "sales", self.order.id)[0]
         self.assertEqual((line.returned_qty, line.held_qty), (0, 1))
-        with self.assertRaises(OdooValidationError):
+        # Demo khóa dòng bán sau khi xác minh; liên kết vẫn phải khớp số thực nhận.
+        with self.assertRaises(UserError):
             case.line_id.sale_line_id = self.order.order_line[2]
+        with self.assertRaises(OdooValidationError):
+            case.line_id.received_qty = 2
         # Chiếc đã trả trước đó và chiếc đang yêu cầu là hai chiếc độc lập.
         case.line_id.write({"return_move_id": False, "received_qty": 0})
         sale.product_uom_qty = 2
@@ -255,6 +261,28 @@ class TestOrderSource(TransactionCase):
         line = read_order_lines(self.session, "sales", self.order.id)[1]
         self.assertEqual((line.returned_qty, line.held_qty), (1, 0))
 
+    def test_paid_ticket_with_credit_note_counts_once(self) -> None:
+        sale, invoice = self._deliver_and_pay()
+        case = self.env["refund.case"].create({"line_vals": {
+            "sale_line_id": sale.id, "requested_qty": 1, "received_qty": 1, "eligible_qty": 1,
+        }})
+        move = self._return_one(sale)
+        case.line_id.return_move_id = move
+        success = SettlementState(payout="succeeded")
+        for state in ("verified", "waiting_return", "inspected", "waiting_confirm",
+                      "waiting_approval", "approved", "paid"):
+            case._transition_state(case.state, state, settlement=success)
+        credit = invoice._reverse_moves([{"invoice_date": fields.Date.today()}])
+        credit.invoice_line_ids = [
+            Command.update(row.id, {"quantity": 1, "refund_stock_move_id": move.id})
+            if row.sale_line_ids == sale else Command.delete(row.id) for row in credit.invoice_line_ids
+        ]
+        credit.action_post()
+        self._pay(credit)
+        case.sudo().credit_id = credit
+        line = read_order_lines(self.session, "sales", self.order.id)[1]
+        self.assertEqual((line.returned_qty, line.held_qty), (1, 0))
+
     def test_ticket_progress(self) -> None:
         case = self.env["refund.case"].create({
             "verification_method": "invoice", "verified_by_id": self.env.uid,
@@ -264,9 +292,172 @@ class TestOrderSource(TransactionCase):
                 "requested_qty": 1, "reason_code": "other",
             },
         })
-        for state, held in [("draft", 0), ("verified", 0), ("waiting_return", 1),
+        for state, held in [("draft", 0), ("verified", 1), ("waiting_return", 1),
                             ("cancelled", 0)]:
             if state != "draft":
                 case._transition_state(case.state, state, reason="H05 test")
             lines = read_order_lines(self.session, "sales", self.order.id)
             self.assertEqual([line.held_qty for line in lines], [held, 0])
+
+    def test_quantity_held_until_goods_and_payout_clear(self) -> None:
+        case = self.env["refund.case"].create({"line_vals": {
+            "sale_line_id": self.order.order_line[1].id,
+            "requested_qty": 1, "reason_code": "damaged",
+        }})
+        case._transition_state("draft", "verified")
+        case._transition_state("verified", "waiting_return")
+        case.line_id.received_qty = 1
+        case._transition_state("waiting_return", "inspected")
+        for state in (
+            SettlementState(shop_holds_item=True),
+            SettlementState(payout="pending", handoff_confirmed=True),
+            SettlementState(payout="reconciling", handoff_confirmed=True),
+        ):
+            with self.assertRaises(UserError):
+                case._transition_state("inspected", "closed", settlement=state)
+            self.assertEqual(read_order_lines(self.session, "sales", self.order.id)[0].held_qty, 1)
+        case._transition_state("inspected", "closed", settlement=SettlementState(handoff_confirmed=True))
+        self.assertEqual(read_order_lines(self.session, "sales", self.order.id)[0].held_qty, 0)
+
+    def test_paid_unit_remains_unavailable_after_close(self) -> None:
+        case = self.env["refund.case"].create({"line_vals": {
+            "sale_line_id": self.order.order_line[1].id,
+            "requested_qty": 1, "reason_code": "damaged",
+        }})
+        case.line_id.eligible_qty = 1
+        for state in ("verified", "waiting_return", "inspected", "waiting_confirm",
+                      "waiting_approval", "approved"):
+            case._transition_state(case.state, state)
+        for status in ("pending", "reconciling"):
+            settlement = SettlementState(payout=status)
+            with self.assertRaises(UserError):
+                case._transition_state("approved", "paid", settlement=settlement)
+            with self.assertRaises(UserError):
+                case._transition_state("approved", "cancelled", reason="Test", settlement=settlement)
+        success = SettlementState(payout="succeeded")
+        case._transition_state("approved", "paid", settlement=success)
+        case._transition_state("paid", "closed", settlement=success)
+        item = read_order_lines(self.session, "sales", self.order.id)[0]
+        self.assertEqual((item.returned_qty, item.held_qty), (1, 0))
+
+    def _otp_case(self):
+        self.env.user.write({"group_ids": [Command.link(self.env.ref("refund_agent.group_refund_intake").id)]})
+        self.order.partner_id.email = "otp-test@localhost.test"
+        return self.env["refund.case"].create({"line_vals": {
+            "sale_line_id": self.order.order_line[1].id,
+            "requested_qty": 1, "reason_code": "wrong_item",
+        }})
+
+    def test_otp_success_and_stale_ticket(self) -> None:
+        case = self._otp_case()
+        revision = case.version
+        with patch.object(type(case), "_deliver_code") as send:
+            case.action_send_otp(revision)
+            email, code = send.call_args.args
+            self.assertEqual(email, self.order.partner_id.email)
+            self.assertEqual(len(code), 6)
+            self.assertGreater(case.action_send_otp(revision)["wait"], 0)
+            send.assert_called_once()
+        wrong = "000000" if code != "000000" else "111111"
+        self.assertIn("4 lần", case.action_verify_otp(revision, wrong)["error"])
+        self.assertEqual(case.state, "draft")
+        self.assertTrue(case.action_verify_otp(revision, code)["verified"])
+        self.assertEqual(case.state, "verified")
+        self.assertEqual(case.verification_method, "OTP qua email")
+        with self.assertRaisesRegex(UserError, "đã thay đổi"):
+            case.action_verify_otp(revision, code)
+        wizard = self.env["refund.flow"].create({
+            "case_id": case.id, "step": "reserve", "revision": case.version,
+        })
+        with self.assertRaisesRegex(UserError, "xác nhận giao hàng"):
+            wizard.action_apply()
+        self.assertEqual(case.state, "verified")
+
+    def test_otp_lockout_expiry_resend_and_address_change(self) -> None:
+        case = self._otp_case()
+        rev = case.version
+        with patch.object(type(case), "_deliver_code") as send:
+            case.action_send_otp(rev)
+            code = send.call_args.args[1]
+            row = case._otp_context(rev)[3]
+            self.assertNotEqual(row.digest, code)
+            wrong = "111111" if code == "000000" else "000000"
+            for _ in range(5):
+                self.assertIn("error", case.action_verify_otp(rev, wrong))
+            self.assertFalse(row.digest)
+            self.assertIn("error", case.action_verify_otp(rev, code))
+            row.sent_at -= timedelta(seconds=61)
+            case.action_send_otp(rev)
+            current = send.call_args.args[1]
+            self.assertEqual(row.attempts, 0)
+            row.sent_at -= timedelta(minutes=5)
+            self.assertIn("error", case.action_verify_otp(rev, current))
+            case.action_send_otp(rev)
+            current = send.call_args.args[1]
+            self.order.partner_id.email = "another@localhost.test"
+            self.assertIn("error", case.action_verify_otp(rev, current))
+            self.order.partner_id.email = False
+            with self.assertRaisesRegex(UserError, "email hợp lệ"):
+                case.action_send_otp(rev)
+        self.assertEqual(case.state, "draft")
+
+    def test_verified_ticket_holds_quantity(self) -> None:
+        def draft(qty):
+            return self.env["refund.case"].create({"line_vals": {
+                "sale_line_id": self.order.order_line[1].id,
+                "requested_qty": qty, "reason_code": "damaged",
+            }})
+
+        def deliver():
+            for move in self.order.picking_ids.move_ids:
+                move.quantity = move.product_uom_qty
+                move.picked = True
+            self.order.picking_ids.with_context(skip_sms=True, skip_backorder=True).button_validate()
+
+        self.order.order_line[1].product_id.is_storable = False
+        deliver()
+        first, second, third = draft(1), draft(2), draft(1)
+        first._mark_order_verified(self.order, fields.Datetime.now())
+        item = read_order_lines(self.session, "sales", self.order.id)[0]
+        self.assertEqual(item.held_qty, 1)
+        with self.assertRaisesRegex(UserError, "yêu cầu trả khác"):
+            second._mark_order_verified(self.order, fields.Datetime.now())
+        third._mark_order_verified(self.order, fields.Datetime.now())
+        self.assertEqual(third.state, "verified")
+        # Ticket đang giữ không tự chặn mình.
+        line = first.line_id
+        self.assertEqual(line._own_hold(line.sale_line_id.id), 1)
+
+    def test_staff_cancel_releases_quantity(self) -> None:
+        self.env.user.write({"group_ids": [Command.link(self.env.ref("refund_agent.group_refund_intake").id)]})
+
+        def case_in(*states):
+            case = self.env["refund.case"].create({"line_vals": {
+                "sale_line_id": self.order.order_line[1].id,
+                "requested_qty": 1, "reason_code": "damaged",
+            }})
+            for state in states:
+                case._transition_state(case.state, state)
+            return case
+
+        def cancel(case, note):
+            self.env["refund.flow"].create({
+                "case_id": case.id, "step": "cancel", "revision": case.version, "decision_note": note,
+            }).action_apply()
+
+        case = case_in("verified")
+        self.assertTrue(case.can_cancel)
+        with self.assertRaisesRegex(UserError, "lý do"):
+            cancel(case, "   ")
+        cancel(case, "Khách đổi ý")
+        self.assertEqual(case.state, "cancelled")
+        self.assertIn("Khách đổi ý", case.event_ids.mapped("reason"))
+        self.assertEqual(read_order_lines(self.session, "sales", self.order.id)[0].held_qty, 0)
+        with self.assertRaises(UserError):
+            cancel(case, "Lần hai")
+
+        received = case_in("verified", "waiting_return")
+        received.line_id.received_qty = 1
+        self.assertFalse(received.can_cancel)
+        with self.assertRaisesRegex(UserError, "Không thể hủy"):
+            cancel(received, "Muộn")

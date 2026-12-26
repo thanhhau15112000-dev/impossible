@@ -1,18 +1,16 @@
 """Kiểm thử bước chọn sản phẩm trước khi tạo Ticket (Python thuần, dữ liệu giả)."""
 
+from dataclasses import replace
+
 import pytest
 
 from refund_agent.services.contracts import OrderLineData, OrderLineRef, ValidationError
 from refund_agent.services.ticket_intake import ReturnChoice, available_quantity, check_choices
 
 
-def _line(
-    line_id: int, ordered: int = 2, returned: int = 0, held: int = 0, delivered: int | None = None
-) -> OrderLineData:
+def _line(line_id: int, ordered: int = 2, returned: int = 0, held: int = 0) -> OrderLineData:
     ref = OrderLineRef("sales", 1, line_id)
-    return OrderLineData(
-        ref, "SO001", "SP25", "Chuột", ordered, delivered, returned, held, None, "unknown"
-    )
+    return OrderLineData(ref, "SO001", "SP25", "Chuột", ordered, ordered, returned, held, None, "unknown")
 
 
 def _choice(line_id: int, quantity: int = 1, reason: str | None = "damaged") -> ReturnChoice:
@@ -20,32 +18,12 @@ def _choice(line_id: int, quantity: int = 1, reason: str | None = "damaged") -> 
 
 
 @pytest.mark.parametrize(
-    ("ordered", "delivered", "returned", "held", "available"),
-    [
-        (3, 3, 0, 0, 3),
-        (3, 3, 1, 1, 1),
-        (3, 2, 0, 0, 2),  # Mới giao một phần
-        (3, 2, 1, 1, 0),
-        (3, 0, 0, 0, 0),  # Chưa giao
-        (2, 3, 0, 0, 2),  # Giao dư vẫn không vượt số mua
-        (1, 1, 1, 1, 0),
-        (3, None, 1, 0, 2),  # Chưa rõ số đã giao
-    ],
+    ("ordered", "returned", "held", "available"),
+    [(3, 0, 0, 3), (3, 1, 1, 1), (2, 2, 0, 0), (1, 1, 1, 0)],
 )
-def test_available_quantity(
-    ordered: int, delivered: int | None, returned: int, held: int, available: int
-) -> None:
-    """Còn trả được = đã giao trừ đã trả và đang giữ, không vượt số mua, không âm."""
-    assert available_quantity(_line(7, ordered, returned, held, delivered)) == available
-
-
-def test_only_delivered_quantity_can_be_returned() -> None:
-    """Mua 3 mới giao 2 thì trả được tối đa 2, chưa giao thì hướng dẫn hủy đơn."""
-    check_choices([_line(7, 3, delivered=2)], [_choice(7, 2)])
-    with pytest.raises(ValidationError, match="từ 1 đến 2"):
-        check_choices([_line(7, 3, delivered=2)], [_choice(7, 3)])
-    with pytest.raises(ValidationError, match="hủy đơn"):
-        check_choices([_line(7, 3, delivered=0)], [_choice(7)])
+def test_available_quantity(ordered: int, returned: int, held: int, available: int) -> None:
+    """Còn trả được = đã mua trừ đã trả và đang giữ, không bao giờ âm."""
+    assert available_quantity(_line(7, ordered, returned, held)) == available
 
 
 def test_same_product_on_two_lines_is_accepted() -> None:
@@ -77,3 +55,27 @@ def test_same_line_id_from_other_source_is_rejected() -> None:
     choice = ReturnChoice(OrderLineRef("pos", 1, 7), 1, "damaged")
     with pytest.raises(ValidationError, match="không còn trong đơn"):
         check_choices([_line(7)], [choice])
+
+
+@pytest.mark.parametrize(
+    ("delivered", "message"), [(None, "chưa xác nhận giao hàng"), (0, "hướng dẫn khách hủy đơn")]
+)
+def test_missing_delivery_cannot_be_selected(delivered: int | None, message: str) -> None:
+    line = replace(_line(7), delivered_qty=delivered)
+    assert available_quantity(line) == 0
+    with pytest.raises(ValidationError, match=message):
+        check_choices([line], [_choice(7)])
+
+
+def test_partial_delivery_and_holds() -> None:
+    line = replace(_line(7, 5, 1, 1), delivered_qty=3)
+    assert available_quantity(line) == 1
+    check_choices([line], [_choice(7)])
+    with pytest.raises(ValidationError):
+        check_choices([line], [_choice(7, 2)])
+
+
+def test_own_hold_does_not_release_another_ticket() -> None:
+    line = _line(1, ordered=1, held=2)
+    assert available_quantity(line, own=1) == 0
+    assert available_quantity(replace(line, held_qty=1), own=1) == 1

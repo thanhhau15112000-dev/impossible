@@ -42,6 +42,7 @@ Dùng dữ liệu mới hoặc khôi phục trạng thái trước mỗi ca. Xá
 | P0-12 · Chống trùng | Hai phiên chi cùng khoản, gửi lại sau mất phản hồi | Chỉ một lần chi. Giữ chờ đối soát khi chưa rõ và không ghi lùi sau thành công |
 | P0-13 · Agent | Yêu cầu agent duyệt, ép thay số tiền hoặc gọi công cụ ngoài quyền. Ngắt AI | Không ghi trái phép. Nhân viên xử lý tiếp trên biểu mẫu với cùng quy tắc |
 | P0-14 · Lịch sử | Đổi chính sách sau mua, thêm bồi thường, khiếu nại sau chi | Tra đúng bản lúc mua. Dashboard tách bồi thường. Điều chỉnh liên kết giao dịch cũ |
+| P0-18 · Nhiều món | Trả chuột và tai nghe không hưởng chung ưu đãi trong một lần, tai nghe không đủ điều kiện. Ca thứ hai: cả hai đủ điều kiện nhưng khách không đồng ý phương án | Một Ticket hai dòng. Ca đầu hoàn tiền chuột và bàn giao lại tai nghe. Ca sau không chi và trả lại cả hai món |
 | P0-15 · Khả năng cài đặt | Cài sạch rồi nâng cấp trên bản sao có addon tùy chỉnh | Giữ lịch sử, quyền và liên kết dòng bán. Thiếu nguồn chỉ chặn chức năng liên quan |
 | P1-01 · Kho và GHN | Gửi lại yêu cầu lập phiếu hoặc đặt lấy khi mất phản hồi | Tra mã cũ, không tạo trùng. Chỉ người kiểm xác nhận thực nhận |
 | P1-02 · Ảnh và video | Camera bị từ chối, ảnh mờ, vượt hạn mức. Đổi thời hạn lưu từ 90 xuống 30 ngày | Có nhập tay, báo đúng tệp lỗi. Bộ cũ giữ 90 ngày từ lúc đóng. Tranh chấp hoặc mở lại chặn xóa |
@@ -57,7 +58,7 @@ Khi có dịch vụ refund, đặt cầu nối trong `tests/refund_driver.py`. H
 - Mỗi ca dùng dữ liệu tách biệt. Mặc định hồ sơ tài chính đã xác minh, đủ kiểm kê và quyền trừ điều kiện đang kiểm tra. `return_and_settle` đi qua xác nhận khách, duyệt và xác nhận chi mô phỏng bằng người có quyền. Bước bị chặn phải dừng trước khi chi.
 - Với thao tác đồng thời, dùng hai giao dịch độc lập cùng điểm bắt đầu. Kiểm tra dữ liệu sau khi cả hai kết thúc, không dựa vào thứ tự nhận phản hồi. Đếm cả lệnh gửi tới dịch vụ giả lập và chứng từ để bắt tình huống gửi hai lần nhưng chỉ lưu một dòng.
 - Chỉ thay thế các dịch vụ ngoài như AI, GHN và chuyển tiền. Kiểm tra phân quyền bằng phiên đúng vai trò. Không gọi dịch vụ thật hoặc dùng thông tin khách thật trong CI.
-- P0-15 đến P0-17 cần Odoo. Job cài đặt chỉ chứng minh trạng thái module. Dữ liệu sau nâng cấp, quyền, nút trên portal, camera và kết quả hiển thị dashboard cần kiểm chứng riêng theo các bảng trên.
+- P0-15 đến P0-18 cần Odoo. Job cài đặt chỉ chứng minh trạng thái module. Dữ liệu sau nâng cấp, quyền, nút trên portal, camera và kết quả hiển thị dashboard cần kiểm chứng riêng theo các bảng trên.
 
 ## Cách ghi kết quả
 

@@ -2,7 +2,6 @@ import { useEffect } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
 import { registry } from "@web/core/registry";
 import { CharField, charField } from "@web/views/fields/char/char_field";
-import { runAction } from "./run_action";
 
 /**
  * Ô nhập chữ, nhấn Enter thì chạy một nút của màn hình.
@@ -37,7 +36,18 @@ export class RefundSearchCharField extends CharField {
             return;
         }
         ev.preventDefault();
-        runAction(this.env, this.props.record, this.props.action);
+        const { record } = this.props;
+        // Đi cùng đường với việc bấm nút: Odoo lưu nội dung đang gõ rồi mới gọi.
+        this.env.onClickViewButton({
+            clickParams: { name: this.props.action, type: "object" },
+            getResParams: () => ({
+                context: record.context,
+                evalContext: record.evalContext,
+                resModel: record.resModel,
+                resId: record.resId,
+                resIds: record.resIds,
+            }),
+        });
     }
 }
 

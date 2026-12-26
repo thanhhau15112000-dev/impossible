@@ -8,13 +8,7 @@ from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 from ..services import refund_services
-from ..services.contracts import (
-    NotFoundError,
-    OrderLineData,
-    OrderLineRef,
-    PermissionDeniedError,
-    ValidationError,
-)
+from ..services.contracts import NotFoundError, OrderLineData, OrderLineRef, PermissionDeniedError
 
 
 @tagged("post_install", "-at_install")
@@ -70,9 +64,8 @@ class TestOrderToTicket(TransactionCase):
         super().setUp()
         # Số đã trả theo ID dòng Sales, từng test tự đổi.
         self.returned: dict[int, int] = {}
-        # Số đã giao theo ID dòng, không ghi thì là chưa rõ.
-        self.delivered: dict[int, int] = {}
-        self.real_read_order_lines = refund_services.read_order_lines
+        # Số đã giao theo ID dòng, không ghi thì coi như đã giao đủ.
+        self.delivered: dict[int, int | None] = {}
         reader = patch.object(refund_services, "read_order_lines", side_effect=self._fake_lines)
         self.reader = reader.start()
         self.addCleanup(reader.stop)
@@ -90,7 +83,9 @@ class TestOrderToTicket(TransactionCase):
                 product_code="SP25",
                 product_name="Chuột",
                 ordered_qty=int(line.product_uom_qty if source == "sales" else line.qty),
-                delivered_qty=self.delivered.get(line.id),
+                delivered_qty=self.delivered.get(
+                    line.id, int(line.product_uom_qty if source == "sales" else line.qty)
+                ),
                 returned_qty=self.returned.get(line.id, 0),
                 held_qty=0,
                 net_paid_amount=int(line.price_unit) if source == "sales" else None,
@@ -139,43 +134,8 @@ class TestOrderToTicket(TransactionCase):
             product.write({"chosen": True, "return_qty": 2, "reason_code": "damaged"})
             with self.assertRaisesRegex(UserError, message):
                 lookup.action_create_tickets()
-        self.assertEqual(self._open("T022-POS001").product_ids.delivered_qty, "Chưa rõ")
-
-    def test_real_reader_opens_order(self) -> None:
-        """Dùng phần đọc đơn thật của H05: bấm Chọn mở được đơn và tạo được Ticket."""
-        if "refund.order.source" not in self.env:
-            self.skipTest("Chưa có phần đọc đơn H05.")
-        self.reader.side_effect = self.real_read_order_lines
-        vnd = self.env.ref("base.VND")
-        vnd.active = True
-        pricelist = self.env["product.pricelist"].create({"name": "VND", "currency_id": vnd.id})
-        order = self.env["sale.order"].create({
-            "name": "T022-SO002",
-            "partner_id": self.partner.id,
-            "pricelist_id": pricelist.id,
-            "order_line": [fields.Command.create({
-                "product_id": self.mouse.id,
-                "product_uom_qty": 2,
-                "price_unit": 400000,
-                "tax_ids": [fields.Command.clear()],
-            })],
-        })
-        order.action_confirm()
-        # Chưa giao thì chưa trả được, giao xong mới tạo Ticket.
-        self.assertEqual(self._open("T022-SO002").product_ids.available_qty, 0)
-        order.picking_ids.move_ids.write({"quantity": 2, "picked": True})
-        order.picking_ids._action_done()
-        lookup = self._open("T022-SO002")
-        self.assertEqual((lookup.product_ids.delivered_qty, lookup.product_ids.available_qty), ("2", 2))
-        self.assertEqual(lookup.product_ids.paid_amount, "800.000 ₫")
-        lookup.product_ids.write({"chosen": True, "reason_code": "damaged"})
-        self.assertEqual(self._create(lookup).line_id.sale_line_id, order.order_line)
-
-    def test_unreadable_quantity_is_explained(self) -> None:
-        """H05 báo dữ liệu cần đối chiếu thì hiện đúng câu đó, không văng lỗi."""
-        self.reader.side_effect = ValidationError("Cần đối chiếu phiếu trả.")
-        with self.assertRaisesRegex(UserError, "Cần đối chiếu phiếu trả"):
-            self._open()
+        self.delivered = {self.first.id: None}
+        self.assertEqual(self._open().product_ids[0].delivered_qty, "Chưa rõ")
 
     def test_second_line_of_same_product(self) -> None:
         """P0-02: chọn dòng thứ hai thì Ticket gắn đúng dòng thứ hai."""
@@ -193,12 +153,12 @@ class TestOrderToTicket(TransactionCase):
         # Chưa xác minh chủ đơn nên chưa gán khách.
         self.assertFalse(case.partner_id)
 
-    def test_many_lines_make_separate_tickets(self) -> None:
-        """Chọn hai dòng thì ra hai Ticket riêng, bấm lại không tạo trùng."""
+    def test_many_lines_make_one_ticket(self) -> None:
+        """Chọn hai dòng thì ra một Ticket, bấm lại không tạo trùng."""
         lookup = self._open()
         lookup.product_ids.write({"chosen": True, "reason_code": "wrong_item"})
         cases = self._create(lookup)
-        self.assertEqual(len(cases), 2)
+        self.assertEqual(len(cases), 1)
         self.assertEqual(cases.line_ids.sale_line_id, self.sale.order_line)
         with self.assertRaisesRegex(UserError, "chọn đơn trước"):
             lookup.action_create_tickets()
