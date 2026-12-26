@@ -342,7 +342,6 @@ class ReturnCase(models.Model):
                 case.flow_message = "Thông tin đã thay đổi. Cần tính lại."
                 continue
             if case.flow_step == "resolve":
-                case.flow_message = "Lý do khách khai khác kết luận của kho. Đối chiếu các dòng bên trên trước khi quyết định."
                 continue
             paid = bool(case.payment_id or case.pos_refund_id) and not getattr(case, "checking_payment", False)
             if paid:
@@ -387,6 +386,10 @@ class ReturnCase(models.Model):
         step = self._next_step()
         if step not in STEPS or not self.line_ids:
             raise UserError("Cần một dòng yêu cầu hợp lệ.")
+        if step == "calculate":
+            # Không có gì để nhập: tính ngay, action_apply vẫn kiểm quyền và khóa hồ sơ.
+            return self.env["refund.flow"].create(
+                {"case_id": self.id, "step": step, "revision": self.version}).action_apply()
         partner = (self.line_id.sale_line_id or self.line_id.pos_line_id).order_id.partner_id
         defaults = {"default_quantity": self.requested_qty} if step == "receive" else {}
         if step == "resolve":

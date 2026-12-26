@@ -118,7 +118,7 @@ class RefundCaseLine(models.Model):
     )
     condition_code = fields.Char(string="Tình trạng thực tế")
     inspected_by_id = fields.Many2one("res.users", string="Người kiểm hàng")
-    inspected_at = fields.Datetime(string="Thời điểm kiểm (UTC)")
+    inspected_at = fields.Datetime(string="Thời điểm kiểm")
     serial_status = fields.Selection(
         [
             ("unknown", "Chưa rõ"),

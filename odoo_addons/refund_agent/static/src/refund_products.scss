@@ -68,3 +68,6 @@
     p span { display: block; margin-bottom: 2px; }
 }
 .o_form_sheet .o_field_widget:has(.rf_products) { width: 100% !important; display: block; }
+
+// Cảnh báo dùng viền đều bốn cạnh.
+.rf_progress .alert, .o_form_view .alert.rf_block, .modal .alert.rf_block { border-width: 1px; }

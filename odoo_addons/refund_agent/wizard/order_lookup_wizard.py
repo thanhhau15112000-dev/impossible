@@ -249,10 +249,10 @@ class RefundOrderLookup(models.TransientModel):
             if rows and not any(rows.mapped("available_qty")):
                 if any(rows.mapped("held_qty")):
                     wizard.return_block = (
-                        "Không thể tạo thêm Ticket. Sản phẩm đang được xử lý trong yêu cầu trước."
+                        "Sản phẩm đang nằm trong một Ticket khác."
                     )
                 else:
-                    wizard.return_block = "Không còn sản phẩm có thể chọn để trả trong đơn này."
+                    wizard.return_block = "Đơn không còn sản phẩm để trả."
 
     payment_date_text = fields.Char(compute="_compute_payment_summary")
     collected_text = fields.Char(compute="_compute_payment_summary")
@@ -293,7 +293,7 @@ class RefundOrderLookup(models.TransientModel):
             record = self.env[model].browse(order.order_id)
             total = int(record.amount_total)
             wizard.order_total_text = _format_amount(total)
-            note = "Số dư của cả đơn chưa tính điều kiện trả hàng của từng sản phẩm."
+            note = False
             if paid is None:
                 status = "unknown"
                 note = "Chưa đủ chứng từ để xác định số tiền đã thu."
@@ -303,17 +303,15 @@ class RefundOrderLookup(models.TransientModel):
                        and (record.client_order_ref or "").split("/")[0].strip().lower() == "cod"
                        and record.get_external_id().get(record.id, "").startswith("gocsetup_demo."))
                 status = "cod" if cod else "unpaid"
-                note = "Đơn chưa thu tiền. Có thể tiếp nhận trả hàng nhưng không phát sinh hoàn tiền."
+                note = "Đơn chưa thu tiền, không phát sinh hoàn tiền."
             elif not total and not paid:
                 status, note = "free", "Đơn này không phát sinh thanh toán."
             elif balance is None:
                 status, note = "unknown", "Cần đối chiếu lịch sử hoàn tiền trước khi tính số dư."
             elif pending:
-                status, note = "refunding", "Số dư đã trừ khoản đang chờ hoàn."
+                status = "refunding"
             elif refunded:
                 status = "part_refund" if balance else "refunded"
-                if not balance:
-                    note = "Toàn bộ số tiền đã thu đã được hoàn cho khách."
             else:
                 status = "partial" if paid < total else "paid"
             wizard.payment_status = status
@@ -323,9 +321,10 @@ class RefundOrderLookup(models.TransientModel):
                 wizard, stamp.replace(tzinfo=None)
             ).strftime("%d/%m/%Y") if stamp else "Chưa rõ")
             wizard.collected_text = _format_amount(paid)
-            wizard.refunded_text = _format_amount(refunded)
-            wizard.pending_text = _format_amount(pending)
-            wizard.balance_text = _format_amount(balance)
+            # Ẩn dòng bằng 0. Giá trị chưa rõ (None) vẫn hiện.
+            wizard.refunded_text = False if refunded == 0 else _format_amount(refunded)
+            wizard.pending_text = False if pending == 0 else _format_amount(pending)
+            wizard.balance_text = False if refunded == 0 and pending == 0 else _format_amount(balance)
 
     def _open_products(self, order: "RefundOrderLookupLine") -> dict[str, object]:
         """Chuyển sang bước chọn sản phẩm của đơn vừa bấm."""

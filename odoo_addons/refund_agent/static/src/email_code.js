@@ -9,7 +9,7 @@ class RefundEmailCode extends Component {
         <div class="bg-light border rounded p-3 mb-3">
             <h5>Xác minh qua email</h5>
             <t t-if="props.record.data[props.name]">
-                <div class="mb-3">Gửi mã đến <strong t-esc="props.record.data[props.name]"/> của khách trên đơn gốc.</div>
+                <div class="mb-3">Gửi mã đến <strong t-esc="props.record.data[props.name]"/></div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <button type="button" class="btn btn-outline-primary" t-on-click="send"
                             t-att-disabled="state.busy || state.wait">

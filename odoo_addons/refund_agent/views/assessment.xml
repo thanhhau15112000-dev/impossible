@@ -45,6 +45,6 @@
         <field name="res_model">refund.assessment</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_assessment" parent="menu_refund_root" name="Lịch sử đánh giá"
+    <menuitem id="menu_assessment" parent="menu_refund_config" name="Lịch sử đánh giá"
               action="assessment_action" sequence="20"/>
 </odoo>

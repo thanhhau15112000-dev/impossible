@@ -13,17 +13,14 @@
                     <field name="customer_choice" invisible="not customer_choice"/>
                     <field name="customer_feedback" invisible="not customer_feedback"/>
                 </group>
-                <div class="mb-2 fw-bold" invisible="state != 'inspected' or not demo_unpaid">
-                    <span invisible="has_rejected">Đã chấp nhận trả hàng. Đóng Ticket để chuyển hàng đến kho đã chọn.</span>
-                    <span invisible="not has_rejected">Chọn cách bàn giao lại hàng cho khách trước khi đóng.</span>
+                <div class="mb-2 fw-bold" invisible="state != 'inspected' or not demo_unpaid or not has_rejected">
+                    Bàn giao lại hàng bị từ chối trước khi đóng.
                 </div>
                 <group invisible="not has_rejected or state not in ('paid', 'inspected', 'closed')"
                        groups="refund_agent.group_refund_intake">
                     <field name="return_channel" widget="radio" readonly="state == 'closed'"/>
-                    <field name="outbound_tracking" invisible="return_channel != 'carrier'" readonly="state == 'closed'"/>
-                    <div colspan="2" invisible="return_channel != 'carrier'">
-                        Nhập mã vận đơn đã tạo bên ngoài. Chỉ đóng sau khi khách nhận được hàng.
-                    </div>
+                    <field name="outbound_tracking" invisible="return_channel != 'carrier'" readonly="state == 'closed'"
+                           placeholder="Mã vận đơn đã tạo bên ngoài"/>
                 </group>
                 <group invisible="state not in ('approved', 'paid')" groups="refund_agent.group_refund_payout,refund_agent.group_refund_approval">
                     <field name="payee_info"/>
@@ -35,29 +32,29 @@
                     <field name="evidence_ids" widget="many2many_binary" readonly="1" nolabel="1"/>
                 </div>
                 <div class="alert alert-warning" role="alert" invisible="not checking_payment">
-                    Chưa rõ kết quả chi. Đã khóa chi lại cho đến khi đối soát xong.
+                    Chưa rõ kết quả chi, đã khóa chi lại.
                     <button name="action_demo_reconcile" type="object" string="Đối soát chứng từ"
                             groups="refund_agent.group_refund_payout" class="btn-secondary"/>
                 </div>
                 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
-                    <span class="text-muted">Môi trường thử · Không chuyển tiền thật</span>
+                    <span class="text-muted" invisible="state != 'approved'">Không chuyển tiền thật</span>
                     <button name="action_demo_approve" string="Duyệt phương án" type="object"
                             groups="refund_agent.group_refund_approval" invisible="state != 'waiting_approval'"
                             class="btn-primary" confirm="Duyệt đúng phương án khách đã xác nhận?"/>
                     <button name="action_demo_pay" string="Ghi nhận chi mô phỏng" type="object"
                             groups="refund_agent.group_refund_payout" invisible="state != 'approved' or checking_payment"
                             class="btn-primary" confirm="Lập chứng từ hoàn trong database thử?"/>
-                    <button name="action_demo_uncertain" string="Mô phỏng mất phản hồi chi" type="object"
-                            groups="refund_agent.group_refund_payout" invisible="state != 'approved' or checking_payment"
-                            confirm="Lập chứng từ thử và chuyển sang chờ đối soát?"/>
+                    <!-- Kịch bản thử lỗi: chỉ hiện ở chế độ nhà phát triển. -->
+                    <span groups="base.group_no_one">
+                        <button name="action_demo_uncertain" string="Mô phỏng mất phản hồi chi" type="object"
+                                groups="refund_agent.group_refund_payout" invisible="state != 'approved' or checking_payment"
+                                class="btn-link" confirm="Lập chứng từ thử và chuyển sang chờ đối soát?"/>
+                    </span>
                     <button name="action_demo_close" string="Đóng Ticket" type="object"
                             groups="refund_agent.group_refund_intake"
                             invisible="state != 'paid' and not (state == 'inspected' and demo_unpaid)"
                             class="btn-primary" confirm="Xác nhận đã bàn giao lại hàng bị từ chối (nếu có) và hoàn tất mọi nghĩa vụ? Hệ thống sẽ ghi phiếu xuất hàng bị từ chối."/>
                 </div>
-            </xpath>
-            <xpath expr="//div[@invisible=&quot;state != 'approved'&quot;]" position="attributes">
-                <attribute name="invisible">state != 'approved' or checking_payment</attribute>
             </xpath>
         </field>
     </record>
@@ -70,10 +67,9 @@
         <t t-call="portal.portal_layout">
             <div class="container py-4 rf_portal">
                 <h2>Trả hàng và hoàn tiền</h2>
-                <div class="alert alert-info" role="status">Bản thử nghiệm. Không phát sinh chuyển tiền hoặc đặt tài xế thật.</div>
+                <p class="rf_label">Bản thử nghiệm, không chuyển tiền thật.</p>
                 <div t-if="error" class="alert alert-danger" role="alert" t-out="error"/>
-                <h4 class="mt-4">Yêu cầu của tôi</h4>
-                <p t-if="not cards" class="text-muted">Chưa có yêu cầu trả hàng.</p>
+                <h4 t-if="cards" class="mt-4">Yêu cầu của tôi</h4>
                 <section t-foreach="cards" t-as="card" class="rf_card">
                     <t t-set="c" t-value="card['case']"/>
                     <div class="rf_head">
@@ -94,21 +90,20 @@
                     <p t-if="card['next']" class="rf_next" t-out="card['next']"/>
                     <p t-if="c.return_channel == 'carrier' and c.outbound_tracking">Vận đơn gửi lại <t t-out="c.outbound_tracking"/></p>
                     <p t-if="c.tracking_code">Vận đơn <t t-out="c.tracking_code"/>: <span t-field="c.shipping_status"/></p>
-                    <p t-if="card['files']" class="rf_label">Đã gửi <t t-out="card['files']"/> tệp bằng chứng.</p>
+                    <p t-if="card['files']" class="rf_label"><t t-out="card['files']"/> tệp đính kèm</p>
                     <t t-if="c.state == 'waiting_confirm' and c.current_assessment_id.case_version == c.version">
                         <form t-att-action="'/my/returns/confirm/%s/%s' % (c.id,c.current_assessment_id.id)" method="post">
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
-                            <p>Hoàn qua chuyển khoản mô phỏng.</p>
-                            <button name="choice" value="accept" class="btn btn-primary">Đồng ý phương án hoàn</button>
+                            <button name="choice" value="accept" class="btn btn-primary">Đồng ý</button>
                         </form>
                         <details class="rf_more">
                             <summary>Tôi chưa đồng ý</summary>
                             <form t-att-action="'/my/returns/confirm/%s/%s' % (c.id,c.current_assessment_id.id)" method="post">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                 <textarea name="note" required="required" maxlength="500" class="form-control mb-2"
-                                          aria-label="Lý do" placeholder="Nêu lý do nếu muốn kiểm lại hoặc nhận lại toàn bộ hàng"/>
+                                          aria-label="Lý do" placeholder="Lý do"/>
                                 <button name="choice" value="review" class="btn rf_secondary">Yêu cầu xem xét lại</button>
-                                <button name="choice" value="decline" class="btn rf_secondary">Không đồng ý, nhận lại toàn bộ hàng</button>
+                                <button name="choice" value="decline" class="btn rf_secondary">Nhận lại toàn bộ hàng</button>
                             </form>
                         </details>
                     </t>
@@ -122,42 +117,44 @@
                         </t>
                     </details>
                 </section>
-                <h4 class="mt-4">Sản phẩm đã mua</h4>
-                <section t-foreach="items" t-as="it" class="rf_card">
-                    <strong t-out="it[1].name"/>
-                    <t t-set="open" t-value="any(x[1] for x in it[2])"/>
-                    <p t-if="open" class="rf_label">Nhập số lượng cần trả. Để 0 với sản phẩm muốn giữ.</p>
-                    <p t-if="not open" class="rf_label">Đơn này không còn sản phẩm có thể trả.</p>
+                <h4 class="mt-4">Trả sản phẩm</h4>
+                <p t-if="not items" class="rf_label">Không có sản phẩm nào có thể trả.</p>
+                <details t-foreach="items" t-as="it" class="rf_card rf_order"
+                         t-att-open="'open' if len(items) == 1 or open_order == '%s-%s' % (it[0], it[1].id) else None">
+                    <summary>
+                        <strong t-out="it[1].name"/>
+                        <span class="rf_label" t-out="', '.join(entry[0].product_name for entry in it[2])"/>
+                    </summary>
                     <form t-att-action="'/my/returns/request/%s/%s' % (it[0],it[1].id)" method="post" enctype="multipart/form-data">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                         <div t-foreach="it[2]" t-as="entry" class="rf_item">
                             <t t-set="lid" t-value="entry[0].line_ref.line_id"/>
-                            <span class="rf_name"><t t-out="entry[0].product_name"/>
-                                <span class="rf_label">Có thể trả <t t-out="entry[1]"/></span></span>
-                            <t t-if="entry[1]">
-                                <input type="number" t-att-name="'qty_%s' % lid" value="0" min="0" t-att-max="entry[1]"
-                                       class="form-control rf_qty" aria-label="Số lượng trả"/>
-                                <select class="form-select rf_reason" t-att-name="'reason_%s' % lid" aria-label="Lý do">
-                                    <option value="">Chọn lý do</option>
-                                    <option value="damaged">Hỏng hoặc lỗi</option>
-                                    <option value="wrong_item">Giao sai hàng</option>
-                                    <option value="not_as_described">Khác mô tả</option>
-                                    <option value="change_of_mind">Đổi ý</option>
-                                </select>
-                                <input type="text" t-att-name="'note_%s' % lid" maxlength="500" class="form-control rf_note"
-                                       aria-label="Mô tả tình trạng" placeholder="Mô tả tình trạng (không bắt buộc)"/>
-                            </t>
+                            <span class="rf_name" t-out="entry[0].product_name"/>
+                            <select class="form-select rf_reason" t-att-name="'reason_%s' % lid"
+                                    t-att-aria-label="'Trả ' + entry[0].product_name">
+                                <option value="">Không trả</option>
+                                <option value="damaged">Trả: hỏng hoặc lỗi</option>
+                                <option value="wrong_item">Trả: giao sai hàng</option>
+                                <option value="not_as_described">Trả: khác mô tả</option>
+                                <option value="change_of_mind">Trả: đổi ý</option>
+                            </select>
+                            <label t-if="entry[1] &gt; 1" class="rf_qty">Số lượng
+                                <input type="number" t-att-name="'qty_%s' % lid" value="1" min="1" t-att-max="entry[1]" class="form-control"/>
+                            </label>
+                            <input t-else="" type="hidden" t-att-name="'qty_%s' % lid" value="1"/>
+                            <input type="text" t-att-name="'note_%s' % lid" maxlength="500" class="form-control rf_note"
+                                   aria-label="Mô tả tình trạng" placeholder="Mô tả tình trạng (không bắt buộc)"/>
                         </div>
-                        <t t-if="open">
+                        <div class="rf_after">
                             <label class="rf_files">Ảnh hoặc video (không bắt buộc)
                                 <input type="file" name="evidence" multiple="multiple" class="form-control"
                                        accept=".jpg,.jpeg,.png,.webp,.mp4,.mov"/>
-                                <span class="rf_label">Tối đa 6 ảnh, mỗi ảnh 5 MB, và 1 video 50 MB.</span>
+                                <span class="rf_label">6 ảnh (5 MB/ảnh) và 1 video 50 MB</span>
                             </label>
-                            <button class="btn rf_secondary">Yêu cầu trả hàng</button>
-                        </t>
+                            <button class="btn rf_secondary">Gửi yêu cầu</button>
+                        </div>
                     </form>
-                </section>
+                </details>
             </div>
         </t>
     </template>

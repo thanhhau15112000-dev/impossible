@@ -37,7 +37,7 @@ class RefundEvent(models.Model):
     )
     rule_code = fields.Char(string="Mã quy tắc")
     occurred_at = fields.Datetime(
-        string="Thời điểm (UTC)",
+        string="Thời điểm",
         required=True,
         default=fields.Datetime.now,
         index=True,

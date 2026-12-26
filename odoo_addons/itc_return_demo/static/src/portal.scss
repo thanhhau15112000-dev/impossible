@@ -33,15 +33,23 @@
     .rf_next { margin-bottom: 12px; }
     .rf_more { margin-top: 12px; summary { cursor: pointer; padding: 4px 0; } }
 
+    .rf_order {
+        summary { cursor: pointer; }
+        form { margin-top: 12px; }
+    }
     .rf_item {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 6rem 12rem;
+        grid-template-columns: minmax(0, 1fr) 14rem;
         gap: 8px 12px;
         align-items: center;
         padding: 12px 0;
         border-top: 1px solid var(--bs-border-color);
     }
+    .rf_qty { grid-column: 2; display: flex; align-items: center; gap: 8px; margin: 0; input { width: 6rem; } }
     .rf_note { grid-column: 1 / -1; }
+    // Chỉ hỏi thêm khi khách đã chọn lý do. Trình duyệt không hỗ trợ :has thì hiện đủ.
+    .rf_item:has(.rf_reason option[value=""]:checked) :is(.rf_qty, .rf_note) { display: none; }
+    form:not(:has(.rf_reason option:not([value=""]):checked)) .rf_after { display: none; }
     .rf_files { display: block; margin: 4px 0 16px; input { margin: 4px 0; } }
 
     .rf_secondary {
@@ -55,7 +63,7 @@
     }
 
     @media (max-width: 575.98px) {
-        .rf_item { grid-template-columns: 5rem minmax(0, 1fr); }
-        .rf_name { grid-column: 1 / -1; }
+        .rf_item { grid-template-columns: minmax(0, 1fr); }
+        .rf_qty { grid-column: 1; }
     }
 }

@@ -12,22 +12,18 @@ class ReturnHistory extends Component {
     static props = { close: Function, title: String, events: Array };
     static template = xml`
         <Dialog title="props.title" size="'lg'">
-            <p class="text-muted">Chỉ xem · Các thao tác được sắp theo thời gian.</p>
-            <p t-if="!props.events.length">Chưa có thao tác được ghi nhận ở chặng này.</p>
+            <p t-if="!props.events.length">Chưa có thao tác.</p>
             <article class="border-top py-3" t-foreach="props.events" t-as="item" t-key="item.id">
                 <div class="d-flex justify-content-between flex-wrap">
                     <strong t-esc="item.audit_title"/>
                     <small class="text-muted" t-esc="item.time"/>
                 </div>
-                <div class="text-muted mb-1">
-                    <t t-esc="item.actor_id[1]"/> · Phiên bản <t t-esc="item.version"/>
-                    <t t-if="item.rule_code"> · <t t-esc="item.rule_code"/></t>
-                </div>
+                <div class="text-muted mb-1" t-esc="item.actor_id[1]"/>
                 <div style="white-space:pre-wrap" t-esc="item.audit_detail || ''"/>
                 <div t-if="item.reason" t-esc="item.reason"/>
             </article>
             <t t-set-slot="footer">
-                <button type="button" class="btn btn-primary" t-on-click="props.close">Về ticket</button>
+                <button type="button" class="btn btn-primary" t-on-click="props.close">Đóng</button>
             </t>
         </Dialog>`;
 }
@@ -75,11 +71,11 @@ class CorrectionDialog extends Component {
                 </select>
                 <input t-else="" class="form-control mt-1" t-att-name="key" t-att-type="key === 'requested_qty' ? 'number' : 'text'" t-model="form.values[key]"/>
             </label>
-            <p class="text-muted" t-if="!info.requested_qty">Đã tiếp nhận hàng trả. Điều chỉnh số lượng qua chứng từ kho.</p>
+            <p class="text-muted" t-if="!info.requested_qty">Đã nhận hàng, sửa số lượng qua chứng từ kho.</p>
             <label class="d-block fw-bold">Lý do chỉnh sửa
                 <textarea class="form-control mt-1" name="correction_reason" t-model="form.reason"/>
             </label>
-            <p class="mt-2 text-muted">Sửa thông tin xét hoàn sẽ tính lại phương án và hủy xác nhận, phê duyệt cũ. Sửa mô tả của khách chỉ ghi nhật ký.</p>
+            <p class="mt-2 text-muted">Sửa số lượng, lý do hoặc kết quả kiểm sẽ tính lại và phải duyệt lại.</p>
             <div role="alert" class="text-danger" t-if="form.error" t-esc="form.error"/>
             <t t-set-slot="footer">
                 <button class="btn btn-primary" t-att-disabled="form.busy" t-on-click="save">Cập nhật</button>
@@ -137,7 +133,7 @@ class ReturnProgress extends Component {
     async history() {
         const id = this.props.record.resId;
         const events = await this.orm.searchRead("refund.event", [["case_id", "=", id]],
-            ["occurred_at", "actor_id", "version", "audit_title", "audit_detail", "reason", "rule_code"],
+            ["occurred_at", "actor_id", "audit_title", "audit_detail", "reason"],
             { order: "occurred_at, id" });
         if (id !== this.props.record.resId) return;
         this.dialog.add(ReturnHistory, {
@@ -159,7 +155,6 @@ class ReturnProgress extends Component {
     static template = xml`
         <div class="rf_progress" t-att-data-review="selected !== phase ? selected.toString() : false">
             <strong t-esc="label"/>
-            <span t-if="phase !== undefined" class="text-muted ms-2">Chặng <t t-esc="phase + 1"/> / 5</span>
             <button t-if="props.record.resId" type="button" class="btn btn-link float-end py-0"
                     t-on-click="() => this.history()">Nhật ký thao tác</button>
             <ol t-if="phase !== undefined">
@@ -176,7 +171,7 @@ class ReturnProgress extends Component {
             <div t-if="confirmAgain" class="alert alert-warning mt-3">
                 Phương án đã cập nhật. Khách cần xác nhận lại trước khi duyệt.
             </div>
-            <div t-if="errors" class="alert alert-danger mt-3 d-flex align-items-center justify-content-between">
+            <div t-if="errors > 1" class="alert alert-danger mt-3 d-flex align-items-center justify-content-between">
                 <span>Cần đối chiếu kết luận kiểm hàng của <t t-esc="errors"/> sản phẩm trước khi duyệt.</span>
                 <button class="btn btn-outline-danger" type="button" t-on-click="locate">Đi đến lỗi đầu tiên</button>
             </div>
@@ -211,10 +206,10 @@ class TicketProducts extends X2ManyField {
                     <div t-if="['intake','live'].includes(props.stage)">
                         <dt>Lý do trả hàng</dt><dd t-esc="label(row, 'reason_code')"/>
                     </div>
-                    <div t-if="props.stage !== 'intake'">
+                    <div t-if="['receipt','inspect','approval'].includes(props.stage) || (props.stage === 'live' &amp;&amp; d.received_qty)">
                         <dt>Kho đã nhận</dt><dd t-esc="d.received_qty"/>
                     </div>
-                    <t t-if="['inspect','approval','live'].includes(props.stage)">
+                    <t t-if="['inspect','approval'].includes(props.stage) || (props.stage === 'live' &amp;&amp; (d.inspection_state !== 'not_inspected' || d.review_error))">
                         <div><dt>Kết quả kiểm hàng</dt><dd>
                             <ConclusionField record="row" name="'conclusion'" readonly="true"/>
                         </dd></div>
@@ -246,7 +241,7 @@ class ReturnRows extends X2ManyField {
         <div class="rf_rows">
             <div class="d-flex justify-content-between mb-2">
                 <strong>Sản phẩm trong đơn</strong>
-                <span aria-live="polite">Đã chọn <t t-esc="list.records.filter(r => r.data.chosen).length"/> / <t t-esc="list.records.length"/></span>
+                <span aria-live="polite" t-if="list.records.some(r => r.data.chosen)">Đã chọn <t t-esc="list.records.filter(r => r.data.chosen).length"/> / <t t-esc="list.records.length"/></span>
             </div>
             <section t-foreach="list.records" t-as="row" t-key="row.id" t-att-class="row.data.chosen ? 'selected' : ''">
                 <t t-set="d" t-value="row.data"/>
@@ -254,8 +249,8 @@ class ReturnRows extends X2ManyField {
                         t-att-aria-expanded="d.chosen ? 'true' : 'false'"
                         t-on-click="() => row.update({chosen: !d.chosen})">
                     <span><strong t-esc="d.product_name"/><small t-esc="d.product_code"/></span>
-                    <span class="text-end"><strong t-esc="d.paid_amount"/><small>Thành tiền</small></span>
-                    <span class="rf_counts">Đã mua <b t-esc="d.ordered_qty"/> · Đã trả <b t-esc="d.returned_qty"/> · Đang xử lý <b t-esc="d.held_qty"/></span>
+                    <span class="text-end"><strong t-esc="d.paid_amount"/></span>
+                    <span class="rf_counts">Đã mua <b t-esc="d.ordered_qty"/><t t-if="d.returned_qty"> · Đã trả <b t-esc="d.returned_qty"/></t><t t-if="d.held_qty"> · Đang xử lý <b t-esc="d.held_qty"/></t></span>
                     <span class="text-end rf_action">
                         <t t-if="!d.available_qty">Không còn số lượng để trả</t>
                         <t t-else="">Có thể trả <b t-esc="d.available_qty"/> · <t t-esc="d.chosen ? 'Bỏ chọn' : 'Chọn trả'"/></t>

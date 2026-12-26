@@ -43,8 +43,10 @@ def run(name, count, expected_total, partial=False, decline=False):
         assert mail.call_count == 1
 
     def step(**kw):
-        ctx = c.action_flow()['context']
-        env['refund.flow'].with_context(**ctx).create(kw).action_apply()
+        action = c.action_flow()
+        # Bước tính tiền chạy ngay, không mở hộp thoại.
+        if 'context' in action:
+            env['refund.flow'].with_context(**action['context']).create(kw).action_apply()
 
     if name.startswith('POS'):
         step(method='ghn', confirm_pickup=True)

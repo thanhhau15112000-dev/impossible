@@ -16,15 +16,15 @@ STATUS = {
     "draft": ("Chờ xác minh", "Nhân viên đang xác minh yêu cầu với bạn."),
     "verified": ("Đã tiếp nhận", "Nhân viên sẽ liên hệ để chốt cách trả hàng."),
     "waiting_return": ("Chờ nhận hàng trả", "Hãy giao hàng cho cửa hàng theo cách đã hẹn."),
-    "received": ("Đang kiểm hàng", "Cửa hàng đã nhận hàng và đang kiểm tra."),
-    "inspected": ("Đang xử lý", "Cửa hàng đang xác định phương án cho yêu cầu này."),
-    "waiting_confirm": ("Chờ bạn xác nhận", "Xem số tiền đề xuất rồi chọn đồng ý hoặc yêu cầu xem lại."),
-    "waiting_approval": ("Chờ cửa hàng duyệt", "Bạn đã đồng ý. Cửa hàng đang duyệt khoản hoàn."),
-    "approved": ("Chờ hoàn tiền", "Khoản hoàn đã được duyệt và đang chờ chuyển."),
+    "received": ("Đang kiểm hàng", ""),
+    "inspected": ("Đang xử lý", ""),
+    "waiting_confirm": ("Chờ bạn xác nhận", ""),
+    "waiting_approval": ("Chờ cửa hàng duyệt", ""),
+    "approved": ("Chờ hoàn tiền", ""),
     "paid": ("Đã hoàn tiền", ""),
     "closed": ("Đã hoàn tất", ""),
     "cancelled": ("Đã hủy", "Yêu cầu này đã được hủy. Liên hệ cửa hàng nếu bạn cần biết lý do."),
-    "reopened": ("Đã mở lại", "Cửa hàng đang xem xét lại yêu cầu."),
+    "reopened": ("Đã mở lại", ""),
 }
 
 
@@ -139,7 +139,7 @@ class CustomerReturns(http.Controller):
     def returns(self, **kw):
         return self._render_returns()
 
-    def _render_returns(self, error: str | None = None):
+    def _render_returns(self, error: str | None = None, open_order: str = ""):
         partner = self._owner()
         domain = [("company_id", "=", request.env.company.id), ("partner_id", "=", partner.id)]
         cases = request.env["refund.case"].sudo().search(domain, order="id desc")
@@ -150,11 +150,12 @@ class CustomerReturns(http.Controller):
         ):
             for order in request.env[model].sudo().search(domain + filters, order="date_order desc"):
                 lines = [(item, available_quantity(item)) for item in self._lines(channel, order)]
+                lines = [entry for entry in lines if entry[1]]
                 if lines:
                     items.append((channel, order, lines))
         cases = cases.filtered(lambda c: c._otp_order().partner_id == partner)
         return request.render("itc_return_demo.my_returns", {
-            "items": items, "cards": [self._card(c) for c in cases], "error": error,
+            "items": items, "cards": [self._card(c) for c in cases], "error": error, "open_order": open_order,
         })
 
     @http.route("/my/returns/request/<string:channel>/<int:order_id>",
@@ -166,24 +167,24 @@ class CustomerReturns(http.Controller):
         commands = []
         for line in self._lines(channel, order):
             line_id = line.line_ref.line_id
-            qty = kw.get(f"qty_{line_id}", "0")
-            if qty in ("", "0"):
-                continue
             reason = kw.get(f"reason_{line_id}")
+            qty = kw.get(f"qty_{line_id}", "0")
+            if not reason:
+                continue
             if (not qty.isdecimal() or len(qty) > 6 or not 1 <= int(qty) <= available_quantity(line)
                     or reason not in ("damaged", "wrong_item", "not_as_described", "change_of_mind")):
-                raise BadRequest("Kiểm tra số lượng và lý do của từng sản phẩm.")
+                return self._render_returns("Nhập số lượng từ 1 đến số còn có thể trả.", f"{channel}-{order_id}")
             commands.append(Command.create({
                 "sale_line_id" if channel == "sales" else "pos_line_id": line_id,
                 "requested_qty": int(qty), "reason_code": reason,
                 "customer_note": kw.get(f"note_{line_id}", "").strip()[:500] or False,
             }))
         if not commands:
-            raise BadRequest("Chọn ít nhất một sản phẩm.")
+            return self._render_returns("Chọn lý do cho ít nhất một sản phẩm.", f"{channel}-{order_id}")
         try:
             files = read_evidence(request.httprequest.files.getlist("evidence"))
         except UserError as exc:
-            return self._render_returns(str(exc))
+            return self._render_returns(str(exc), f"{channel}-{order_id}")
         case = request.env["refund.case"].sudo().create({
             "partner_id": order.partner_id.id, "intake_channel": "portal", "line_ids": commands,
         })

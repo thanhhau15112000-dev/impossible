@@ -116,7 +116,7 @@ class RefundCase(models.Model):
         default=lambda self: self.env.user,
     )
     requested_at = fields.Datetime(
-        string="Thời điểm yêu cầu (UTC)",
+        string="Ngày yêu cầu",
         required=True,
         readonly=True,
         default=fields.Datetime.now,
@@ -146,7 +146,7 @@ class RefundCase(models.Model):
     )
     verification_method = fields.Char(string="Cách xác minh")
     verified_by_id = fields.Many2one("res.users", string="Người xác minh")
-    verified_at = fields.Datetime(string="Thời điểm xác minh (UTC)")
+    verified_at = fields.Datetime(string="Thời điểm xác minh")
     verification_ref = fields.Char(string="Tham chiếu xác minh")
     state = fields.Selection(
         TICKET_STATES,
