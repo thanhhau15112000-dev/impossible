@@ -10,7 +10,7 @@ Các model và tên trường là thiết kế đề xuất cho addon Odoo 19 Co
 
 ## 1. Một hồ sơ đại diện cho điều gì?
 
-Nháp tiếp nhận chưa xác minh chỉ lưu tham chiếu tra cứu và mô tả tối thiểu. Khi đã xác định dòng, dùng một Ticket xuyên suốt. Trước khi xác minh, chưa buộc liên kết khách và chưa giữ số lượng. Khi chuyển sang yêu cầu hoàn, giữ nguyên mã Ticket và lịch sử. Mỗi Ticket hoàn tiền thuộc một công ty, một khách đã xác minh và đúng một dòng bán trong một lần yêu cầu. Một Ticket có thể trả nhiều đơn vị của dòng đó. Chọn nhiều dòng sẽ tạo nhiều Ticket độc lập.
+Nháp tiếp nhận chưa xác minh chỉ lưu tham chiếu tra cứu và mô tả tối thiểu. Khi đã xác định dòng, dùng một Ticket xuyên suốt. Trước khi xác minh, chưa buộc liên kết khách và chưa giữ số lượng. Khi chuyển sang yêu cầu hoàn, giữ nguyên mã Ticket và lịch sử. Mỗi Ticket hoàn tiền thuộc một công ty, một khách đã xác minh và một đơn, gồm các dòng bán khách chọn trong một lần yêu cầu. Mỗi dòng bán xuất hiện tối đa một lần trong Ticket và có thể trả nhiều đơn vị.
 
 | Định danh | Cách dùng |
 | --- | --- |
@@ -18,13 +18,13 @@ Nháp tiếp nhận chưa xác minh chỉ lưu tham chiếu tra cứu và mô t�
 | `order_line_id` | Dòng bán gốc, thể hiện bằng đúng một trong hai trường `sale_line_id` hoặc `pos_line_id`. Nhiều Ticket có thể cùng tham chiếu một dòng. |
 | `order_id`, `product_id` | Lấy từ dòng bán. Không đặt khóa duy nhất trên cặp đơn và sản phẩm vì một sản phẩm có thể xuất hiện ở nhiều dòng với giá khác nhau. |
 
-Giữ `refund.case.line` làm chi tiết kiểm hàng theo quan hệ một đối một với Ticket. Quà tặng liên quan được tham chiếu làm căn cứ tính, không gộp thêm dòng yêu cầu độc lập vào Ticket.
+Ticket có một hoặc nhiều `refund.case.line`, mỗi dòng giữ yêu cầu và kết quả kiểm hàng của một dòng bán. Quà tặng liên quan được tham chiếu làm căn cứ tính, không tạo dòng yêu cầu riêng.
 
 ```mermaid
 erDiagram
     RES_COMPANY ||--o{ REFUND_CASE : owns
     RES_PARTNER |o--o{ REFUND_CASE : requests
-    REFUND_CASE ||--|| REFUND_CASE_LINE : contains
+    REFUND_CASE ||--|{ REFUND_CASE_LINE : contains
     SALE_ORDER_LINE |o--o{ REFUND_CASE_LINE : online
     POS_ORDER_LINE |o--o{ REFUND_CASE_LINE : counter
     REFUND_CASE ||--o{ REFUND_ASSESSMENT : evaluates
@@ -65,7 +65,7 @@ Tên trường bên dưới là đề xuất để nhóm thống nhất trước
 | | `purchase_channel`, `intake_channel`, `refund_method` (Selection) | Kênh mua suy ra từ nguồn. Nơi tiếp nhận là portal hoặc quầy. Phương thức hoàn do khách xác nhận, có thể để trống trước bước duyệt. |
 | | `verification_method`, `verified_by_id`, `verified_at`, `verification_ref` | Gắn với khách và đơn đã kiểm tra. Chỉ lưu bằng chứng xác minh cần thiết. Không lưu OTP trong hồ sơ, lời nhắc hay nhật ký. |
 | | `state`, `version` (số nguyên), `current_assessment_id`, `approved_assessment_id` | Hai liên kết đề xuất có thể trống. Nếu có, chúng phải thuộc hồ sơ này. Chỉ dịch vụ nghiệp vụ được cập nhật. |
-| `refund.case.line` | `case_id`, `sale_line_id`, `pos_line_id`, `requested_qty`, `reason_code`, `customer_note` | `case_id` bắt buộc và duy nhất. Tạo Ticket và chi tiết trong cùng giao dịch. Đúng một liên kết dòng gốc. Số lượng yêu cầu nguyên dương. Ảnh dùng `ir.attachment` gắn với đúng bản ghi có kiểm quyền. |
+| `refund.case.line` | `case_id`, `sale_line_id`, `pos_line_id`, `requested_qty`, `reason_code`, `customer_note` | `case_id` bắt buộc. Cặp Ticket và dòng bán là duy nhất. Tạo Ticket và các dòng trong cùng giao dịch. Mỗi dòng có đúng một liên kết dòng gốc. Số lượng yêu cầu nguyên dương. Ảnh dùng `ir.attachment` gắn với đúng bản ghi có kiểm quyền. |
 | | `received_qty`, `eligible_qty`, `inspection_state`, `condition_code`, `inspected_by_id`, `inspected_at` | Tách lý do khách khai khỏi tình trạng kiểm tra. Trạng thái kiểm phân biệt chưa kiểm với đã kiểm và nhận 0 món. Ghi thực nhận kể cả khi lệch, chặn duyệt phần chưa đối chiếu. |
 | | `serial_status`, `account_logout_status`, `activation_status`, `box_missing`, `missing_accessories`, `gift_evidence` | Trạng thái kiểm đặc thù phân biệt chưa biết, không áp dụng và kết quả đã xác minh. Ghi loại phụ kiện, dòng quà gốc và căn cứ giá niêm yết dùng để trừ. |
 
