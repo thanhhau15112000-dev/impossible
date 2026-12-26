@@ -24,6 +24,7 @@ from .contracts import (
     PermissionDeniedError,
     TicketSnapshot,
 )
+from .order_lookup import OrderLookupSession, search_orders
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -75,9 +76,12 @@ def lookup_order(
     """Tra cứu đơn theo mã đơn, hóa đơn hoặc SĐT (Tân · T02).
 
     Quyền: chỉ đọc. Che dữ liệu riêng khi chưa xác minh theo D05 và không tự chọn
-    nếu có nhiều kết quả khớp.
+    nếu có nhiều kết quả khớp. Phiên lấy từ ``refund.order.lookup._lookup_session()``
+    trên Odoo, vì phiên tự dựng không có quyền đọc đơn.
     """
-    raise NotImplementedError("T02 chưa triển khai lookup_order.")
+    if not isinstance(session, OrderLookupSession):
+        raise PermissionDeniedError("Cần phiên Odoo có quyền tra cứu đơn hàng.")
+    return search_orders(session.order_reader, session, query, matched_by)
 
 
 def get_policy(

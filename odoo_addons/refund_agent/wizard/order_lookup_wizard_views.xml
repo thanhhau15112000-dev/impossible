@@ -1,0 +1,140 @@
+<odoo>
+    <!-- Màn hình: ô nhập ở trên, danh sách đơn ở dưới -->
+    <record id="refund_order_lookup_view_form" model="ir.ui.view">
+        <field name="name">refund.order.lookup.form</field>
+        <field name="model">refund.order.lookup</field>
+        <field name="arch" type="xml">
+            <form string="Tra cứu đơn">
+                <!-- Bước 1: tìm đơn. Ẩn đi khi đã chọn đơn cho gọn -->
+                <field name="has_more" invisible="1"/>
+                <field name="is_default_list" invisible="1"/>
+                <field name="selected_id" invisible="1"/>
+                <div invisible="selected_id">
+                    <!-- Bấm một mục thì xóa nội dung cũ và hiện sẵn danh sách của mục đó -->
+                    <field name="matched_by" nolabel="1" class="w-100" widget="refund_search_tabs"
+                           options="{'action': 'action_search', 'clear': 'query'}"/>
+                    <div invisible="matched_by == 'recent'" class="mb-3">
+                        <!-- Nhấn Enter trong ô này cũng tìm như bấm nút Tìm -->
+                        <field name="query" nolabel="1" class="w-100"
+                               placeholder="Nhập nội dung cần tìm"
+                               widget="refund_search_char" options="{'action': 'action_search'}"/>
+                        <span class="text-muted" invisible="matched_by != 'order_code'">
+                            Nhập mã đơn hoặc ít nhất 3 ký tự cuối, ví dụ 011.
+                        </span>
+                        <span class="text-muted" invisible="matched_by != 'invoice'">
+                            Nhập mã hóa đơn hoặc ít nhất 3 ký tự cuối, ví dụ 00011.
+                        </span>
+                        <span class="text-muted" invisible="matched_by != 'phone'">
+                            Nhập số điện thoại hoặc ít nhất 4 số cuối, ví dụ 4567.
+                        </span>
+                        <span class="text-muted" invisible="matched_by != 'product'">
+                            Nhập một phần tên hoặc mã sản phẩm, ví dụ chuột.
+                        </span>
+                    </div>
+                </div>
+                <div class="alert alert-info" role="alert" invisible="not not_found_message or selected_id">
+                    <field name="not_found_message" nolabel="1"/>
+                </div>
+                <div class="alert alert-warning" role="alert" invisible="not has_more or is_default_list or viewed_product or selected_id">
+                    Có nhiều kết quả khớp, chỉ hiện 50 kết quả đầu. Nhập thêm ký tự để thu hẹp.
+                </div>
+                <p class="text-muted" invisible="not has_more or not (is_default_list or viewed_product) or selected_id">
+                    Đang hiện 50 kết quả đầu. Còn đơn cũ hơn, hãy tìm theo mã hoặc số điện thoại.
+                </p>
+                <h4 invisible="not viewed_product or selected_id">
+                    Đơn có <field name="viewed_product" class="oe_inline"/>
+                </h4>
+                <field name="item_ids" nolabel="1" invisible="not item_ids or selected_id">
+                    <list create="0" edit="0" delete="0" no_open="1" limit="10">
+                        <field name="name"/>
+                        <field name="order_count" width="90px"/>
+                        <button name="action_view_orders" type="object" string="Xem đơn" class="btn-link"/>
+                    </list>
+                </field>
+                <field name="line_ids" nolabel="1" invisible="not line_ids or selected_id">
+                    <list create="0" edit="0" delete="0" no_open="1" limit="10">
+                        <field name="source" widget="badge" width="90px"/>
+                        <field name="order_name" width="110px"/>
+                        <!-- Đủ rộng để đọc trọn mã, kể cả đơn có thêm phiếu hoàn -->
+                        <field name="invoice_names" width="290px"/>
+                        <field name="purchased_at" width="170px"/>
+                        <field name="masked_customer"/>
+                        <button name="action_select" type="object" string="Chọn" class="btn-link"/>
+                    </list>
+                </field>
+                <!-- Bước 2: chọn sản phẩm cần trả trong đơn -->
+                <div invisible="not selected_id">
+                    <h3>
+                        Đơn <field name="selected_name" class="oe_inline"/>
+                        <field name="selected_source" widget="badge" class="ms-2"/>
+                        <span class="badge text-bg-warning ms-2">Chưa xác minh</span>
+                    </h3>
+                    <p class="text-muted">
+                        Khách <field name="selected_customer" class="oe_inline"/>.
+                        Tick sản phẩm cần trả, mỗi sản phẩm sẽ thành một Ticket nháp.
+                        Sản phẩm chưa giao thì không trả được, hãy hướng dẫn khách hủy đơn.
+                    </p>
+                    <field name="product_ids" nolabel="1">
+                        <list create="0" delete="0" editable="bottom" decoration-muted="available_qty == 0">
+                            <field name="order_line_id" column_invisible="1"/>
+                            <field name="chosen" width="55px" readonly="available_qty == 0"/>
+                            <field name="product_code" width="70px"/>
+                            <field name="product_name" width="230px"/>
+                            <field name="paid_amount" width="110px"/>
+                            <field name="ordered_qty" width="70px"/>
+                            <field name="delivered_qty" width="85px"/>
+                            <field name="returned_qty" width="85px" optional="hide"/>
+                            <field name="held_qty" width="95px" optional="hide"/>
+                            <field name="available_qty" width="90px"/>
+                            <field name="return_qty" width="65px" readonly="not chosen"/>
+                            <field name="reason_code" width="140px" readonly="not chosen"/>
+                            <field name="customer_note" readonly="not chosen"/>
+                        </list>
+                    </field>
+                </div>
+                <footer>
+                    <button name="action_create_tickets" type="object" string="Tạo Ticket" class="btn-primary" invisible="not selected_id" data-hotkey="s"/>
+                    <button name="action_back" type="object" string="Quay lại danh sách đơn" class="btn-secondary" invisible="not selected_id"/>
+                    <button name="action_search" type="object" string="Quay lại danh sách sản phẩm" class="btn-secondary" invisible="not viewed_product or selected_id"/>
+                    <button name="action_search" type="object" string="Tìm" class="btn-primary" invisible="selected_id or matched_by == 'recent' or viewed_product" data-hotkey="q"/>
+                    <button special="cancel" string="Đóng" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- Kết quả tra cứu là của riêng từng người, người khác đoán số ID cũng không đọc được -->
+    <record id="rule_refund_order_lookup_own" model="ir.rule">
+        <field name="name">Tra cứu đơn: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_refund_order_lookup_line_own" model="ir.rule">
+        <field name="name">Đơn tìm được: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup_line"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_refund_order_lookup_item_own" model="ir.rule">
+        <field name="name">Sản phẩm tìm được: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup_item"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_refund_order_lookup_product_own" model="ir.rule">
+        <field name="name">Sản phẩm trong đơn: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup_product"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+
+    <!-- Tạo màn hình trước để vừa mở là có đơn gần đây -->
+    <record id="refund_order_lookup_open_action" model="ir.actions.server">
+        <field name="name">Tra cứu đơn</field>
+        <field name="model_id" ref="model_refund_order_lookup"/>
+        <field name="group_ids" eval="[(4, ref('group_refund_intake'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open()</field>
+    </record>
+
+    <!-- Chỉ nhóm Tiếp nhận thấy menu này -->
+    <menuitem id="menu_refund_order_lookup" name="Tra cứu đơn" parent="menu_refund_root"
+              action="refund_order_lookup_open_action" groups="group_refund_intake" sequence="20"/>
+</odoo>
