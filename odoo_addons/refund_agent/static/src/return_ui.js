@@ -250,7 +250,7 @@ class ReturnRows extends X2ManyField {
                         t-on-click="() => row.update({chosen: !d.chosen})">
                     <span><strong t-esc="d.product_name"/><small t-esc="d.product_code"/></span>
                     <span class="text-end"><strong t-esc="d.paid_amount"/></span>
-                    <span class="rf_counts">Đã mua <b t-esc="d.ordered_qty"/><t t-if="d.returned_qty"> · Đã trả <b t-esc="d.returned_qty"/></t><t t-if="d.held_qty"> · Đang xử lý <b t-esc="d.held_qty"/></t></span>
+                    <span class="rf_counts">Đã mua <b t-esc="d.ordered_qty"/><t t-if="d.delivered_qty != d.ordered_qty"> · Đã giao <b t-esc="d.delivered_qty"/></t><t t-if="d.returned_qty"> · Đã trả <b t-esc="d.returned_qty"/></t><t t-if="d.held_qty"> · Đang xử lý <b t-esc="d.held_qty"/></t></span>
                     <span class="text-end rf_action">
                         <t t-if="!d.available_qty">Không còn số lượng để trả</t>
                         <t t-else="">Có thể trả <b t-esc="d.available_qty"/> · <t t-esc="d.chosen ? 'Bỏ chọn' : 'Chọn trả'"/></t>
