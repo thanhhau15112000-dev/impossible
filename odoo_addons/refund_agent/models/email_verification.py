@@ -29,7 +29,10 @@ class RefundChallenge(models.Model):
 class RefundEmailVerification(models.Model):
     _inherit = "refund.case"
 
-    masked_email = fields.Char(compute="_compute_masked_email", groups="refund_agent.group_refund_intake")
+    # Đọc bằng quyền nội bộ vì có nhân viên Tiếp nhận không được mở đơn bán. Email đã che.
+    masked_email = fields.Char(
+        compute="_compute_masked_email", compute_sudo=True, groups="refund_agent.group_refund_intake"
+    )
 
     def _otp_order(self):
         source = self.line_id.sale_line_id or self.line_id.pos_line_id
