@@ -69,7 +69,7 @@ Tài liệu này là đầu ra của **Q01 (`ITCP-99`)**, dùng để khóa ánh
 
 ## 3. Sơ đồ trạng thái Ticket (dùng cho T04 · Vòng đời Ticket)
 
-Bộ trạng thái dưới đây khớp với mô tả **T04 (`ITCP-150`)** và **Vòng đời Ticket** trong [business-baseline.md](business-baseline.md), gồm **11 trạng thái chính** trên `refund.case`: `draft`, `verified`, `waiting_return`, `inspected`, `waiting_confirm`, `waiting_approval`, `approved`, `paid`, `closed`, `cancelled`, `reopened`. Trạng thái chờ đối soát (`D32`) đặt trên chứng từ chi `refund.payout.state`, còn trạng thái con chưa phát hiện lỗi (`D11c`) đặt trên kết quả kiểm hàng của dòng Ticket (`refund.case.line`).
+Bộ trạng thái dưới đây theo mô tả **T04 (`ITCP-150`)** và **Vòng đời Ticket** trong [business-baseline.md](business-baseline.md), gồm **12 trạng thái chính** trên `refund.case`: `draft`, `verified`, `waiting_return`, `received`, `inspected`, `waiting_confirm`, `waiting_approval`, `approved`, `paid`, `closed`, `cancelled`, `reopened`. Trạng thái chờ đối soát (`D32`) đặt trên chứng từ chi `refund.payout.state`, còn trạng thái con chưa phát hiện lỗi (`D11c`) đặt trên kết quả kiểm hàng của dòng Ticket (`refund.case.line`).
 
 ```mermaid
 stateDiagram-v2
@@ -82,24 +82,31 @@ stateDiagram-v2
     verified --> closed : Hướng tư vấn / đổi / bảo hành bàn giao có xác nhận (D07, D33)
     verified --> cancelled : Khách/NV hủy trước khi giữ SL (bắt buộc lý do)
 
-    waiting_return --> inspected : Kho xác nhận thực nhận và kiểm hàng (D17, D18)
+    waiting_return --> received : Kho xác nhận đã nhận hàng (D17)
+    waiting_return --> verified : Hủy vận đơn GHN trước khi lấy hàng (D15, D31)
     waiting_return --> cancelled : Hủy hợp lệ khi chưa nhận hàng (bắt buộc lý do, giải phóng SL)
 
+    received --> inspected : Kho ghi kết quả kiểm hàng (D18)
+
+    inspected --> received : Kiểm lại hàng (bắt buộc lý do)
     inspected --> waiting_confirm : Đủ căn cứ tính tiền, tạo refund.assessment (D18, Q05, Q07; chặn nếu D11c)
     inspected --> closed : Từ chối / đơn COD chưa thu đã xử lý xong hàng & hết nghĩa vụ (D13, D20, D33)
     inspected --> cancelled : Hủy hợp lệ khi không còn giữ hàng của khách (bắt buộc lý do, giải phóng SL)
 
     waiting_confirm --> waiting_approval : Khách xác nhận phương án (D26, P1-03)
     waiting_confirm --> waiting_confirm : Sửa dữ liệu/phương thức -> tính lại và gửi xác nhận lại (D26)
+    waiting_confirm --> inspected : Sửa dữ liệu hoặc khách không đồng ý phương án (bắt buộc lý do, D26)
     waiting_confirm --> closed : Hủy hướng hoàn / bàn giao hướng khác, hết nghĩa vụ hàng (D33)
     waiting_confirm --> cancelled : Hủy trước khi chi, hết nghĩa vụ hàng (bắt buộc lý do, giải phóng SL)
 
     waiting_approval --> approved : Người có quyền duyệt đồng ý (D27, D28)
     waiting_approval --> waiting_confirm : Dữ liệu thay đổi hoặc sửa phương án -> tính lại & xin xác nhận lại (D26)
+    waiting_approval --> inspected : Sửa dữ liệu khi chờ duyệt (bắt buộc lý do, D26)
     waiting_approval --> closed : Người duyệt từ chối và đã hết nghĩa vụ hàng (D20, D33)
     waiting_approval --> cancelled : Hủy trước khi chi, hết nghĩa vụ hàng (bắt buộc lý do, giải phóng SL)
 
     approved --> waiting_confirm : Dữ liệu thay đổi sau duyệt -> tính lại, xin xác nhận và duyệt lại (D26, P0-11)
+    approved --> inspected : Sửa dữ liệu sau duyệt (bắt buộc lý do, D26)
     approved --> paid : Chứng từ chi refund.payout thành công (D28, D32)
     approved --> cancelled : Hủy trước khi chi nếu không có chứng từ đang xử lý/đối soát (bắt buộc lý do, giải phóng SL)
 
@@ -110,7 +117,7 @@ stateDiagram-v2
 ```
 
 > **Quy ước thiết kế cho T04 (`refund.case`) và `refund.payout`:**
-> - **11 trạng thái của `refund.case.state`:** `draft`, `verified`, `waiting_return`, `inspected`, `waiting_confirm`, `waiting_approval`, `approved`, `paid`, `closed`, `cancelled`, `reopened`.
+> - **12 trạng thái của `refund.case.state`:** `draft`, `verified`, `waiting_return`, `received`, `inspected`, `waiting_confirm`, `waiting_approval`, `approved`, `paid`, `closed`, `cancelled`, `reopened`.
 > - **Trạng thái chờ đối soát (`D32`) đặt trên `refund.payout.state`:** gồm 4 giá trị `processing` (đang xử lý), `reconciling` (chờ đối soát), `succeeded` (thành công), `failed` (thất bại). Trên `refund.case` dùng **trường tính toán** (ví dụ `has_open_payout` / `is_reconciling`) đọc từ `refund.payout` đang mở để hiển thị, lọc và **chặn sửa, hủy, đóng, tính lại hoặc chi lại** khi đang có chứng từ `processing` hoặc `reconciling`.
 >   - **Phân biệt Mã chứng từ (`refund.payout`) — Mã yêu cầu (idempotency) — Mã giao dịch (`TXN`):** Một đề xuất đã duyệt chỉ sinh **tối đa 1 chứng từ chi** (`refund.payout`, vd `PAY-001`). Trên cùng chứng từ đó có thể có nhiều lần thực hiện giao dịch (`TXN-001`, `TXN-002`...) nhưng tối đa 1 giao dịch thành công, và lưu đủ lịch sử từng lần thực hiện.
 >   - Gửi lại cùng yêu cầu chi do mất phản hồi phải dùng **mã yêu cầu cũ** để kiểm tra kết quả (không tạo giao dịch mới). Khi chưa rõ kết quả giao dịch trước, chặn thực hiện lần chi mới.
@@ -129,7 +136,11 @@ stateDiagram-v2
 | `[*] → draft` | `create()` | Khách / NV tiếp nhận / `tao_nhap_ho_so` | Không buộc liên kết khách nếu chưa xác minh (`D05`). | Chưa giữ số lượng (`D31`), `version = 1`, ghi `refund.event`. |
 | `draft → verified` | `action_verify()` | NV tiếp nhận (hoặc phiên khách đã xác minh) | Đã đối chiếu đúng đơn gốc (`sale_line_id` hoặc `pos_line_id`) và công ty khớp (`D05`). **Chưa giữ số lượng** ở bước này. | Tăng `version`, ghi `verification_*` và `refund.event`. |
 | `verified → waiting_return` | `action_request_return()` | NV tiếp nhận / kho / portal khách đã xác minh (`T03`) | Chọn hướng hoàn tiền (`Q08`), đã xác định cách trả (quầy hoặc GHN `D15`). Trong cùng giao dịch DB ngay lúc tiếp nhận thành công yêu cầu hoàn đã xác minh, kiểm tra SL khả dụng & serial chưa bị giữ (`D31`), tránh khoảng hở để Ticket khác chọn trùng. *(Khách đã đăng nhập trên portal gửi thẳng yêu cầu hoàn ở `T03` cũng chuyển nối vào bước giữ SL này trong cùng giao dịch).* | **Khóa dòng bán và giữ SL/serial (`D31`)**, tăng `version`, có thể liên kết mã GHN (`D15`) hoặc phiếu nhận trả (`D17`), ghi `refund.event`. |
-| `waiting_return → inspected` | `action_mark_inspected()` | Nhân viên kho / kiểm định (`D28`) | Mọi dòng của Ticket đã ghi `received_qty`, `eligible_qty`, `condition_code`, `inspection_state`, kết quả serial/seal/phụ kiện (`D17`). | Tăng `version`; nếu chưa tái hiện lỗi đặt `refund.case.line.inspection_state = 'fault_not_reproduced'` (`D11c`), giữ ở `inspected` không trừ phí; khi khách bổ sung bằng chứng cho phép kiểm lại và lưu lịch sử từng lần kiểm vào `refund.event`. |
+| `waiting_return → received` | `action_receive()` | Nhân viên kho / kiểm định (`D28`) | Mọi dòng của Ticket đã ghi `received_qty`, serial thực nhận khớp serial đã giữ (`D17`). | Tăng `version`, liên kết phiếu nhập trả (đơn Sales), ghi `refund.event`. |
+| `received → inspected` | `action_mark_inspected()` | Nhân viên kho / kiểm định (`D28`) | Mọi dòng của Ticket đã ghi `eligible_qty`, `condition_code`, `inspection_state`, kết quả seal/phụ kiện (`D17`). | Tăng `version`; nếu chưa tái hiện lỗi đặt `refund.case.line.inspection_state = 'fault_not_reproduced'` (`D11c`), giữ ở `inspected` không trừ phí; khi khách bổ sung bằng chứng cho phép kiểm lại và lưu lịch sử từng lần kiểm vào `refund.event`. |
+| `inspected → received` | `action_recheck()` | NV tiếp nhận / kiểm định; khách yêu cầu kiểm lại trên portal | **Bắt buộc nhập lý do**; chặn nếu có `refund.payout` đang `processing`/`reconciling`. | Bỏ kết quả kiểm và đề xuất hiện hành, tăng `version`, ghi `refund.event`. |
+| `waiting_confirm / waiting_approval / approved → inspected` | `action_reopen_inspection()` | NV tiếp nhận / kiểm định; khách trên portal (từ `waiting_confirm`) | Sửa dữ liệu, hoặc khách yêu cầu xem lại, từ chối phương án. **Bắt buộc nhập lý do**; chặn nếu có `refund.payout` đang `processing`/`reconciling`. | Vô hiệu hóa xác nhận khách và `approved_assessment_id` cũ, tăng `version`, ghi `refund.event`. |
+| `waiting_return → verified` | `action_cancel_shipment()` | NV tiếp nhận | GHN xác nhận hủy vận đơn trước khi lấy hàng (`D15`). | Giải phóng SL/serial đang giữ (`D31`), ghi `refund.event`. |
 | `inspected → waiting_confirm` | `action_propose()` | NV tiếp nhận / hệ thống gọi `Q05` + `Q07` | Đã kiểm kê xong (`D18`), `inspection_state != 'fault_not_reproduced'` (`D11c`), `amount_status == 'known'` (không thiếu căn cứ thu/giá/chính sách), không vi phạm trả cả nhóm `D21a`. | Tạo bản ghi `refund.assessment` mới gắn `case_version` hiện tại, cập nhật `current_assessment_id`, ghi `refund.event`. |
 | `waiting_confirm → waiting_approval` | `action_customer_confirm()` | Khách hàng (portal) / NV ghi nhận xác nhận có bằng chứng | Có bằng chứng khách đồng ý đúng `current_assessment_id`, `version` và phương thức hoàn (`D26`); không tính việc gửi email/SMS thành công là đồng ý (`P1-03`). | Ghi sự kiện xác nhận của khách (`D26`) gắn đúng `version`, ghi `refund.event`. |
 | `waiting_approval → approved` | `action_approve()` | Người duyệt (`D28`, tách người lập nếu bật) | Đã có xác nhận của khách cho đúng `current_assessment_id` và `version` (`D26`); phiên bản chưa đổi; đủ bằng chứng bắt buộc (`D27`). | Ghi `approved_assessment_id`, người duyệt, thời điểm, `refund.event`. |
@@ -166,5 +177,5 @@ stateDiagram-v2
 
 ## 5. Điểm chốt và bàn giao giữa các task liên quan
 
-1. **Tân (`T04 · ITCP-150`, `T09`, `T10`):** Đã thống nhất đủ 5 điểm triển khai: (1) 11 trạng thái của `refund.case.state` có `waiting_approval`, (2) giữ SL ngay khi tiếp nhận yêu cầu hoàn đã xác minh (`verified → waiting_return`), (3) tối đa 1 `refund.payout` cho mỗi đề xuất đã duyệt và tách riêng mã giao dịch chi khi thử lại sau `failed`, (4) `reconciling` đặt trên `refund.payout.state`, (5) `D11c` dùng `refund.case.line.inspection_state = 'fault_not_reproduced'`.
+1. **Tân (`T04 · ITCP-150`, `T09`, `T10`):** Đã thống nhất đủ 5 điểm triển khai: (1) `refund.case.state` có `waiting_approval`, (2) giữ SL ngay khi tiếp nhận yêu cầu hoàn đã xác minh (`verified → waiting_return`), (3) tối đa 1 `refund.payout` cho mỗi đề xuất đã duyệt và tách riêng mã giao dịch chi khi thử lại sau `failed`, (4) `reconciling` đặt trên `refund.payout.state`, (5) `D11c` dùng `refund.case.line.inspection_state = 'fault_not_reproduced'`.
 2. **Hậu (`H01`, `H04`, `H10`):** Đồng bộ vào `docs/design/data-model.md` phần phân biệt **mã chứng từ (`refund.payout`) — mã yêu cầu — mã giao dịch**, và rà nhanh 10 mã gộp văn xuôi (`D01–D04`, `D06–D09`, `D13`, `D30`) nếu cần bổ sung ghi chú.

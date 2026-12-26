@@ -116,3 +116,8 @@ jobs:
           else
             echo "Only one addon exists. Combined install and upgrade skipped." >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [[ -d odoo_addons/itc_return_demo ]]; then
+            run_odoo -d itc_return_demo -i itc_return_demo --test-tags /refund_agent,/itc_return_demo
+            run_odoo -d itc_return_demo -u refund_agent,itc_return_demo
+            [[ $(state itc_return_demo itc_return_demo) == installed ]]
+          fi
