@@ -74,11 +74,6 @@ def test_partial_delivery_and_holds() -> None:
 
 
 def test_own_hold_does_not_release_another_ticket() -> None:
-    from types import SimpleNamespace
-
-    from odoo_addons.refund_agent.services.ticket_intake import available_quantity
-
-    one = SimpleNamespace(ordered_qty=1, delivered_qty=1, returned_qty=0, held_qty=2)
-    assert available_quantity(one, own=1) == 0
-    one.held_qty = 1
-    assert available_quantity(one, own=1) == 1
+    line = _line(1, ordered=1, held=2)
+    assert available_quantity(line, own=1) == 0
+    assert available_quantity(replace(line, held_qty=1), own=1) == 1
