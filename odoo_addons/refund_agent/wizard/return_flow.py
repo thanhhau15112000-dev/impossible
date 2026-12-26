@@ -513,6 +513,8 @@ class ReturnFlow(models.TransientModel):
             case.sudo()._validate_receipt()
             for x in case.line_ids:
                 values = {"received_qty": x.requested_qty}
+                if x.sale_line_id:
+                    values["return_move_id"] = case.sudo()._receipt_move(x).id
                 if x.reserved_serials:
                     values["serial_status"] = "matched"
                 x.write(values)

@@ -33,6 +33,11 @@ class ReturnStock(models.Model):
                               and m.product_id == source.product_id and not m.origin_returned_move_id
                               and m.location_dest_id.usage == "customer")
 
+    def _receipt_move(self, line):
+        """Dòng nhập trả của một sản phẩm trên phiếu do chính Ticket lập."""
+        self.ensure_one()
+        return self.return_picking_id.move_ids.filtered(lambda m: m.origin_returned_move_id == self._outgoing(line))
+
     def _available_lots(self, line=None):
         self.ensure_one()
         line = line or self.line_id

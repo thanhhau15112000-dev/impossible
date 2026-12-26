@@ -1,9 +1,10 @@
 from datetime import timedelta
-from unittest.mock import patch
 from dataclasses import replace
+from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.exceptions import UserError
+from odoo.exceptions import ValidationError as OdooValidationError
 from odoo.tests import TransactionCase, tagged
 
 from ..services.settlement import SettlementState
@@ -14,6 +15,8 @@ from ..services import NotFoundError, PermissionDeniedError, ValidationError, re
 class TestOrderSource(TransactionCase):
     def setUp(self) -> None:
         super().setUp()
+        self.vnd = self.env.ref("base.VND")
+        self.vnd.active = True
         self.session = self.env["refund.order.source"]._session()
         categories = self.env["product.category"]
         parent = categories.create({"name": "Góc Setup"})
@@ -22,7 +25,7 @@ class TestOrderSource(TransactionCase):
         self.order = self.env["sale.order"].create({
             "partner_id": self.env.user.partner_id.id,
             "pricelist_id": self.env["product.pricelist"].create({
-                "name": "H05 VND", "currency_id": self.env.ref("base.VND").id,
+                "name": "H05 VND", "currency_id": self.vnd.id,
             }).id,
             "order_line": [
                 Command.create({"display_type": "line_note", "name": "Ghi chú"}),
@@ -82,12 +85,15 @@ class TestOrderSource(TransactionCase):
         self.assertTrue(all(line.net_paid_amount == 0 for line in snapshot.lines))
 
     def test_pos_collection(self) -> None:
-        config = self.env["pos.config"].create({"name": "H05 POS"})
+        sales = self.env["account.journal"].create({
+            "name": "H05 Sales", "type": "sale", "code": "H05S", "currency_id": self.vnd.id,
+        })
+        config = self.env["pos.config"].create({"name": "H05 POS", "journal_id": sales.id})
         deferred = self.env["pos.payment.method"].create({
             "name": "H05 pay later", "split_transactions": True, "journal_id": False,
         })
         journal = self.env["account.journal"].create({
-            "name": "H05 Cash", "type": "cash", "code": "H05C",
+            "name": "H05 Cash", "type": "cash", "code": "H05C", "currency_id": self.vnd.id,
         })
         cash = self.env["pos.payment.method"].create({
             "name": "H05 Cash", "journal_id": journal.id,
@@ -139,11 +145,153 @@ class TestOrderSource(TransactionCase):
                 with self.assertRaises(ValidationError):
                     reader._quantities(line)
 
-    def test_ticket_progress(self) -> None:
+    def test_ticket_matches_only_its_own_stock_return(self) -> None:
+        sale = self.order.order_line[1]
+        sale.product_uom_qty = 1
+        outgoing = sale.move_ids.filtered(lambda m: m.state != "cancel")[:1]
+        outgoing.quantity = 1
+        outgoing.picked = True
+        outgoing._action_done()
+        move = self.env["stock.move"].create({
+            "product_id": sale.product_id.id, "product_uom_qty": 1,
+            "product_uom": sale.product_uom_id.id, "origin_returned_move_id": outgoing.id,
+            "location_id": outgoing.location_dest_id.id, "location_dest_id": outgoing.location_id.id,
+        })
+        move._action_confirm()
+        move.quantity = 1
+        move.picked = True
+        move._action_done()
+        case = self.env["refund.case"].create({
+            "verification_method": "invoice", "verified_by_id": self.env.uid,
+            "verified_at": fields.Datetime.now(),
+            "line_vals": {"sale_line_id": sale.id, "requested_qty": 1, "received_qty": 1},
+        })
+        case._transition_state("draft", "verified")
+        case._transition_state("verified", "waiting_return")
+        reader = self.env["refund.order.source"]
+        # Thiếu liên kết: không tự ghép theo số lượng trùng nhau.
+        with self.assertRaises(ValidationError):
+            read_order_lines(self.session, "sales", self.order.id)
+        case.line_id.return_move_id = move
+        line = read_order_lines(self.session, "sales", self.order.id)[0]
+        self.assertEqual((line.returned_qty, line.held_qty), (0, 1))
+        # Demo khóa dòng bán sau khi xác minh; liên kết vẫn phải khớp số thực nhận.
+        with self.assertRaises(UserError):
+            case.line_id.sale_line_id = self.order.order_line[2]
+        with self.assertRaises(OdooValidationError):
+            case.line_id.received_qty = 2
+        # Chiếc đã trả trước đó và chiếc đang yêu cầu là hai chiếc độc lập.
+        case.line_id.write({"return_move_id": False, "received_qty": 0})
+        sale.product_uom_qty = 2
+        self.assertEqual(reader._quantities(sale), (1, 1))
+
+    def _deliver_and_pay(self):
+        """Giao và thu đủ đơn mẫu, trả về dòng bán mua 2 giá 200.000đ."""
+        for move in self.order.picking_ids.move_ids:
+            move.quantity = move.product_uom_qty
+            move.picked = True
+        self.order.picking_ids.move_ids._action_done()
+        invoice = self.order._create_invoices()
+        invoice.action_post()
+        self._pay(invoice)
+        return self.order.order_line[2], invoice
+
+    def _pay(self, move) -> None:
+        self.env["account.payment.register"].with_context(
+            active_model="account.move", active_ids=move.ids,
+        ).create({})._create_payments()
+
+    def _return_one(self, sale):
+        outgoing = sale.move_ids.filtered(lambda m: m.location_dest_id.usage == "customer")
+        move = self.env["stock.move"].create({
+            "product_id": sale.product_id.id, "product_uom_qty": 1,
+            "product_uom": sale.product_uom_id.id, "origin_returned_move_id": outgoing.id,
+            "location_id": outgoing.location_dest_id.id, "location_dest_id": outgoing.location_id.id,
+        })
+        move._action_confirm()
+        move.quantity = 1
+        move.picked = True
+        move._action_done()
+        return move
+
+    def test_received_ticket_without_link_stops(self) -> None:
+        sale, _invoice = self._deliver_and_pay()
+        case = self.env["refund.case"].create({
+            "verification_method": "invoice", "verified_by_id": self.env.uid,
+            "verified_at": fields.Datetime.now(),
+            "line_vals": {"sale_line_id": sale.id, "requested_qty": 1, "received_qty": 1},
+        })
+        case._transition_state("draft", "verified")
+        case._transition_state("verified", "waiting_return")
+        move = self._return_one(sale)
+        # Mua 2: nếu không dừng thì một chiếc bị tính cả đã trả lẫn đang giữ.
+        with self.assertRaisesRegex(ValidationError, "gắn dòng nhập trả vào Ticket"):
+            read_order_lines(self.session, "sales", self.order.id)
+        case.line_id.return_move_id = move
+        line = read_order_lines(self.session, "sales", self.order.id)[1]
+        self.assertEqual((line.returned_qty, line.held_qty), (0, 1))
+
+    def test_match_return_on_posted_credit_note(self) -> None:
+        sale, invoice = self._deliver_and_pay()
+        move = self._return_one(sale)
+        credit = invoice._reverse_moves([{"invoice_date": fields.Date.today()}])
+        credit.invoice_line_ids = [
+            Command.update(row.id, {"quantity": 1}) if row.sale_line_ids == sale
+            else Command.delete(row.id) for row in credit.invoice_line_ids
+        ]
+        credit.action_post()
+        self._pay(credit)
+        with self.assertRaisesRegex(ValidationError, "Gắn dòng nhập trả"):
+            read_order_lines(self.session, "sales", self.order.id)
+
+        clerk = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "H05 kế toán", "login": "h05_clerk",
+            "group_ids": [Command.set([self.env.ref(name).id for name in (
+                "base.group_user", "account.group_account_invoice", "stock.group_stock_user",
+            )])],
+        })
+        action = credit.with_user(clerk).action_match_return_moves()
+        rows = self.env["account.move.line"].with_user(clerk).search(action["domain"])
+        self.assertEqual(rows.sale_line_ids, sale)
+        other = self._return_one(self.order.order_line[1])
+        with self.assertRaises(OdooValidationError):
+            rows.write({"refund_stock_move_id": other.id})
+        rows.write({"refund_stock_move_id": move.id})
+        self.assertEqual(credit.state, "posted")
+        line = read_order_lines(self.session, "sales", self.order.id)[1]
+        self.assertEqual((line.returned_qty, line.held_qty), (1, 0))
+
+    def test_paid_ticket_with_credit_note_counts_once(self) -> None:
+        sale, invoice = self._deliver_and_pay()
         case = self.env["refund.case"].create({"line_vals": {
-            "sale_line_id": self.order.order_line[1].id,
-            "requested_qty": 1, "reason_code": "other",
+            "sale_line_id": sale.id, "requested_qty": 1, "received_qty": 1, "eligible_qty": 1,
         }})
+        move = self._return_one(sale)
+        case.line_id.return_move_id = move
+        success = SettlementState(payout="succeeded")
+        for state in ("verified", "waiting_return", "inspected", "waiting_confirm",
+                      "waiting_approval", "approved", "paid"):
+            case._transition_state(case.state, state, settlement=success)
+        credit = invoice._reverse_moves([{"invoice_date": fields.Date.today()}])
+        credit.invoice_line_ids = [
+            Command.update(row.id, {"quantity": 1, "refund_stock_move_id": move.id})
+            if row.sale_line_ids == sale else Command.delete(row.id) for row in credit.invoice_line_ids
+        ]
+        credit.action_post()
+        self._pay(credit)
+        case.sudo().credit_id = credit
+        line = read_order_lines(self.session, "sales", self.order.id)[1]
+        self.assertEqual((line.returned_qty, line.held_qty), (1, 0))
+
+    def test_ticket_progress(self) -> None:
+        case = self.env["refund.case"].create({
+            "verification_method": "invoice", "verified_by_id": self.env.uid,
+            "verified_at": fields.Datetime.now(),
+            "line_vals": {
+                "sale_line_id": self.order.order_line[1].id,
+                "requested_qty": 1, "reason_code": "other",
+            },
+        })
         for state, held in [("draft", 0), ("verified", 1), ("waiting_return", 1),
                             ("cancelled", 0)]:
             if state != "draft":

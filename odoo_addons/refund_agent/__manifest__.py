@@ -1,6 +1,6 @@
 {
     "name": "Refund Agent",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "author": "Impossible Team",
     "summary": "Hỗ trợ trả hàng và hoàn tiền cho Odoo 19 Community",
     "category": "Sales",

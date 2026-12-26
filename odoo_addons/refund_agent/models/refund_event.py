@@ -76,7 +76,7 @@ class RefundEvent(models.Model):
             if kind in ("return_picking", "ghn_booking", "ghn_status") or "received_qty" in data:
                 stage = 1
             if kind in ("inspection_resolution", "assessment", "evidence_updated") or (
-                kind == "line_updated" and set(data) - {"received_qty", "serial_ids"}
+                kind == "line_updated" and set(data) - {"received_qty", "return_move_id", "serial_ids"}
             ):
                 stage = 2
             details = []
