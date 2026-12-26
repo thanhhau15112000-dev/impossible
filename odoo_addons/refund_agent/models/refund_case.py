@@ -570,10 +570,10 @@ class RefundCase(models.Model):
                 ):
                     decision = settlement.finish_cancel(
                         authorized=True,
-                        manager_authorized=self.env.user.has_group("refund_agent.group_refund_approval"),
+                        manager_authorized=self.env.user.has_group(ROLE_GROUPS["manager"]),
                     )
-                    if decision != "cancel" or not self.env.user.has_group("refund_agent.group_refund_approval"):
-                        raise UserError("Cần người có quyền duyệt hủy sau phê duyệt.")
+                    if decision != "cancel" or not self.env.user.has_group(ROLE_GROUPS["manager"]):
+                        raise UserError("Chỉ Quản lý nghiệp vụ được hủy sau phê duyệt.")
                 if new_state == "closed" and not settlement.can_close():
                     raise UserError("Chưa đủ điều kiện đóng Ticket.")
 

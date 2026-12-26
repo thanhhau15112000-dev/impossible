@@ -123,7 +123,7 @@ class Settlement(models.Model):
         row = self._demo_lock("waiting_approval", "approval")
         if row != self.demo_confirmed_id:
             raise UserError("Chưa có xác nhận cho đúng phương án.")
-        if row.evidence["settlement"]["approver"] == "manager" and not self.env.user.has_group("refund_agent.group_refund_admin"):
+        if row.evidence["settlement"]["approver"] == "manager" and not self.env.user.has_group("refund_agent.group_refund_manager"):
             raise AccessError("Phương án này cần quản lý duyệt.")
         row.with_env(self.env)._attach_to_case(self, approved=True)
         self.sudo().write({"demo_approver_id": self.env.uid})
