@@ -86,9 +86,10 @@ class Settlement(models.Model):
         self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [self.id])
         self.invalidate_recordset()
         row = self.current_assessment_id
+        # Người duyệt, người chi không có quyền kho nên đọc phiếu nhận bằng quyền nội bộ.
         if (self.state != state or self.company_id != self.env.company or self.cancel_hold != "none"
                 or not row or row.case_version != self.version or row.case_id != self.id
-                or self.return_picking_id.state != "done" or any(x.received_qty != x.requested_qty for x in self.line_ids)):
+                or self.return_picking_id.sudo().state != "done" or any(x.received_qty != x.requested_qty for x in self.line_ids)):
             raise UserError("Ticket đã thay đổi hoặc chưa hoàn tất kiểm hàng.")
         return row.sudo()
 
