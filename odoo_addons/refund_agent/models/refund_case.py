@@ -247,7 +247,9 @@ class RefundCase(models.Model):
                     case.purchase_channel = False
                 case.requested_qty = sum(case.line_ids.mapped("requested_qty"))
                 case.reason_code = line.reason_code if len(set(case.line_ids.mapped("reason_code"))) == 1 else False
-                case.inspection_state = line.inspection_state if all(x.inspected_at for x in case.line_ids) else "not_inspected"
+                # Còn dòng chưa kiểm thì Ticket chưa kiểm; D11c (fault_not_reproduced) là một kết luận kiểm.
+                unchecked = "not_inspected" in case.line_ids.mapped("inspection_state")
+                case.inspection_state = "not_inspected" if unchecked else line.inspection_state
             else:
                 case.purchase_channel = False
                 case.requested_qty = 0

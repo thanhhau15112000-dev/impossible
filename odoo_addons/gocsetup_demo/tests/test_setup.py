@@ -125,7 +125,7 @@ class TestGocSetUpSetup(TransactionCase):
 
         desk_line = so001.order_line.filtered(lambda l: l.product_id.default_code == "GS-13")
         self.assertEqual(len(desk_line), 1)
-        self.assertIn("GS-13-0001", desk_line.name)
+        self.assertEqual(desk_line.move_ids.move_line_ids.lot_id.mapped("name"), ["GS-13-0001"])
 
         policy_path = Path(__file__).resolve().parent.parent / "data" / "policy_gocsetup_v1.json"
         self.assertTrue(policy_path.is_file())
