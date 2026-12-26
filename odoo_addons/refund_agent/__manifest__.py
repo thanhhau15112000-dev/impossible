@@ -1,6 +1,6 @@
 {
     "name": "Refund Agent",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "author": "Impossible Team",
     "summary": "Hỗ trợ trả hàng và hoàn tiền cho Odoo 19 Community",
     "category": "Sales",
@@ -9,11 +9,18 @@
     "data": [
         "security/groups.xml",
         "security/ir.model.access.csv",
+        "security/rules.xml",
         "data/ir_sequence.xml",
         "views/refund_case_views.xml",
         "views/refund_credit_views.xml",
         "views/menus.xml",
+        "wizard/order_lookup_wizard_views.xml",
+        "views/policy.xml",
+        "views/assessment.xml",
     ],
+    "assets": {
+        "web.assets_backend": ["refund_agent/static/src/**/*"],
+    },
     "installable": True,
     "application": True,
 }

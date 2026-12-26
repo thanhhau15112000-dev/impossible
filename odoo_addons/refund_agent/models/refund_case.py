@@ -7,17 +7,27 @@ from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from ..services import contracts
+from ..services.settlement import SettlementState
 from ..services.ticket_flow import Role, check_step
+
+
+_STATE_TRANSITION = object()
+
+DECISION_FIELDS = frozenset(
+    {"return_picking_id", "credit_id", "payment_id", "pos_refund_id", "return_method", "shipping_mode", "shipping_client", "tracking_code", "shipping_status",
+     "current_assessment_id", "approved_assessment_id", "cancel_hold", "cancel_version"}
+)
 
 TICKET_STATES: list[tuple[str, str]] = [
     ("draft", "Nháp tiếp nhận"),
     ("verified", "Đã xác minh"),
     ("waiting_return", "Chờ nhận hàng trả"),
+    ("received", "Đã nhận hàng"),
     ("inspected", "Đã kiểm hàng"),
     ("waiting_confirm", "Chờ khách xác nhận"),
     ("waiting_approval", "Chờ phê duyệt"),
-    ("approved", "Đã phê duyệt"),
-    ("paid", "Đã chi hoàn"),
+    ("approved", "Chờ hoàn tiền"),
+    ("paid", "Đã hoàn tiền"),
     ("closed", "Đã đóng"),
     ("cancelled", "Đã hủy"),
     ("reopened", "Đã mở lại"),
@@ -35,6 +45,11 @@ ROLE_GROUPS: dict[Role, str] = {
 
 # Đã chi hoặc đã kết thúc thì giữ nguyên căn cứ hoàn tiền. Cần xét lại thì mở lại Ticket (D34).
 LOCKED_STATES: frozenset[str] = frozenset({"paid", "closed", "cancelled"})
+
+# Từ lúc đề xuất tiền tới lúc chi, bước nào cũng xét lại kết quả kiểm hàng.
+PROPOSAL_STATES: frozenset[str] = frozenset(
+    {"waiting_confirm", "waiting_approval", "approved", "paid"}
+)
 
 # Các trường đầu vào ảnh hưởng đến điều kiện hoàn hoặc tính tiền -> đổi sẽ tăng version
 CASE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
@@ -121,7 +136,7 @@ class RefundCase(models.Model):
         default=lambda self: self.env.user,
     )
     requested_at = fields.Datetime(
-        string="Thời điểm yêu cầu (UTC)",
+        string="Ngày yêu cầu",
         required=True,
         readonly=True,
         default=fields.Datetime.now,
@@ -151,7 +166,7 @@ class RefundCase(models.Model):
     )
     verification_method = fields.Char(string="Cách xác minh")
     verified_by_id = fields.Many2one("res.users", string="Người xác minh")
-    verified_at = fields.Datetime(string="Thời điểm xác minh (UTC)")
+    verified_at = fields.Datetime(string="Thời điểm xác minh")
     verification_ref = fields.Char(string="Tham chiếu xác minh")
     state = fields.Selection(
         TICKET_STATES,
@@ -162,6 +177,21 @@ class RefundCase(models.Model):
         copy=False,
         index=True,
     )
+    current_assessment_id = fields.Many2one(
+        "refund.assessment", string="Đánh giá hiện tại", readonly=True, copy=False,
+        ondelete="restrict", check_company=True,
+    )
+    approved_assessment_id = fields.Many2one(
+        "refund.assessment", string="Đánh giá đã duyệt", readonly=True, copy=False,
+        ondelete="restrict", check_company=True,
+    )
+    cancel_hold = fields.Selection(
+        [("none", "Không chặn"), ("requested", "Chờ xét hủy"),
+         ("withdrawn_hold", "Chờ quản lý gỡ giữ")],
+        string="Tạm dừng chi", required=True, default="none", readonly=True, copy=False,
+    )
+    cancel_version = fields.Integer(string="Phiên bản khi xin hủy", readonly=True, copy=False)
+
     version = fields.Integer(
         string="Phiên bản dữ liệu",
         required=True,
@@ -180,7 +210,7 @@ class RefundCase(models.Model):
         compute="_compute_line_id",
     )
     requested_qty = fields.Integer(
-        string="SL yêu cầu",
+        string="Số lượng khách muốn trả",
         compute="_compute_line_summary",
         store=True,
     )
@@ -235,9 +265,11 @@ class RefundCase(models.Model):
                     case.purchase_channel = "pos"
                 else:
                     case.purchase_channel = False
-                case.requested_qty = line.requested_qty
-                case.reason_code = line.reason_code
-                case.inspection_state = line.inspection_state
+                case.requested_qty = sum(case.line_ids.mapped("requested_qty"))
+                case.reason_code = line.reason_code if len(set(case.line_ids.mapped("reason_code"))) == 1 else False
+                # Còn dòng chưa kiểm thì Ticket chưa kiểm; D11c (fault_not_reproduced) là một kết luận kiểm.
+                unchecked = "not_inspected" in case.line_ids.mapped("inspection_state")
+                case.inspection_state = "not_inspected" if unchecked else line.inspection_state
             else:
                 case.purchase_channel = False
                 case.requested_qty = 0
@@ -269,9 +301,13 @@ class RefundCase(models.Model):
     def create(self, vals_list: list[dict[str, Any]]) -> "RefundCase":
         prepared_vals: list[dict[str, Any]] = []
         for raw_vals in vals_list:
+            if not self.env.su and any(
+                key in raw_vals or f"default_{key}" in self.env.context for key in DECISION_FIELDS
+            ):
+                raise AccessError("Không được tự đặt kết quả đánh giá hoặc giữ chi.")
             vals = dict(raw_vals)
-            if vals.get("state", "draft") != "draft":
-                raise UserError("Ticket mới luôn bắt đầu ở trạng thái Nháp tiếp nhận.")
+            if vals.get("state", self.env.context.get("default_state", "draft")) != "draft":
+                raise UserError("Ticket mới phải ở trạng thái nháp.")
             line_vals = vals.pop("line_vals", None)
             if line_vals is not None:
                 if vals.get("line_ids"):
@@ -282,9 +318,9 @@ class RefundCase(models.Model):
             create_cmds = [
                 cmd for cmd in line_cmds if isinstance(cmd, (list, tuple)) and cmd[0] == Command.CREATE
             ]
-            if len(line_cmds) != 1 or len(create_cmds) != 1:
+            if not create_cmds or len(create_cmds) != len(line_cmds):
                 raise ValidationError(
-                    "Mỗi Ticket phải được tạo kèm đúng một dòng yêu cầu trong cùng giao dịch."
+                    "Mỗi Ticket phải được tạo kèm ít nhất một dòng yêu cầu trong cùng giao dịch."
                 )
 
             company_id = vals.get("company_id") or self.env.company.id
@@ -307,17 +343,16 @@ class RefundCase(models.Model):
                 changes={
                     "name": {"old": None, "new": case.name},
                     "state": {"old": None, "new": case.state},
-                    "requested_qty": {"old": None, "new": line.requested_qty if line else None},
+                    "requested_qty": {"old": None, "new": case.requested_qty},
                 },
                 reason="",
             )
         return records
 
     def write(self, vals: dict[str, Any]) -> bool:
-        # Cờ trong context có thể gửi từ trình duyệt, nên phải kèm quyền nội bộ (sudo).
-        if "state" in vals and not (
-            self.env.su and self.env.context.get("refund_allow_state_write")
-        ):
+        if not self.env.su and DECISION_FIELDS.intersection(vals):
+            raise AccessError("Không được sửa trực tiếp kết quả đánh giá hoặc giữ chi.")
+        if "state" in vals and self.env.context.get("refund_allow_state_write") is not _STATE_TRANSITION:
             raise UserError("Không được sửa trực tiếp trạng thái Ticket; hãy dùng hàm chuyển trạng thái.")
         if "version" in vals and not (
             self.env.su and self.env.context.get("refund_internal_version_bump")
@@ -436,6 +471,8 @@ class RefundCase(models.Model):
         event_type: str = "state_changed",
         reason: str = "",
         rule_code: str = "",
+        *,
+        settlement: SettlementState | None = None,
     ) -> None:
         """Cách duy nhất để đổi trạng thái Ticket (T04).
 
@@ -477,12 +514,15 @@ class RefundCase(models.Model):
             raise AccessError(f"{prefix}{error}") from error
         except contracts.ValidationError as error:
             raise UserError(f"{prefix}{error}") from error
-        if problem := self.sudo()._transition_problem(expected_state, new_state):
+        if problem := self.sudo()._transition_problem(expected_state, new_state, settlement):
             raise UserError(f"{prefix}{problem}")
+        self._check_settlement(expected_state, new_state, settlement)
+        if new_state in ("cancelled", "verified") and expected_state == "waiting_return":
+            self._cancel_return_picking()
 
         # Nhóm Kiểm định, Phê duyệt, Xác nhận chi chỉ có quyền đọc Ticket, nên ghi bằng
         # quyền nội bộ sau khi đã kiểm đủ. Lịch sử vẫn ghi đúng người thao tác.
-        self.sudo().with_context(refund_allow_state_write=True).write({"state": new_state})
+        self.sudo().with_context(refund_allow_state_write=_STATE_TRANSITION).write({"state": new_state})
         self.invalidate_recordset(["state"])
         log = self._bump_version_and_log if step.bumps_version else self._log_event
         log(
@@ -494,47 +534,85 @@ class RefundCase(models.Model):
         # Lịch sử đã đọc ở trên, đọc lại để dòng mới nhất đứng đầu.
         self.invalidate_recordset(["event_ids"])
 
+    def _check_settlement(
+        self, current_state: str, new_state: str, settlement: SettlementState | None
+    ) -> None:
+        """Đối chiếu tiền, hàng và vận đơn trước khi ghi đã chi, hủy hoặc đóng (H05, Q09)."""
+        if new_state == "paid":
+            if (current_state != "approved" or not settlement or settlement.payout != "succeeded"
+                    or self.cancel_hold != "none" or settlement.cancel_hold != "none"):
+                raise UserError("Chỉ ghi đã chi sau khi xác nhận giao dịch thành công.")
+        if new_state in ("cancelled", "closed"):
+            if (self.return_method == "ghn" and self.shipping_status not in ("cancelled", "delivered")):
+                raise UserError("Cần xử lý xong vận đơn GHN trước khi kết thúc Ticket.")
+            if new_state == "cancelled" and self.env["refund.order.source"]._ticket_paid(self):
+                raise UserError("Không hủy Ticket đã chi hoàn.")
+            if self.cancel_hold != "none" and (not settlement or settlement.cancel_hold != self.cancel_hold):
+                raise UserError("Cần đối chiếu yêu cầu hủy trước khi kết thúc.")
+            if (any(self.line_ids.mapped("received_qty")) or current_state in (
+                "inspected", "waiting_confirm", "waiting_approval", "approved", "paid", "reopened"
+            )) and not settlement:
+                raise UserError("Cần xác nhận nghĩa vụ hàng và tiền trước khi kết thúc.")
+            if settlement:
+                if (settlement.payout in ("pending", "reconciling")
+                        or not settlement.goods_clear or settlement.dispute):
+                    raise UserError("Chưa thể giải phóng hàng khi còn nghĩa vụ hoặc chờ đối soát.")
+                if settlement.payout == "succeeded" and not self._was_paid():
+                    raise UserError("Cần ghi nhận giao dịch thành công trước khi đóng Ticket.")
+                if new_state == "cancelled" and settlement.payout == "succeeded":
+                    raise UserError("Không hủy Ticket đã chi hoàn.")
+                if (any(self.line_ids.mapped("received_qty")) and not settlement.handoff_confirmed
+                        and settlement.payout != "succeeded"):
+                    raise UserError("Cần xác nhận bàn giao hàng.")
+                if new_state == "cancelled" and (
+                    current_state == "approved" or settlement.previously_approved
+                    or settlement.approved_version is not None
+                ):
+                    decision = settlement.finish_cancel(
+                        authorized=True,
+                        manager_authorized=self.env.user.has_group("refund_agent.group_refund_approval"),
+                    )
+                    if decision != "cancel" or not self.env.user.has_group("refund_agent.group_refund_approval"):
+                        raise UserError("Cần người có quyền duyệt hủy sau phê duyệt.")
+                if new_state == "closed" and not settlement.can_close():
+                    raise UserError("Chưa đủ điều kiện đóng Ticket.")
+
+    def _cancel_return_picking(self) -> None:
+        """Bỏ phiếu nhập trả chưa nhận khi hủy hoặc chọn lại cách trả hàng."""
+        picking = self.return_picking_id
+        if picking and picking.state == "done":
+            raise UserError("Kho đã nhận hàng. Cần xử lý bàn giao trước.")
+        if picking:
+            picking.sudo().action_cancel()
+            self.sudo().write({"return_picking_id": False})
+
     def _current_roles(self) -> set[Role] | None:
         """Vai trò của người đang thao tác. ``None`` khi hệ thống tự chạy."""
         if self.env.su:
             return None
         return {role for role, group in ROLE_GROUPS.items() if self.env.user.has_group(group)}
 
-    def _transition_problem(self, current_state: str, new_state: str) -> str:
+    def _transition_problem(
+        self, current_state: str, new_state: str, settlement: SettlementState | None = None
+    ) -> str:
         """Trả lý do dữ liệu chưa đủ để chuyển, đủ rồi thì trả chuỗi rỗng.
 
         T05, Q07, T07 và T09 kế thừa hàm này để thêm điều kiện của mình, ví dụ còn
         số lượng để giữ, khách đã xác nhận, hoặc chứng từ chi đã thành công.
         """
         self.ensure_one()
-        line = self.line_id
-        if not line:
+        if not self.line_ids:
             return "Ticket chưa gắn với dòng nào của đơn gốc."
         if new_state in ("verified", "waiting_return") and not (
             (self.verification_method or "").strip() and self.verified_by_id and self.verified_at
         ):
             return "Cần ghi cách xác minh, người xác minh và thời điểm xác minh."
-        if new_state == "inspected":
-            if line.inspection_state == "not_inspected" or not (line.condition_code or "").strip():
-                return "Kho chưa ghi kết quả và tình trạng kiểm hàng."
-            # Thực nhận 0 vẫn hợp lệ, ví dụ kiện rỗng. Chưa kiểm thì đã chặn ở trên.
-            if not 0 <= line.eligible_qty <= line.received_qty:
-                return "Số lượng đủ điều kiện phải từ 0 đến số lượng thực nhận."
-            if line.eligible_qty > line.requested_qty:
-                return "Số lượng đủ điều kiện vượt số lượng khách yêu cầu."
-        if new_state in ("waiting_confirm", "waiting_approval", "approved", "paid"):
-            # D11c, D18: phải kiểm hàng xong và có kết luận mới tính tiền. Kho có thể kiểm
-            # lại giữa chừng nên bước nào sau đó cũng xét lại.
-            if line.inspection_state == "fault_not_reproduced":
-                return "Kho chưa phát hiện lỗi, cần thêm bằng chứng hoặc kiểm tra lại."
-            if line.inspection_state != "inspected":
-                return "Chưa kiểm hàng xong nên chưa đề xuất hoàn tiền được."
-            if not (line.condition_code or "").strip():
-                return "Kho chưa ghi tình trạng thực tế sau khi kiểm hàng."
-            if line.eligible_qty <= 0:
-                return "Không có sản phẩm nào đủ điều kiện hoàn."
-            if line.eligible_qty > min(line.received_qty, line.requested_qty):
-                return "Số lượng đủ điều kiện vượt số lượng thực nhận hoặc khách yêu cầu."
+        # Một Ticket có nhiều dòng hàng (D04), dòng nào chưa đủ cũng phải dừng.
+        for line in self.line_ids:
+            if problem := self._line_problem(line, new_state):
+                return problem
+        if new_state in PROPOSAL_STATES and sum(self.line_ids.mapped("eligible_qty")) <= 0:
+            return "Không có sản phẩm nào đủ điều kiện hoàn."
         if new_state == "waiting_confirm" and self._was_paid():
             return "Ticket đã chi hoàn. Phần chênh lệch phải lập yêu cầu điều chỉnh riêng."
         if new_state == "waiting_approval" and self.version != self._version_entering("waiting_confirm"):
@@ -546,16 +624,38 @@ class RefundCase(models.Model):
                 return "Dữ liệu đã thay đổi sau khi khách xác nhận, cần tính lại và xin xác nhận lại."
         if problem := self._cancel_hold_problem(new_state):
             return problem
-        if new_state in ("closed", "cancelled") and self._is_holding_goods():
+        # Người gọi đã xác nhận bàn giao hàng thì không còn giữ hàng của khách.
+        handed_over = settlement is not None and settlement.handoff_confirmed
+        if new_state in ("closed", "cancelled") and self._is_holding_goods() and not handed_over:
             return "Cửa hàng còn giữ hàng của khách, cần trả lại hàng trước."
         return ""
 
-    def _cancel_hold_problem(self, new_state: str) -> str:
-        """K05, K11: khách xin hủy thì chặn duyệt và chi, rút hủy thì chỉ duyệt bản mới.
+    def _line_problem(self, line: Any, new_state: str) -> str:
+        """Điều kiện kiểm hàng của từng dòng, dòng đủ thì trả chuỗi rỗng."""
+        if new_state == "inspected":
+            if line.inspection_state == "not_inspected" or not (line.condition_code or "").strip():
+                return "Kho chưa ghi kết quả và tình trạng kiểm hàng."
+            # Thực nhận 0 vẫn hợp lệ, ví dụ kiện rỗng. Chưa kiểm thì đã chặn ở trên.
+            if not 0 <= line.eligible_qty <= line.received_qty:
+                return "Số lượng đủ điều kiện phải từ 0 đến số lượng thực nhận."
+            if line.eligible_qty > line.requested_qty:
+                return "Số lượng đủ điều kiện vượt số lượng khách yêu cầu."
+        if new_state in PROPOSAL_STATES:
+            # D11c, D18: phải kiểm hàng xong và có kết luận mới tính tiền. Kho có thể kiểm
+            # lại giữa chừng nên bước nào sau đó cũng xét lại.
+            if line.inspection_state == "fault_not_reproduced":
+                return "Kho chưa phát hiện lỗi, cần thêm bằng chứng hoặc kiểm tra lại."
+            if line.inspection_state != "inspected":
+                return "Chưa kiểm hàng xong nên chưa đề xuất hoàn tiền được."
+            if not (line.condition_code or "").strip():
+                return "Kho chưa ghi tình trạng thực tế sau khi kiểm hàng."
+            if line.eligible_qty > min(line.received_qty, line.requested_qty):
+                return "Số lượng đủ điều kiện vượt số lượng thực nhận hoặc khách yêu cầu."
+        return ""
 
-        Các trường giữ chi do Q07 thêm, chưa có thì bỏ qua.
-        """
-        hold = self.cancel_hold if "cancel_hold" in self._fields else "none"
+    def _cancel_hold_problem(self, new_state: str) -> str:
+        """K05, K11: khách xin hủy thì chặn duyệt và chi, rút hủy thì chỉ duyệt bản mới."""
+        hold = self.cancel_hold
         if hold == "none" or new_state not in ("approved", "paid"):
             return ""
         if hold == "requested":
@@ -572,7 +672,7 @@ class RefundCase(models.Model):
         Chưa có chỗ ghi việc trả lại hàng. ITCP-209 bổ sung thì sửa ở đây.
         """
         self.ensure_one()
-        return self.line_id.received_qty > 0 and not self._was_paid()
+        return sum(self.line_ids.mapped("received_qty")) > 0 and not self._was_paid()
 
     def _was_paid(self) -> bool:
         """Ticket đã từng chi hoàn, kể cả khi sau đó đã đóng hoặc mở lại."""

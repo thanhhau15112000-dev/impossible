@@ -231,7 +231,7 @@ class TestRefundCase(TransactionCase):
         self.assertEqual(case.inspection_state, "fault_not_reproduced")
 
         # Đổi phương thức hoàn -> version +1
-        case.with_user(self.intake_user).write({"refund_method": "bank_transfer"})
+        case.with_user(self.intake_user).write({"refund_method": "cash"})
         self.assertEqual(case.version, 4)
 
     def test_event_immutability_role_permissions_and_state_guard(self) -> None:

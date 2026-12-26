@@ -10,7 +10,8 @@ from refund_agent.services.contracts import PermissionDeniedError, ValidationErr
 from refund_agent.services.ticket_flow import STEPS, Role, check_step
 
 STATES = {
-    "draft", "verified", "waiting_return", "inspected", "waiting_confirm", "waiting_approval",
+    "draft", "verified", "waiting_return", "received", "inspected", "waiting_confirm",
+    "waiting_approval",
     "approved", "paid", "closed", "cancelled", "reopened",
 }
 ALL_ROLES: set[Role] = {"intake", "inspection", "approval", "payout", "manager"}
@@ -68,11 +69,12 @@ def test_cancel_after_approval_is_for_manager_only() -> None:
 
 
 def test_cancel_reject_and_reopen_need_reason() -> None:
-    """Hủy, từ chối duyệt và mở lại phải có lý do, chỉ gõ dấu cách thì không tính."""
+    """Hủy, từ chối duyệt, mở lại và quay về kiểm hoặc tính lại phải có lý do, chỉ gõ dấu cách thì không tính."""
     needing = {pair for pair, step in STEPS.items() if step.needs_reason}
 
     assert needing == {pair for pair in STEPS if pair[1] in ("cancelled", "reopened")} | {
-        ("waiting_approval", "closed")
+        ("waiting_approval", "closed"), ("inspected", "received"), ("waiting_confirm", "inspected"),
+        ("waiting_approval", "inspected"), ("approved", "inspected"),
     }
     for current, new in needing:
         with pytest.raises(ValidationError, match="lý do"):

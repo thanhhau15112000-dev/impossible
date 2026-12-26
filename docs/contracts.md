@@ -9,7 +9,7 @@ Tài liệu này hướng dẫn cách gọi các dịch vụ dùng chung giữa 
 - Bộ ca nghiệm thu: [test_refund_acceptance.py](../tests/test_refund_acceptance.py)
 - Kiểm thử hợp đồng và dữ liệu mẫu: [test_contracts.py](../tests/test_contracts.py)
 
-H05-A đọc đơn bằng phiên do Odoo tạo. Các hàm chưa triển khai ném `NotImplementedError`. Phần `services/` chỉ dùng thư viện chuẩn Python để có thể import và kiểm thử độc lập không cần Odoo (cấu hình `pythonpath`/`mypy_path` trỏ vào `odoo_addons` trong [pyproject.toml](../pyproject.toml)).
+H05-A đọc đơn bằng phiên do Odoo tạo. `get_policy`, `check_eligibility` và `calculate_refund` đã có xử lý. Các hàm tra cứu, giữ số lượng và tạo khoản chi vẫn báo `NotImplementedError`. Xem [cách cung cấp dữ liệu Q02–Q10](refund-implementation.md). Các dịch vụ Python thuần chạy độc lập với Odoo.
 
 ## 1. Quy ước bắt buộc
 
@@ -23,9 +23,11 @@ H05-A đọc đơn bằng phiên do Odoo tạo. Các hàm chưa triển khai né
 - **Thiếu dữ liệu khác không đủ điều kiện:** `EligibilityResult` tách `status="missing_data"` (`eligible=None`) khỏi `status="ineligible"` (`eligible=False`).
 - **Tình trạng khách khai, kiểm hàng và seal (D11c, D17):** `OrderLineData.product_category` lưu danh mục hàng. `TicketSnapshot` giữ `claimed_condition` và `claimed_seal_status` tách khỏi kết quả kho xác minh `inspection: InspectionResult | None` (`None` khi kho chưa kiểm). Dùng `SealStatus` để phân biệt hàng vốn không có seal (`"not_applicable"`) với chưa biết tình trạng seal (`"unknown"`), tách biệt khỏi `"intact"` và `"broken"`.
 - **Lịch sử hoàn và phân bổ nguồn thu (H05 → Q05):** `PaymentEvidence.line_ref` cho phép một `source_key` phân bổ cho nhiều `OrderLineRef`. `RefundHistoryEntry` gắn từng khoản đã hoàn (`"refunded"`) hoặc đang giữ/chờ đối soát (`"pending"`, `"reconciling"`) với `payment_source_key` và `line_ref`, đồng thời tách `refund_amount` khỏi `extra_refund` (D24).
-- **Phiếu nhập trả Sales (T06 → H05):** Khi kho nhận hàng, ghi số thực nhận và chọn dòng nhập đã hoàn tất ở `refund.case.line.return_move_id`. Chỉ gắn một Ticket cho mỗi dòng nhập, đúng công ty, dòng bán, sản phẩm và số lượng. Đơn vị đang giữ được tính trong `held_qty`, không cộng lại vào `returned_qty` khi phiếu nhập đã gắn với cùng Ticket. Không ghép theo số lượng. Ticket chưa chi đã ghi số thực nhận mà chưa gắn dòng nhập, trong khi dòng bán còn dòng nhập chưa thuộc Ticket nào, thì dừng để đối chiếu. Với chứng từ hoàn đã ghi sổ, gắn `refund_stock_move_id` qua nút “Gắn dòng nhập trả”. Nếu dữ liệu vượt số bán hoặc xung đột chứng từ, dừng để đối chiếu.
+- **Phiếu nhập trả Sales (T06 → H05):** Khi kho nhận hàng, ghi số thực nhận và chọn dòng nhập đã hoàn tất ở `refund.case.line.return_move_id` (bước “Nhận hàng trả” của `itc_return_demo` tự ghi trường này). Chỉ gắn một Ticket cho mỗi dòng nhập, đúng công ty, dòng bán, sản phẩm và số lượng. Đơn vị đang giữ được tính trong `held_qty`, không cộng lại vào `returned_qty` khi phiếu nhập đã gắn với cùng Ticket. Không ghép theo số lượng. Ticket chưa chi đã ghi số thực nhận mà chưa gắn dòng nhập, trong khi dòng bán còn dòng nhập chưa thuộc Ticket nào, thì dừng để đối chiếu. Với chứng từ hoàn đã ghi sổ, gắn `refund_stock_move_id` qua nút “Gắn dòng nhập trả”. Nếu dữ liệu vượt số bán hoặc xung đột chứng từ, dừng để đối chiếu.
 - **Trạng thái chi duy nhất (T09, D32):** `PayoutResult` chỉ dùng `status` (`"pending"`, `"reconciling"`, `"succeeded"`, `"failed"`); không có cờ `reconciling` riêng. Dùng `status == "reconciling"` để nhận biết giao dịch cần đối soát.
 - **Nhận diện dòng đơn hàng:** luôn dùng `OrderLineRef(source, order_id, line_id)` với `source` là `"sales"` hoặc `"pos"`. Không dùng riêng `line_id` hoặc `product_code`.
+- **Từ tính tiền đến lập phương án chi (Q05 → Q09).** `calculate_refund()` gắn `ticket_id`, `ticket_version`, `line_ref`, `policy_id` và `policy_version` vào mọi `RefundCalculation`. Truyền nguyên kết quả này cho `plan()`. Nếu thiếu trường định danh hoặc có giá trị khác với Ticket và chính sách đang xét, `plan()` trả cảnh báo `stale_context` và không đề xuất chi.
+- **Trước khi chi.** `payment_block()` đối chiếu lại năm trường trên phương án chi. Nếu không khớp, hàm trả `stale_plan`. Khi gặp `stale_context` hoặc `stale_plan`, đọc lại dữ liệu và tính lại từ đầu. Không điền định danh hiện tại vào kết quả cũ.
 - **Phiên và công ty:** lấy `SessionContext` từ phiên Odoo. Không tin danh tính, công ty hoặc quyền do prompt AI hay client tự truyền.
 - **Chính sách lúc mua:** không hardcode ngưỡng ngày trả, tỷ lệ phí hoặc TTL của một cửa hàng vào lõi. Mọi tham số đến từ `PolicySnapshot`.
 
@@ -35,7 +37,7 @@ H05-A đọc đơn bằng phiên do Odoo tạo. Các hàm chưa triển khai né
 | --- | --- | --- | --- | --- | --- |
 | `read_order_lines` | Hậu · H05-A | Đọc | `session`, `source`, `order_id` | `tuple[OrderLineData, ...]` | Đọc từng dòng đơn hàng, thành tiền sau giảm giá (gồm thuế), số lượng đã trả và đang xử lý |
 | `read_order_snapshot` | Hậu · H05 | Đọc | `session`, `source`, `order_id` | `OrderSnapshot` | Bổ sung `PaymentEvidence` (gắn `line_ref`), tổng thực thu và `refund_history` (`already_refunded_amount`, `pending_refund_amount`, `refund_history_status`) |
-| `lookup_order` | Tân · T02 | Đọc | `session`, `query`, `matched_by` | `tuple[OrderLookupResult, ...]` | Che dữ liệu riêng khi chưa xác minh (D05); nhiều kết quả thì để người dùng chọn |
+| `lookup_order` | Tân · T02 | Đọc | `session`, `query`, `matched_by` | `tuple[OrderLookupResult, ...]` | Che dữ liệu riêng khi chưa xác minh (D05); nhiều kết quả thì để người dùng chọn. `invoice_names` là mã các hóa đơn của đơn, trống nếu đơn chưa có hóa đơn |
 | `get_policy` | Quỳnh · Q02 | Đọc | `session`, `line_ref`, `reason_code`, `purchased_at` | `PolicySnapshot` | Báo `missing_data` khi không xác định được bản lúc mua |
 | `check_eligibility` | Quỳnh · Q03 | Python thuần | `ticket`, `order`, `policy`, `evaluated_at` | `EligibilityResult` | Không chạm ORM; trả từng `CriterionResult` theo D27 |
 | `calculate_refund` | Quỳnh · Q05 | Python thuần | `ticket`, `order`, `policy`, `eligibility` | `RefundCalculation` | Chỉ tính; tách `extra_refund` (D24); ghi `missing_items` khi D21a yêu cầu trả cả nhóm |
@@ -108,6 +110,8 @@ pos_line_7 = OrderLineRef(source="pos", order_id=1, line_id=7)
 assert sales_line_7 != pos_line_7
 
 # Trong Odoo, dùng phiên của nhân viên hiện tại để đọc đơn.
+# Trong Odoo dùng session = env["refund.policy"]._session() khi tra chính sách.
+# Dữ liệu đơn và Ticket phải lấy từ bên gọi đã kiểm quyền.
 # lookup_order(session, "SO001", "order_code")
 # session = self.env["refund.order.source"]._session()
 # lines = read_order_lines(session, "sales", 1)

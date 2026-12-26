@@ -11,6 +11,8 @@ from odoo.modules.registry import Registry
 from odoo.tools import mute_logger
 
 from ..models.refund_case import ROLE_GROUPS
+from ..services.settlement import SettlementState
+from ..wizard.return_flow import _CORRECTION
 
 
 def _create_order_line(env: Any) -> Any:
@@ -55,12 +57,21 @@ class TestTicketFlow(TransactionCase):
             **values,
         })
 
-    def _move(self, role: str, new_state: str, reason: str = "") -> None:
+    def _move(
+        self, role: str, new_state: str, reason: str = "", settlement: SettlementState | None = None
+    ) -> None:
+        """Chuyển bước. Ghi đã chi, hoặc đóng Ticket đã chi thì kèm giao dịch thành công."""
         case = self.case.with_user(self.users[role])
-        case._transition_state(case.state, new_state, reason=reason)
+        if new_state == "paid" or (new_state == "closed" and self.case._was_paid()):
+            settlement = settlement or SettlementState(payout="succeeded")
+        case._transition_state(case.state, new_state, reason=reason, settlement=settlement)
 
     def _inspect(self, **values: Any) -> None:
-        self.case.line_id.with_user(self.users["inspection"]).write({
+        line = self.case.line_id.with_user(self.users["inspection"])
+        if self.case.state not in ("waiting_return", "received"):
+            # Kết quả đã ghi nhận thì chỉ sửa được qua nút Chỉnh sửa.
+            line = line.with_context(correction=_CORRECTION)
+        line.write({
             "received_qty": 1,
             "eligible_qty": 1,
             "inspection_state": "inspected",
@@ -191,12 +202,12 @@ class TestTicketFlow(TransactionCase):
         for values in ({"state": "paid"}, {"version": 9}):
             with self.subTest(values=values), self.assertRaisesRegex(UserError, "trực tiếp"):
                 case.write(values)
-        with self.assertRaisesRegex(UserError, "luôn bắt đầu"):
+        with self.assertRaisesRegex(UserError, "trạng thái nháp"):
             self._create(state="approved")
-        created = self.env["refund.case"].with_context(default_state="approved").create({
-            "line_vals": {"sale_line_id": self.sale_line.id, "requested_qty": 1},
-        })
-        self.assertEqual(created.state, "draft")
+        with self.assertRaisesRegex(UserError, "trạng thái nháp"):
+            self.env["refund.case"].with_context(default_state="approved").create({
+                "line_vals": {"sale_line_id": self.sale_line.id, "requested_qty": 1},
+            })
         # Tự thêm dòng "đã chi" vào lịch sử cũng không được.
         with self.assertRaises(AccessError):
             self.env["refund.event"].with_user(self.users["intake"]).create({
@@ -216,7 +227,7 @@ class TestTicketFlow(TransactionCase):
 
     def test_change_after_confirmation_needs_new_confirmation(self) -> None:
         """P0-11, D26: sửa sau khi khách xác nhận hoặc sau duyệt thì phải xác nhận, duyệt lại."""
-        line = self.case.line_id.with_user(self.users["intake"])
+        line = self.case.line_id.with_user(self.users["intake"]).with_context(correction=_CORRECTION)
         self._go_to("waiting_approval")
         line.requested_qty = 2
         with self.assertRaisesRegex(UserError, "đã thay đổi sau khi khách xác nhận"):
@@ -302,8 +313,8 @@ class TestTicketFlow(TransactionCase):
         self._move("inspection", "inspected")
         with self.assertRaisesRegex(UserError, "Không có sản phẩm nào đủ điều kiện"):
             self._move("intake", "waiting_confirm")
-        # Cửa hàng không giữ món nào nên không bị chặn đóng.
-        self._move("intake", "closed")
+        # Cửa hàng không giữ món nào, xác nhận xong nghĩa vụ thì đóng được.
+        self._move("intake", "closed", settlement=SettlementState(handoff_confirmed=True))
         self.assertEqual(self.case.state, "closed")
 
     def test_reinspection_stops_every_later_step(self) -> None:
@@ -351,10 +362,13 @@ class TestTicketFlow(TransactionCase):
                 as_intake = case.with_user(self.users["intake"])
                 with self.assertRaisesRegex(UserError, "không sửa được"):
                     as_intake.refund_method = "cash"
-                with self.assertRaisesRegex(UserError, "không sửa được"):
+                with self.assertRaisesRegex(UserError, "Không đổi dòng hoặc số lượng"):
                     as_intake.line_id.requested_qty = 2
+                # Đi qua nút Chỉnh sửa cũng không sửa được kết quả kiểm.
                 with self.assertRaisesRegex(UserError, "không sửa được"):
-                    case.line_id.with_user(self.users["inspection"]).eligible_qty = 0
+                    case.line_id.with_user(self.users["inspection"]).with_context(
+                        correction=_CORRECTION
+                    ).eligible_qty = 0
                 self.assertEqual(case.version, version)
 
     def test_customer_confirms_only_the_current_proposal(self) -> None:
@@ -376,7 +390,11 @@ class TestTicketFlow(TransactionCase):
         for role in ("intake", "approval"):
             with self.subTest(role=role), self.assertRaises(AccessError):
                 self._move(role, "cancelled", "Khách đổi ý")
-        self._move("manager", "cancelled", "Khách đổi ý")
+        self.case.sudo().write({"cancel_hold": "requested", "cancel_version": self.case.version})
+        self._move("manager", "cancelled", "Khách đổi ý", SettlementState(
+            cancel_hold="requested", cancel_version=self.case.version, previously_approved=True,
+            handoff_confirmed=True, receiver_verified=True, cancel_reason="Khách đổi ý",
+        ))
         self.assertEqual(self.case.state, "cancelled")
 
     def test_shop_holding_goods_blocks_closing(self) -> None:
