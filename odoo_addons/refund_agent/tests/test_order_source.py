@@ -179,6 +179,82 @@ class TestOrderSource(TransactionCase):
         sale.product_uom_qty = 2
         self.assertEqual(reader._quantities(sale), (1, 1))
 
+    def _deliver_and_pay(self):
+        """Giao và thu đủ đơn mẫu, trả về dòng bán mua 2 giá 200.000đ."""
+        for move in self.order.picking_ids.move_ids:
+            move.quantity = move.product_uom_qty
+            move.picked = True
+        self.order.picking_ids.move_ids._action_done()
+        invoice = self.order._create_invoices()
+        invoice.action_post()
+        self._pay(invoice)
+        return self.order.order_line[2], invoice
+
+    def _pay(self, move) -> None:
+        self.env["account.payment.register"].with_context(
+            active_model="account.move", active_ids=move.ids,
+        ).create({})._create_payments()
+
+    def _return_one(self, sale):
+        outgoing = sale.move_ids.filtered(lambda m: m.location_dest_id.usage == "customer")
+        move = self.env["stock.move"].create({
+            "product_id": sale.product_id.id, "product_uom_qty": 1,
+            "product_uom": sale.product_uom_id.id, "origin_returned_move_id": outgoing.id,
+            "location_id": outgoing.location_dest_id.id, "location_dest_id": outgoing.location_id.id,
+        })
+        move._action_confirm()
+        move.quantity = 1
+        move.picked = True
+        move._action_done()
+        return move
+
+    def test_received_ticket_without_link_stops(self) -> None:
+        sale, _invoice = self._deliver_and_pay()
+        case = self.env["refund.case"].create({
+            "verification_method": "invoice", "verified_by_id": self.env.uid,
+            "verified_at": fields.Datetime.now(),
+            "line_vals": {"sale_line_id": sale.id, "requested_qty": 1, "received_qty": 1},
+        })
+        case._transition_state("draft", "verified")
+        case._transition_state("verified", "waiting_return")
+        move = self._return_one(sale)
+        # Mua 2: nếu không dừng thì một chiếc bị tính cả đã trả lẫn đang giữ.
+        with self.assertRaisesRegex(ValidationError, "gắn dòng nhập trả vào Ticket"):
+            read_order_lines(self.session, "sales", self.order.id)
+        case.line_id.return_move_id = move
+        line = read_order_lines(self.session, "sales", self.order.id)[1]
+        self.assertEqual((line.returned_qty, line.held_qty), (0, 1))
+
+    def test_match_return_on_posted_credit_note(self) -> None:
+        sale, invoice = self._deliver_and_pay()
+        move = self._return_one(sale)
+        credit = invoice._reverse_moves([{"invoice_date": fields.Date.today()}])
+        credit.invoice_line_ids = [
+            Command.update(row.id, {"quantity": 1}) if row.sale_line_ids == sale
+            else Command.delete(row.id) for row in credit.invoice_line_ids
+        ]
+        credit.action_post()
+        self._pay(credit)
+        with self.assertRaisesRegex(ValidationError, "Gắn dòng nhập trả"):
+            read_order_lines(self.session, "sales", self.order.id)
+
+        clerk = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "H05 kế toán", "login": "h05_clerk",
+            "group_ids": [Command.set([self.env.ref(name).id for name in (
+                "base.group_user", "account.group_account_invoice", "stock.group_stock_user",
+            )])],
+        })
+        action = credit.with_user(clerk).action_match_return_moves()
+        rows = self.env["account.move.line"].with_user(clerk).search(action["domain"])
+        self.assertEqual(rows.sale_line_ids, sale)
+        other = self._return_one(self.order.order_line[1])
+        with self.assertRaises(OdooValidationError):
+            rows.write({"refund_stock_move_id": other.id})
+        rows.write({"refund_stock_move_id": move.id})
+        self.assertEqual(credit.state, "posted")
+        line = read_order_lines(self.session, "sales", self.order.id)[1]
+        self.assertEqual((line.returned_qty, line.held_qty), (1, 0))
+
     def test_ticket_progress(self) -> None:
         case = self.env["refund.case"].create({
             "verification_method": "invoice", "verified_by_id": self.env.uid,

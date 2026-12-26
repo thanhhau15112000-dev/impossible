@@ -4,12 +4,46 @@
         <field name="model">account.move</field>
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='product_id']" position="after">
-                <field name="refund_stock_move_id" optional="hide"
+            <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='name']" position="after">
+                <field name="sale_line_ids" column_invisible="1"/>
+                <field name="refund_stock_move_id" optional="show"
                        column_invisible="parent.move_type != 'out_refund'"
-                       domain="[('state','=','done'),('product_id','=',product_id),('location_id.usage','=','customer'),('origin_returned_move_id','!=',False)]"
+                       domain="[('state','=','done'),('product_id','=',product_id),('location_id.usage','=','customer'),('origin_returned_move_id.sale_line_id','in',sale_line_ids)]"
                        options="{'no_create': True}"/>
             </xpath>
+            <xpath expr="//header" position="inside">
+                <button name="action_match_return_moves" type="object" string="Gắn dòng nhập trả"
+                        groups="account.group_account_invoice"
+                        invisible="move_type != 'out_refund' or state != 'posted'"/>
+            </xpath>
+        </field>
+    </record>
+    <!-- Hai view dưới chỉ dùng cho nút trên chứng từ hoàn, không thay view dòng kế toán mặc định. -->
+    <record id="refund_credit_line_match_search" model="ir.ui.view">
+        <field name="name">account.move.line.refund.stock.match.search</field>
+        <field name="model">account.move.line</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+            </search>
+        </field>
+    </record>
+    <record id="refund_credit_line_match_list" model="ir.ui.view">
+        <field name="name">account.move.line.refund.stock.match</field>
+        <field name="model">account.move.line</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list editable="bottom" create="0" delete="0">
+                <field name="sale_line_ids" column_invisible="1"/>
+                <field name="product_id" readonly="1"/>
+                <field name="quantity" readonly="1"/>
+                <field name="price_total" readonly="1"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="refund_stock_move_id"
+                       domain="[('state','=','done'),('product_id','=',product_id),('location_id.usage','=','customer'),('origin_returned_move_id.sale_line_id','in',sale_line_ids)]"
+                       options="{'no_create': True}"/>
+            </list>
         </field>
     </record>
     <record id="refund_case_return_move_form" model="ir.ui.view">

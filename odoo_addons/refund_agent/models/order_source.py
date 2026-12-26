@@ -52,6 +52,23 @@ class RefundCreditLine(models.Model):
                 raise OdooValidationError("Phiếu trả phải khớp dòng bán, sản phẩm và số lượng.")
 
 
+class RefundCreditMove(models.Model):
+    _inherit = "account.move"
+
+    def action_match_return_moves(self) -> dict[str, Any]:
+        """Chứng từ đã ghi sổ bị khóa dòng, nên mở danh sách chỉ sửa được liên kết nhập trả."""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "Gắn dòng nhập trả",
+            "res_model": "account.move.line",
+            "views": [(self.env.ref("refund_agent.refund_credit_line_match_list").id, "list")],
+            "search_view_id": [self.env.ref("refund_agent.refund_credit_line_match_search").id, "search"],
+            "domain": [("move_id", "=", self.id), ("display_type", "=", "product")],
+            "target": "new",
+        }
+
+
 def _refund_category(product: Any) -> str | None:
     category = product.categ_id
     if category.name in ("in_ear", "wearable", "software_key", "account_device"):
@@ -482,15 +499,18 @@ class RefundOrderSource(models.AbstractModel):
         return units, pending, linked
 
     @api.model
-    def _stock_returned_qty(self, line: Any, ticket_moves: Any) -> float:
-        moves = self.env["stock.move"].search([
+    def _stock_return_moves(self, line: Any) -> Any:
+        return self.env["stock.move"].search([
             ("company_id", "=", self.env.company.id), ("state", "=", "done"),
             ("origin_returned_move_id.sale_line_id", "=", line.id),
             ("location_id.usage", "=", "customer"),
         ])
+
+    @api.model
+    def _stock_returned_qty(self, line: Any, ticket_moves: Any) -> float:
         return sum(
             move.product_uom._compute_quantity(move.quantity, line.product_uom_id, round=False)
-            for move in moves - ticket_moves
+            for move in self._stock_return_moves(line) - ticket_moves
         )
 
     @api.model
@@ -513,6 +533,7 @@ class RefundOrderSource(models.AbstractModel):
         ])
         held = paid = 0
         ticket_moves = self.env["stock.move"]
+        unlinked_receipt = False
         for ticket in tickets:
             case = ticket.case_id
             was_paid = self._ticket_paid(case)
@@ -531,7 +552,11 @@ class RefundOrderSource(models.AbstractModel):
                 paid += ticket.eligible_qty
             elif case.state != "closed":
                 held += ticket.requested_qty
+                unlinked_receipt |= bool(ticket.received_qty and not ticket.return_move_id)
         if sales:
+            # Chiếc đã nhận có thể đang nằm trong một phiếu nhập chưa gắn: vừa là đã trả, vừa đang giữ.
+            if unlinked_receipt and self._stock_return_moves(line) - ticket_moves:
+                raise ValidationError("Cần gắn dòng nhập trả vào Ticket đã nhận hàng để tránh tính trùng.")
             returned = self._stock_returned_qty(line, ticket_moves)
             credited, pending, linked = self._credited_units(line)
             if ticket_moves and (credited or pending) and (
@@ -544,7 +569,10 @@ class RefundOrderSource(models.AbstractModel):
             if linked > returned:
                 raise ValidationError("Chưa xác nhận được dòng nhập trả đã liên kết.")
             if returned > linked and credited + pending > linked and line.product_uom_qty > 1:
-                raise ValidationError("Cần gắn dòng nhập trả vào chứng từ hoàn để tránh tính trùng.")
+                raise ValidationError(
+                    "Cần gắn dòng nhập trả vào chứng từ hoàn để tránh tính trùng. "
+                    "Mở chứng từ hoàn và chọn “Gắn dòng nhập trả”."
+                )
             if returned and line.product_uom_qty == 1:
                 linked = min(1, credited + pending)
             returned = returned - linked + credited
