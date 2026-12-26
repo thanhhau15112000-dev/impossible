@@ -51,9 +51,10 @@ STEPS: dict[tuple[str, str], Step] = {
     # Sửa phương án trong lúc chờ khách: tính lại và xin xác nhận lại.
     ("waiting_confirm", "waiting_confirm"): _step("intake", bump=True),
     # Sửa dữ liệu hoặc khách chưa đồng ý: quay lại tính tiền.
-    ("waiting_confirm", "inspected"): _step("intake", reason=True, bump=True),
-    ("waiting_approval", "inspected"): _step("intake", reason=True, bump=True),
-    ("approved", "inspected"): _step("intake", reason=True, bump=True),
+    # Quay lại vì khách từ chối thì kết quả kiểm và phương án cũ vẫn dùng để bàn giao hàng.
+    ("waiting_confirm", "inspected"): _step("intake", reason=True),
+    ("waiting_approval", "inspected"): _step("intake", reason=True),
+    ("approved", "inspected"): _step("intake", reason=True),
     ("waiting_confirm", "closed"): _step("intake"),
     ("waiting_confirm", "cancelled"): _step("intake", reason=True),
     ("waiting_approval", "approved"): _step("approval"),
