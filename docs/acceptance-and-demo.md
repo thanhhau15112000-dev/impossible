@@ -1,6 +1,6 @@
 # 06 · Nghiệm thu và demo
 
-[Hành trình trả chuột](overview.md) · [Phạm vi](design/design-direction.md) · [Quy trình](design/business-baseline.md) · [Công cụ](integration.md)
+[Hành trình trả chuột](overview.md) · [Phạm vi](design/design-direction.md) · [Quy trình](design/business-baseline.md) · [Công cụ](integration.md) · [Hướng dẫn kiểm thử 21 tình huống](testing/test-matrix.md)
 
 Đây là tiêu chí để kiểm chứng khi có addon. Chưa xác nhận các ca sau đã chạy. Lệnh kiểm tra khung Python trong [README](../README.md) chỉ kiểm tra CLI.
 
