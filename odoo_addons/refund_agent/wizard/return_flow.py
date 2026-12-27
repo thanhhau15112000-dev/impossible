@@ -86,7 +86,9 @@ class ReturnLine(models.Model):
     def _product_name(self):
         for line in self:
             line.conclusion = dict(CONDITIONS).get(line.condition_code, "Chưa kiểm")
-            line.return_product = (line.sale_line_id or line.pos_line_id).product_id.display_name
+            # Nhóm Phê duyệt, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
+            source = line.sudo().sale_line_id or line.sudo().pos_line_id
+            line.return_product = source.product_id.display_name
 
     inspection_photo = fields.Image(string="Ảnh kiểm hàng", max_width=1600, max_height=1600, copy=False)
     inspection_note = fields.Text(string="Ghi chú kiểm hàng", copy=False)
@@ -357,7 +359,7 @@ class ReturnCase(models.Model):
     def _flow_display(self):
         for case in self:
             line = case.line_id
-            source = line.sale_line_id or line.pos_line_id
+            source = line.sudo().sale_line_id or line.sudo().pos_line_id
             case.received_count = sum(case.line_ids.mapped("received_qty"))
             case.flow_step = case._next_step() if line else False
             case.next_hint = case._next_hint() if line else False

@@ -4,17 +4,23 @@
         <field name="name">refund.case.list</field>
         <field name="model">refund.case</field>
         <field name="arch" type="xml">
-            <list string="Danh sách Ticket hoàn tiền" js_class="refund_case_list">
+            <list string="Danh sách Ticket hoàn tiền" js_class="refund_case_list" limit="20">
                 <field name="name"/>
-                <field name="company_id" groups="base.group_multi_company"/>
-                <field name="partner_id"/>
-                <field name="purchase_channel" optional="hide"/>
+                <field name="order_name"/>
+                <field name="product_ids" widget="many2many_tags"/>
+                <field name="customer_display"/>
                 <field name="requested_qty"/>
                 <field name="reason_code"/>
+                <field name="state" widget="badge"
+                       decoration-info="state in ('draft', 'verified', 'reopened')"
+                       decoration-warning="state in ('waiting_return', 'received', 'inspected', 'waiting_confirm', 'waiting_approval')"
+                       decoration-success="state in ('approved', 'paid')"
+                       decoration-muted="state in ('closed', 'cancelled')"/>
+                <field name="requested_at" string="Thời điểm yêu cầu"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="purchase_channel" optional="hide"/>
                 <field name="inspection_state" optional="hide"/>
-                <field name="state"/>
                 <field name="version" optional="hide"/>
-                <field name="requested_at"/>
             </list>
         </field>
     </record>
@@ -31,7 +37,7 @@
                     <div class="rf_review rf_review_0 border rounded p-3">
                         <h4>Thông tin tiếp nhận · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
                         <group>
-                            <field name="partner_id" readonly="1" options="{'no_open': True}"/>
+                            <field name="customer_display"/>
                             <field name="intake_channel" readonly="1" options="{'no_open': True}"/>
                             <field name="requested_at" readonly="1" options="{'no_open': True}"/>
                             <field name="created_by_id" readonly="1" options="{'no_open': True}"/>
@@ -159,7 +165,7 @@
                     </div>
                     <div class="border rounded p-3 mb-3">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                            <field name="partner_id" readonly="1" class="oe_inline fw-bold mb-0" options="{'no_open': True}" invisible="not partner_id"/>
+                            <field name="customer_display" class="oe_inline fw-bold mb-0"/>
                             <span class="text-muted">Đơn <field name="flow_order" class="oe_inline fw-bold"/> · <field name="purchase_channel" class="oe_inline"/></span>
                             <span class="badge rounded-pill text-bg-success" role="status" invisible="not verified_at">Đã xác minh</span>
                         </div>
@@ -194,10 +200,50 @@
         </field>
     </record>
 
+    <record id="view_refund_case_search" model="ir.ui.view">
+        <field name="name">refund.case.search</field>
+        <field name="model">refund.case</field>
+        <field name="arch" type="xml">
+            <search string="Tìm Ticket">
+                <field name="name" string="Mã Ticket hoặc mã đơn"
+                       filter_domain="['|', ('name', 'ilike', self), ('order_name', 'ilike', self)]"/>
+                <field name="product_ids"/>
+                <!-- D05: tìm theo tên khách chỉ ra Ticket đã xác minh, giống ô Khách và lịch sử -->
+                <field name="partner_id" string="Khách đã xác minh"
+                       filter_domain="[('partner_id', 'ilike', self), ('verified_at', '!=', False), ('verified_by_id', '!=', False), ('verification_method', 'not in', (False, ''))]"/>
+                <filter name="open" string="Đang xử lý" domain="[('state', 'not in', ('closed', 'cancelled'))]"/>
+                <filter name="mine" string="Tôi tạo" domain="[('created_by_id', '=', uid)]"/>
+                <separator/>
+                <filter name="state_draft" string="Nháp tiếp nhận" domain="[('state', '=', 'draft')]"/>
+                <filter name="state_verified" string="Đã xác minh" domain="[('state', '=', 'verified')]"/>
+                <filter name="state_waiting_return" string="Chờ nhận hàng trả" domain="[('state', '=', 'waiting_return')]"/>
+                <filter name="state_received" string="Đã nhận hàng" domain="[('state', '=', 'received')]"/>
+                <filter name="state_inspected" string="Đã kiểm hàng" domain="[('state', '=', 'inspected')]"/>
+                <filter name="state_waiting_confirm" string="Chờ khách xác nhận" domain="[('state', '=', 'waiting_confirm')]"/>
+                <filter name="state_waiting_approval" string="Chờ phê duyệt" domain="[('state', '=', 'waiting_approval')]"/>
+                <filter name="state_approved" string="Chờ hoàn tiền" domain="[('state', '=', 'approved')]"/>
+                <filter name="state_paid" string="Đã hoàn tiền" domain="[('state', '=', 'paid')]"/>
+                <filter name="state_closed" string="Đã đóng" domain="[('state', '=', 'closed')]"/>
+                <filter name="state_cancelled" string="Đã hủy" domain="[('state', '=', 'cancelled')]"/>
+                <filter name="state_reopened" string="Đã mở lại" domain="[('state', '=', 'reopened')]"/>
+                <group>
+                    <filter name="group_state" string="Trạng thái" context="{'group_by': 'state'}"/>
+                    <filter name="group_reason" string="Lý do" context="{'group_by': 'reason_code'}"/>
+                    <filter name="group_product" string="Sản phẩm" context="{'group_by': 'product_ids'}"/>
+                    <filter name="group_month" string="Tháng yêu cầu" context="{'group_by': 'requested_at:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <record id="action_refund_case" model="ir.actions.act_window">
         <field name="name">Ticket hoàn tiền</field>
         <field name="res_model">refund.case</field>
         <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">Chưa có Ticket nào</p>
+            <p>Mở <b>Tra cứu đơn</b>, tìm đơn của khách rồi chọn sản phẩm để tạo Ticket.</p>
+        </field>
     </record>
     <record id="view_return_flow" model="ir.ui.view">
         <field name="name">refund.flow.form</field>

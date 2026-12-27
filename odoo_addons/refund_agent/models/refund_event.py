@@ -49,7 +49,7 @@ class RefundEvent(models.Model):
     audit_detail = fields.Text(string="Thay đổi", compute="_compute_audit")
     audit_stage = fields.Integer(compute="_compute_audit")
 
-    @api.depends("event_type", "changes")
+    @api.depends("event_type", "changes", "case_id.partner_id", "case_id.customer_display")
     def _compute_audit(self) -> None:
         from ..wizard.return_flow import CONDITIONS
 
@@ -87,22 +87,37 @@ class RefundEvent(models.Model):
                     stage = stages.get(str(change["new"]), stage)
                 model = "refund.case.line" if kind in ("line_updated", "note_updated") else "refund.case"
                 field = self.env[model]._fields.get(key)
-                if not field or any(x in key for x in ("otp", "token", "password")):
+                if any(x in key for x in ("otp", "token", "password")):
                     continue
+                # T08 ghi thay đổi ảnh bằng khóa riêng, không phải trường của Ticket.
+                if not field and kind != "evidence_updated":
+                    continue
+                name = field.string if field else "Bằng chứng"
                 labels = {}
-                if field.type == "selection":
+                if field and field.type == "selection":
                     labels = dict(field._description_selection(self.env))
                 elif key == "condition_code":
                     labels = dict(CONDITIONS)
 
-                def display(value):
+                def display(value, key=key, labels=labels):
+                    if isinstance(value, (list, tuple)):
+                        return ", ".join(display(item) for item in value) or "—"
                     if value is None or value is False or value == "":
                         return "—"
                     if isinstance(value, dict):
-                        return value.get("name") or "—"
+                        # D05: chỉ hiện tên khách đang gắn với Ticket và đã xác minh.
+                        if key == "partner_id" and (
+                            not event.case_id._has_customer_verification()
+                            or value.get("id") != event.case_id.partner_id.id
+                        ):
+                            return "đã che"
+                        if key in ("sale_line_id", "pos_line_id"):
+                            # Tên dòng bán của Odoo có thể kèm tên khách.
+                            return f"dòng số {value.get('id')}"
+                        return value.get("name") or str(value.get("id") or "—")
                     return labels.get(str(value), str(value))
 
-                details.append(f"{field.string} · {display(change.get('old'))} → {display(change['new'])}")
+                details.append(f"{name} · {display(change.get('old'))} → {display(change['new'])}")
             event.audit_title = titles.get(kind, kind)
             event.audit_detail = "\n".join(details)
             event.audit_stage = stage
