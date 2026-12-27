@@ -138,7 +138,10 @@
                             <button name="action_flow" type="object" string="Tính lại" class="btn-secondary" invisible="flow_step != 'calculate' or not flow_message" groups="refund_agent.group_refund_intake"/>
                             <div invisible="flow_step != 'shipping'" class="d-flex gap-2 mt-2 flex-wrap" groups="refund_agent.group_refund_intake">
                                 <button name="action_shipping_sync" string="Cập nhật từ GHN" type="object" class="btn-secondary" invisible="shipping_mode != 'sandbox'"/>
-                                <button name="action_shipping_sync" string="Mô phỏng bước tiếp" type="object" class="btn-secondary" invisible="shipping_mode != 'mock'"/>
+                                <button name="action_shipping_sync" string="Mô phỏng: Đã lấy hàng" type="object" class="btn-secondary" invisible="shipping_mode != 'mock' or shipping_status != 'ready'"/>
+                                <button name="action_shipping_sync" string="Mô phỏng: Chờ lấy hàng" type="object" class="btn-secondary" invisible="shipping_mode != 'mock' or shipping_status != 'failed'"/>
+                                <button name="action_shipping_sync" string="Mô phỏng: Đang vận chuyển" type="object" class="btn-secondary" invisible="shipping_mode != 'mock' or shipping_status != 'picked'"/>
+                                <button name="action_shipping_sync" string="Mô phỏng: Giao thành công" type="object" class="btn-secondary" invisible="shipping_mode != 'mock' or shipping_status != 'transit'"/>
                                 <span groups="base.group_no_one">
                                     <button name="action_shipping_fail" string="Mô phỏng lấy thất bại" type="object" class="btn-link" invisible="shipping_mode != 'mock' or shipping_status != 'ready'"/>
                                 </span>
@@ -297,14 +300,19 @@
                 <field name="refund_case_id" invisible="1"/>
                 <field name="refund_next_step" invisible="1"/>
                 <field name="refund_ship_mode" invisible="1"/>
+                <field name="refund_ship_status" invisible="1"/>
                 <div class="alert alert-info border border-info d-flex flex-wrap align-items-start gap-3 m-3" role="status" invisible="not refund_case_id">
                     <field name="refund_guide" class="flex-grow-1 mb-0"/>
                     <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
                         <span class="rf_sim" title="Mô phỏng, không đặt tài xế thật" invisible="refund_ship_mode != 'mock'">SIM</span>
-                        <button name="action_sync_refund_shipping" type="object" string="Mô phỏng bước tiếp" class="btn-primary" invisible="refund_ship_mode != 'mock'" groups="refund_agent.group_refund_intake"/>
+                        <button name="action_sync_refund_shipping" type="object" string="Mô phỏng: Đã lấy hàng" class="btn-primary" invisible="refund_ship_mode != 'mock' or refund_ship_status != 'ready'" groups="refund_agent.group_refund_intake"/>
+                        <button name="action_sync_refund_shipping" type="object" string="Mô phỏng: Chờ lấy hàng" class="btn-primary" invisible="refund_ship_mode != 'mock' or refund_ship_status != 'failed'" groups="refund_agent.group_refund_intake"/>
+                        <button name="action_sync_refund_shipping" type="object" string="Mô phỏng: Đang vận chuyển" class="btn-primary" invisible="refund_ship_mode != 'mock' or refund_ship_status != 'picked'" groups="refund_agent.group_refund_intake"/>
+                        <button name="action_sync_refund_shipping" type="object" string="Mô phỏng: Giao thành công" class="btn-primary" invisible="refund_ship_mode != 'mock' or refund_ship_status != 'transit'" groups="refund_agent.group_refund_intake"/>
                         <button name="action_sync_refund_shipping" type="object" string="Cập nhật từ GHN" class="btn-primary" invisible="refund_ship_mode != 'sandbox'" groups="refund_agent.group_refund_intake"/>
                         <button name="action_receive_refund" type="object" string="Xác nhận nhận hàng" class="btn-primary" data-hotkey="v" invisible="refund_next_step != 'receive'" groups="refund_agent.group_refund_inspection"/>
-                        <button name="action_open_refund_case" type="object" string="Về Ticket để kiểm hàng" class="btn-primary" invisible="refund_next_step != 'inspect'"/>
+                        <button name="action_open_refund_case" type="object" string="Về Ticket để kiểm hàng" class="btn-primary" invisible="refund_next_step != 'inspect'" groups="refund_agent.group_refund_inspection"/>
+                        <button name="action_open_refund_case" type="object" string="Về Ticket" class="btn-secondary" invisible="refund_next_step != 'inspect'" groups="!refund_agent.group_refund_inspection"/>
                         <button name="action_open_refund_case" type="object" string="Về Ticket" class="btn-secondary" invisible="refund_next_step == 'inspect'"/>
                     </div>
                 </div>

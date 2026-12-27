@@ -135,7 +135,17 @@ class TestReturnFixes(TransactionCase):
         self.assertIn("còn 2 bước", receipt.refund_guide)
         self.assertIn("Đang vận chuyển", receipt.refund_guide)
         self.assertEqual(receipt.refund_guide.count("chưa ghi nhận"), 1)
+        # Kho không cập nhật được vận đơn: chỉ báo đang chờ ai, không bảo bấm.
+        guide = receipt.with_user(inspector).refund_guide
+        self.assertIn("Chờ nhân viên tiếp nhận cập nhật vận đơn.", guide)
+        self.assertNotIn("Bấm", guide)
+        self.assertEqual(receipt.with_user(inspector).refund_ship_status, "transit")
+        intake = self._user("intake_guide_test", "refund_agent.group_refund_intake",
+                            "sales_team.group_sale_salesman_all_leads", "stock.group_stock_user")
+        self.assertIn("Bấm nút Mô phỏng", receipt.with_user(intake).refund_guide)
         case.sudo().write({"return_method": False, "shipping_status": False})
         self.env.invalidate_all()
+        self.assertIn("Chờ kho nhận hàng.", receipt.with_user(intake).refund_guide)
+        self.assertIn("Bấm Xác nhận nhận hàng", receipt.with_user(inspector).refund_guide)
         self._receive(case, inspector)
         self.assertEqual(case.state, "received")

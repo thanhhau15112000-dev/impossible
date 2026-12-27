@@ -7,6 +7,13 @@ from odoo.exceptions import UserError
 # Chỉ bước nhận hàng của Ticket mang dấu này; RPC không truyền được một object.
 _RECEIPT = object()
 
+# Bước cần vai trò riêng; người khác đọc phiếu chỉ cần biết đang chờ ai.
+_WAITING = {
+    "shipping": ("refund_agent.group_refund_intake", "Chờ nhân viên tiếp nhận cập nhật vận đơn."),
+    "receive": ("refund_agent.group_refund_inspection", "Chờ kho nhận hàng."),
+    "inspect": ("refund_agent.group_refund_inspection", "Chờ kho kiểm hàng."),
+}
+
 
 class ReturnProduct(models.Model):
     _inherit = "product.product"
@@ -146,6 +153,7 @@ class ReturnReceipt(models.Model):
     refund_guide = fields.Html(compute="_refund_guide")
     refund_next_step = fields.Char(compute="_refund_guide")
     refund_ship_mode = fields.Char(compute="_refund_guide")
+    refund_ship_status = fields.Char(compute="_refund_guide")
 
     def _action_done(self):
         # Nhận thẳng trên phiếu sẽ bỏ qua đối chiếu sê-ri và làm Ticket lệch với kho.
@@ -155,27 +163,35 @@ class ReturnReceipt(models.Model):
         return super()._action_done()
 
     @api.depends("state")
+    @api.depends_context("uid")
     def _refund_guide(self):
         cases = self.env["refund.case"]
         for picking in self:
             # Nhân viên kho không có quyền Ticket vẫn mở được phiếu như bình thường.
             case = cases.has_access("read") and cases.search([("return_picking_id", "=", picking.id)], limit=1)
             picking.refund_case_id = case or False
-            picking.refund_guide = picking.refund_next_step = picking.refund_ship_mode = False
+            picking.refund_guide = picking.refund_next_step = False
+            picking.refund_ship_mode = picking.refund_ship_status = False
             if not case:
                 continue
             # Chỉ lấy tên bước; quyền xem Ticket đã kiểm ở trên.
             step = picking.refund_next_step = case.sudo()._next_step()
             if step == "shipping":
                 picking.refund_ship_mode = case.sudo().shipping_mode
+                picking.refund_ship_status = case.sudo().shipping_status
             picking.refund_guide = picking._refund_guide_html(case, step)
 
     def _refund_guide_html(self, case, step):
         """Việc đã xong, việc còn lại và thao tác cần làm ngay trên phiếu nhập trả."""
+        group, waiting = _WAITING.get(step, (None, None))
+        if not group or self.env.user.has_group(group):
+            waiting = None
         if any(case.line_ids.mapped("received_qty")):
             count = sum(case.line_ids.mapped("received_qty"))
             hint = case.sudo()._next_hint()
             todo = Markup(" Tiếp theo: %s") % (hint[0].lower() + hint[1:]) if hint else ""
+            if waiting:
+                todo = Markup(" %s") % waiting
             return Markup('<div class="fw-bold">✓ Đã nhận %s sản phẩm.%s</div>') % (count, todo)
         parts = []
         if case.return_method == "ghn":
@@ -190,13 +206,13 @@ class ReturnReceipt(models.Model):
             Markup('<li class="%s">%s %s. %s</li>') % (
                 "text-success" if done else "", "✓" if done else "○", number, label)
             for number, (done, label) in enumerate(parts, 1))
-        sync = "Cập nhật từ GHN" if case.sudo().shipping_mode == "sandbox" else "Mô phỏng bước tiếp"
+        sync = "Cập nhật từ GHN" if case.sudo().shipping_mode == "sandbox" else "nút Mô phỏng"
         action = {"shipping": f"Bấm {sync} cho đến khi bước 1 có dấu ✓.",
                   "receive": "Bấm Xác nhận nhận hàng rồi nhập số sê-ri trên hàng."}.get(step) or case.sudo()._next_hint()
         note = Markup('<div class="text-muted">Phiếu kho đã Done nhưng Ticket chưa ghi nhận hàng.</div>') if self.state == "done" else ""
-        return Markup('<div class="fw-bold">Chưa nhận xong: còn %s bước</div><ul class="list-unstyled mb-1">%s</ul>'
-                      '<div><b>Việc cần làm:</b> %s</div>%s') % (
-            sum(not done for done, _ in parts), rows, action or "", note)
+        todo = Markup("<div>%s</div>") % waiting if waiting else Markup("<div><b>Việc cần làm:</b> %s</div>") % (action or "")
+        return Markup('<div class="fw-bold">Chưa nhận xong: còn %s bước</div><ul class="list-unstyled mb-1">%s</ul>%s%s') % (
+            sum(not done for done, _ in parts), rows, todo, note)
 
     def action_receive_refund(self):
         self.ensure_one()
