@@ -1,5 +1,7 @@
 # Tích hợp agent với Odoo
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Agent và công cụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/integration.md).
+
 Tài liệu này mô tả cách agent nằm trong module Odoo `refund_agent`, cách agent đọc dữ liệu, gọi mô hình AI và ghi kết quả mà không vượt quyền của người đang dùng. Sơ đồ thành phần và sơ đồ tuần tự nằm ở [Kiến trúc](architecture.md).
 
 Khách có thể mua hàng qua website bán hàng của cửa hàng hoặc tại quầy. Cả hai kênh đều do Odoo quản lý: đơn online là đơn bán hàng (`sale.order`) khách xem được trên cổng khách hàng (portal), đơn tại quầy là đơn POS (`pos.order`). Vì vậy, khi tài liệu nói "website", đó là trang web và cổng khách hàng chạy trên Odoo, không phải một hệ thống riêng.

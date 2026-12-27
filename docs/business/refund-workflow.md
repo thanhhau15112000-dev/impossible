@@ -1,5 +1,7 @@
 # Quy trình xử lý yêu cầu sau bán hàng
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md).
+
 Tài liệu này mô tả cách cửa hàng xử lý một yêu cầu của khách sau khi đã mua hàng, từ lúc khách liên hệ cho đến khi khách nhận được tiền, nhận được sản phẩm đổi hoặc được hướng dẫn bảo hành. Quy trình áp dụng cho cả khách mua online và khách mua tại quầy. Toàn bộ dữ liệu đơn hàng, hóa đơn và kho nằm trên Odoo 19 Community.
 
 Người dùng chính của hệ thống là nhân viên cửa hàng. Agent giúp nhân viên tìm đơn, đọc chính sách và tính sẵn số tiền hoàn. Quyết định cuối cùng về tiền do code Python thực hiện theo [Chính sách đổi trả](chinh-sach-doi-tra.md), hoặc do người có thẩm quyền duyệt. Mô hình AI chỉ dùng để hiểu khách muốn gì và soạn câu trả lời.

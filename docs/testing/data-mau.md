@@ -1,5 +1,7 @@
 # Dữ liệu mô phỏng cho kiểm thử và demo
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [bộ chính sách mẫu và ca tính tay](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/sample-policies-and-cases.md).
+
 Nhóm dùng dữ liệu mô phỏng do script sinh để kiểm thử và demo. Đơn hàng, khách hàng, sản phẩm và lịch sử hoàn trong repo đều là dữ liệu mẫu. Một số kịch bản giả định được nhóm viết trước để giữ nguyên kết quả mong đợi giữa các lần sinh dữ liệu.
 
 Cửa hàng được mô phỏng bán đồ công nghệ, gồm laptop, điện thoại, máy tính bảng, màn hình, tai nghe, chuột, bàn phím, phụ kiện sạc, linh kiện máy tính và key phần mềm. Cửa hàng bán cả online lẫn tại quầy trong 120 ngày, tính đến ngày 15/12/2026.

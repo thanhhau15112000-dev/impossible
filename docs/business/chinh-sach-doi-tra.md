@@ -1,5 +1,7 @@
 # Chính sách đổi trả, hoàn tiền và bảo hành
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [bộ chính sách mẫu](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/sample-policies-and-cases.md).
+
 Đây là chính sách mô phỏng của một cửa hàng bán đồ công nghệ, vừa bán qua website vừa bán tại quầy. Nhóm soạn chính sách này để có quy định cụ thể cho việc kiểm thử và chạy demo. Cách trình bày tham khảo chính sách công khai của [FPT Shop](https://fptshop.com.vn/ho-tro/chinh-sach-doi-san-pham), [CellphoneS](https://cellphones.com.vn/quy-che-hoat-dong-ung-dung-cellphones/chinh-sach-doi-tra) và [Thế Giới Di Động](https://www.thegioididong.com/chinh-sach-bao-hanh-san-pham). Các con số như số ngày, mức phí và ngưỡng duyệt là do nhóm tự chọn, không lấy từ các cửa hàng trên.
 
 Mỗi quy định có một mã trong ngoặc, ví dụ (CS-2.1). Khi trả lời nhân viên, agent sẽ ghi kèm mã này để người đọc kiểm tra lại được. Danh sách mã đầy đủ nằm trong file `data/mau/policy.csv`.

@@ -1,5 +1,7 @@
 # Tóm tắt kỹ thuật
 
+> Tài liệu này theo bản D3. Quy tắc tự duyệt trong bản đó không còn áp dụng, mọi khoản hoàn đều do người có quyền duyệt. Bản đang dùng: [Tổng quan](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/overview.md).
+
 ## Vấn đề
 
 Khi khách trả một sản phẩm trong đơn có nhiều món, cửa hàng cần biết ba điều: giá khách thực trả cho riêng món đó sau giảm giá, chính sách có cho trả không và phải kiểm tra gì, và tiền đã thực sự đến tay khách chưa. Ba thông tin này nằm ở ba nơi khác nhau là đơn hàng, quầy hoặc kho, và kế toán. Vì vậy nhân viên phải hỏi qua lại nhiều bộ phận mỗi khi khách hỏi tiến độ.

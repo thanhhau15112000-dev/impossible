@@ -1,4 +1,7 @@
 # Feasibility & POC
+
+> Tài liệu này theo bản D3 và chưa được cập nhật. Bản đang dùng: [Kiến trúc](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/architecture.md).
+
 POC dùng dữ liệu do nhóm sinh để kiểm tra khả năng kỹ thuật. Bảng phân biệt kết quả ghi nhận trong bàn giao, bằng chứng đang có và thử nghiệm chưa chạy.
 
 | # | Câu hỏi | Giả thuyết | Thí nghiệm | Bằng chứng | Kết luận |

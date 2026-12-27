@@ -1,5 +1,7 @@
 # Đọc hóa đơn (OCR) → tự điền form refund
 
+> Tài liệu này theo bản D3 và chưa được cập nhật. Quét hóa đơn hiện thuộc phạm vi MVP, làm ở Sprint 3. Bản đang dùng: [Kiến trúc](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/architecture.md).
+
 ## 1. Mục tiêu
 Khách/nhân viên upload ảnh hóa đơn → hệ thống trích trường → điền sẵn form refund → người dùng kiểm và xác nhận. Dữ liệu OCR **chỉ để tìm đơn**, giá trị cuối luôn lấy từ bản ghi Odoo.
 
