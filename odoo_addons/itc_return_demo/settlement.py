@@ -5,6 +5,8 @@ from odoo.addons.refund_agent.services import read_order_snapshot
 from odoo.addons.refund_agent.services.settlement import SettlementState
 from odoo.addons.gocsetup_demo.seed_data import _get_or_open_pos_session
 
+DEMO_DATABASE = "gocsetup_demo"
+
 
 class Settlement(models.Model):
     _inherit = "refund.case"
@@ -78,7 +80,7 @@ class Settlement(models.Model):
 
     def _demo_lock(self, state, role=None):
         self.ensure_one()
-        if self.env.cr.dbname != "gocsetup_demo":
+        if self.env.cr.dbname != DEMO_DATABASE:
             raise UserError("Chức năng mô phỏng chỉ dùng trong gocsetup_demo.")
         self.check_access("read")
         if role and not self.env.user.has_group("refund_agent.group_refund_" + role):
@@ -86,9 +88,10 @@ class Settlement(models.Model):
         self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [self.id])
         self.invalidate_recordset()
         row = self.current_assessment_id
+        # Người duyệt, người chi không có quyền kho nên đọc phiếu nhận bằng quyền nội bộ.
         if (self.state != state or self.company_id != self.env.company or self.cancel_hold != "none"
                 or not row or row.case_version != self.version or row.case_id != self.id
-                or self.return_picking_id.state != "done" or any(x.received_qty != x.requested_qty for x in self.line_ids)):
+                or self.return_picking_id.sudo().state != "done" or any(x.received_qty != x.requested_qty for x in self.line_ids)):
             raise UserError("Ticket đã thay đổi hoặc chưa hoàn tất kiểm hàng.")
         return row.sudo()
 
@@ -123,7 +126,7 @@ class Settlement(models.Model):
         row = self._demo_lock("waiting_approval", "approval")
         if row != self.demo_confirmed_id:
             raise UserError("Chưa có xác nhận cho đúng phương án.")
-        if row.evidence["settlement"]["approver"] == "manager" and not self.env.user.has_group("refund_agent.group_refund_admin"):
+        if row.evidence["settlement"]["approver"] == "manager" and not self.env.user.has_group("refund_agent.group_refund_manager"):
             raise AccessError("Phương án này cần quản lý duyệt.")
         row.with_env(self.env)._attach_to_case(self, approved=True)
         self.sudo().write({"demo_approver_id": self.env.uid})
