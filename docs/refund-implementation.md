@@ -3,11 +3,11 @@
 ## Dành cho người trình diễn
 
 1. Dùng cơ sở dữ liệu thử Odoo 19. Cài hoặc nâng cấp Refund Agent. Cấp nhóm **Hoàn tiền / Quản trị** cho người thiết lập chính sách. Tài khoản đọc đơn cần quyền đối với đơn và dòng bán gốc.
-2. Vào **Trả hàng và hoàn tiền → Nhập mẫu**. Nhập mã `GOCSETUP-V1`, dán toàn bộ [file mẫu](design/sample-policies.json) rồi chọn **Tạo bản nháp**. Kiểm tra 26 điều khoản, công ty, ngày áp dụng, kênh bán, sản phẩm và danh mục trước khi duyệt. Mẫu nhập luôn bắt đầu ở nháp dù dữ liệu nguồn ghi đã duyệt.
+2. Vào **Trả hàng và hoàn tiền → Cấu hình → Nhập mẫu**. Nhập mã `GOCSETUP-V1`, dán toàn bộ [file mẫu](design/sample-policies.json) rồi chọn **Tạo bản nháp**. Kiểm tra 26 điều khoản, công ty, ngày áp dụng, kênh bán, sản phẩm và danh mục trước khi duyệt. Mẫu nhập luôn bắt đầu ở nháp dù dữ liệu nguồn ghi đã duyệt.
 3. Ở thẻ Tham số, chỉnh số ngày, tỷ lệ phí, voucher, thời hạn bằng chứng và tách người duyệt với người chi. Các tham số bổ sung như hạn mức, phương thức và tần suất hiện nhập dưới dạng JSON. Nếu thay đổi tham số, cập nhật cả lời văn điều khoản trước khi duyệt.
-4. Sao chép bản để tạo phiên bản tiếp theo, đặt số phiên bản mới và khoảng hiệu lực không trùng. Ngày bắt đầu được tính, mốc kết thúc bị loại trừ. Bản đã duyệt chỉ có thể ngừng, đơn trước thời điểm ngừng vẫn tra được. Nếu cần chuyển ngay, ngừng bản cũ rồi đặt mốc bắt đầu bản mới bằng thời điểm ngừng.
+4. Chọn **Tạo phiên bản kế tiếp**. Hệ thống tăng số phiên bản, liên kết bản trước và cảnh báo nếu có khoảng trống. Khi duyệt, hệ thống chặn trùng thời gian trên cùng phạm vi. Ngày bắt đầu được tính, mốc kết thúc bị loại trừ. Bản đã duyệt chỉ có thể ngừng, đơn trước thời điểm ngừng vẫn tra được. Nếu cần chuyển ngay, ngừng bản cũ rồi đặt mốc bắt đầu bản mới bằng thời điểm ngừng.
 5. Theo quyết định #24, chọn công ty TechMart trên cùng Odoo rồi nhập `TECHMART-V1` (10 điều khoản, hạn hoàn 15 ngày). Dùng đơn thuộc đúng công ty. Hai mẫu giữ chung ngày hiệu lực. Khi một dòng bán khớp nhiều bản trong cùng công ty, dừng và báo quản lý.
-6. Mở **Lịch sử đánh giá** bằng tài khoản tiếp nhận, kiểm định, duyệt hoặc chi. Dữ liệu xuất hiện khi dịch vụ Ticket gọi đánh giá. Cài mới chưa có Ticket nên danh sách trống. Bài thử Odoo tạo hai đánh giá và tự hoàn tác sau khi kiểm tra.
+6. Mở **Cấu hình → Lịch sử đánh giá** bằng tài khoản tiếp nhận, kiểm định, duyệt hoặc chi. Dữ liệu xuất hiện khi dịch vụ Ticket gọi đánh giá. Cài mới chưa có Ticket nên danh sách trống. Bài thử Odoo tạo hai đánh giá và tự hoàn tác sau khi kiểm tra.
 
 ## Ghép giao diện Ticket với tra cứu, kiểm hàng và thực thu
 
@@ -24,9 +24,10 @@ Khi ghép vào `staging`, giữ các phần đã có của từng nhánh. Hai t�
 Sau khi ghép, nâng cấp Refund Agent và thử một đơn POS đã giao, thu đủ 400.000đ, hàng lỗi còn hạn hoàn.
 
 1. Nhân viên tiếp nhận có quyền POS tra đơn và lập Ticket. Khi chưa xác minh, tên khách phải được che.
-2. Ghi căn cứ, người và thời điểm xác minh. Chuyển qua Đã xác minh, Chờ nhận hàng trả. Kho xác nhận lỗi, thực nhận và đủ điều kiện đều là 1, chuyển Đã kiểm hàng. Với đơn Sales đã có phiếu nhập trả, gắn đúng dòng kho của Ticket để tránh tính trùng.
-3. Mở thẻ **Tính tiền hoàn**. Nhân viên tiếp nhận tính lần đầu được 400.000đ, trình Trưởng ca. Thêm 200.000đ bồi thường với lý do giao trễ và tính lại. Tiền hàng vẫn là 400.000đ, tổng nhận 600.000đ, trình Quản lý. Xem cả hai lần tính trong lịch sử.
-4. Khi khách đang xin hủy hoặc phương án đã được duyệt, chặn sửa bồi thường và tính lại. Thiếu nguồn H05 thì báo thiếu dữ liệu, không tự lấy giá bán làm tiền thực thu.
+2. Ghi căn cứ, người và thời điểm xác minh. Chuyển qua Đã xác minh, Chờ nhận hàng trả. Kho bấm **Nhận hàng trả** để chuyển sang **Đã nhận hàng**, sau đó **Kiểm hàng** và ghi kết luận lỗi, thực nhận và đủ điều kiện đều là 1. Kiểm tra trạng thái **Đã kiểm hàng**. Với đơn Sales đã có phiếu nhập trả, gắn đúng dòng kho của Ticket để tránh tính trùng.
+3. Nhân viên tiếp nhận bấm **Tính tiền hoàn** trên Ticket, xem kết quả 400.000đ và cấp duyệt Trưởng ca. Phương án đủ dữ liệu chuyển sang **Chờ khách xác nhận**.
+4. Trên một Ticket thử tương đương ở bước **Đã kiểm hàng**, vào **Bồi thường và lịch sử**, thêm 200.000đ với lý do giao trễ rồi lưu và tính. Tiền hàng vẫn là 400.000đ, tổng nhận 600.000đ, trình Quản lý. Mở **Lịch sử đánh giá** để xem căn cứ. Khi cần sửa phương án đã gửi khách, phải đưa về bước kiểm hàng kèm lý do theo T04 trước khi nhập lại. Ticket nhiều dòng tính chung theo D04, chặn nhập bồi thường khi chưa có cách phân bổ.
+5. Khi khách đang xin hủy hoặc phương án đã được duyệt, chặn sửa bồi thường và tính lại. Thiếu nguồn H05 thì báo thiếu dữ liệu, không tự lấy giá bán làm tiền thực thu.
 
 ## Đầu vào và kết quả để ghép với nhóm
 

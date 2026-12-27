@@ -26,6 +26,17 @@ class RefundPolicy(models.Model):
     company_id = fields.Many2one("res.company", required=True, default=lambda s: s.env.company)
     code = fields.Char(required=True)
     version = fields.Char(required=True, copy=False)
+    previous_policy_id = fields.Many2one(
+        "refund.policy",
+        string="Phiên bản trước",
+        ondelete="restrict",
+        check_company=True,
+        copy=False,
+    )
+    gap_warning = fields.Char(
+        string="Cảnh báo khoảng trống",
+        compute="_compute_gap_warning",
+    )
     state = fields.Selection(
         [("draft", "Nháp"), ("approved", "Đã duyệt"), ("stopped", "Đã ngừng")],
         default="draft",
@@ -67,10 +78,114 @@ class RefundPolicy(models.Model):
     clauses = fields.One2many("refund.policy.clause", "policy_id", copy=True)
     _check_company_auto = True
 
+    def _effective_end(self):
+        self.ensure_one()
+        return min(filter(None, (self.effective_to, self.stopped_at)), default=None)
+
+    @api.depends("previous_policy_id", "effective_from", "previous_policy_id.effective_to", "previous_policy_id.stopped_at")
+    def _compute_gap_warning(self):
+        for rec in self:
+            warning = False
+            prev = rec.previous_policy_id
+            if prev and rec.effective_from:
+                prev_end = prev._effective_end()
+                if prev_end and rec.effective_from > prev_end:
+                    warning = (
+                        f"Đang hở khoảng trống hiệu lực từ {prev_end} đến {rec.effective_from} "
+                        f"so với phiên bản {prev.version}."
+                    )
+            rec.gap_warning = warning
+
+    @api.model
+    def _next_version(self, company_id, code):
+        existing = self.search([("company_id", "=", company_id), ("code", "=", code)])
+        nums = [int(v) for v in existing.mapped("version") if v and v.isdigit()]
+        return str(max(nums, default=0) + 1)
+
+    @api.constrains("version")
+    def _check_version_format(self):
+        for rec in self:
+            if not rec.version or not rec.version.isascii() or not rec.version.isdecimal() or rec.version.startswith("0"):
+                raise UserError("Phiên bản phải là số nguyên dương (1, 2, 3...).")
+
+    @api.constrains("previous_policy_id")
+    def _check_previous_policy(self):
+        for rec in self:
+            if rec.previous_policy_id == rec:
+                raise UserError("Không thể chọn chính sách này làm phiên bản trước của chính nó.")
+
+    def _scopes_overlap(self, other):
+        self.ensure_one()
+        other.ensure_one()
+        if self.company_id != other.company_id:
+            return False
+        channel_hit = (
+            self.channel == "all" or other.channel == "all" or self.channel == other.channel
+        )
+        product_hit = (
+            not self.product_id or not other.product_id or self.product_id == other.product_id
+        )
+        category_hit = (
+            not self.category_id or not other.category_id or self.category_id == other.category_id
+        )
+        product = self.product_id or other.product_id
+        category = self.category_id or other.category_id
+        return (channel_hit and product_hit and category_hit
+                and (not product or not category or product.categ_id == category))
+
+    def _periods_overlap(self, other):
+        a_start, a_end = self.effective_from, self._effective_end()
+        b_start, b_end = other.effective_from, other._effective_end()
+        return (a_end is None or b_start < a_end) and (b_end is None or a_start < b_end)
+
+    def copy_data(self, default=None):
+        default = dict(default or {})
+        vals_list = super().copy_data(default)
+        for rec, vals in zip(self, vals_list):
+            target_company = vals.get("company_id", rec.company_id.id)
+            target_code = vals.get("code", rec.code)
+            same_series = target_company == rec.company_id.id and target_code == rec.code
+            if "version" not in default:
+                vals["version"] = self._next_version(target_company, target_code)
+            if same_series and "previous_policy_id" not in default:
+                vals["previous_policy_id"] = rec.id
+            if same_series and "effective_from" not in default:
+                prev_end = rec._effective_end()
+                if prev_end:
+                    vals["effective_from"] = prev_end
+        return vals_list
+
+    def action_create_next_version(self):
+        self.ensure_one()
+        self.check_access("create")
+        if self.state not in ("approved", "stopped"):
+            raise UserError("Chỉ tạo phiên bản kế tiếp từ bản đã duyệt hoặc đã ngừng.")
+        prev_end = self._effective_end()
+        draft = self.copy(
+            {
+                "version": self._next_version(self.company_id.id, self.code),
+                "previous_policy_id": self.id,
+                "effective_from": prev_end or fields.Datetime.now(),
+                "effective_to": False,
+            }
+        )
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": self._name,
+            "res_id": draft.id,
+            "view_mode": "form",
+            "target": "current",
+        }
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
             vals.update(state="draft", approved_by=False, stopped_at=False)
+            if not vals.get("version"):
+                company_id = vals.get("company_id") or self.env.company.id
+                code = vals.get("code")
+                if code:
+                    vals["version"] = self._next_version(company_id, code)
         return super().create(vals_list)
 
     def _lock_draft(self):
@@ -97,10 +212,34 @@ class RefundPolicy(models.Model):
     def action_approve(self):
         self.ensure_one()
         self._lock_draft()
+        if self.product_id and self.category_id and self.product_id.categ_id != self.category_id:
+            raise UserError("Sản phẩm không thuộc danh mục đã chọn.")
+        if self.previous_policy_id:
+            prev = self.previous_policy_id
+            if prev.state not in ("approved", "stopped"):
+                raise UserError("Phiên bản trước phải ở trạng thái Đã duyệt hoặc Đã ngừng.")
+            if prev.code == self.code and int(self.version) <= int(prev.version):
+                raise UserError(
+                    f"Số phiên bản mới ({self.version}) phải lớn hơn phiên bản trước ({prev.version})."
+                )
         try:
             validate_policy(self._snapshot())
         except (ValidationError, ValueError, TypeError, AttributeError) as exc:
             raise UserError(str(exc)) from exc
+        others = self.search(
+            [
+                ("id", "!=", self.id),
+                ("company_id", "=", self.company_id.id),
+                ("state", "in", ["approved", "stopped"]),
+            ]
+        )
+        for other in others:
+            if self._scopes_overlap(other) and self._periods_overlap(other):
+                end_label = other._effective_end() or "không giới hạn"
+                raise UserError(
+                    f"Chồng lấn thời gian và phạm vi với chính sách {other.code} "
+                    f"phiên bản {other.version} ({other.effective_from} → {end_label})."
+                )
         return super().write({"state": "approved", "approved_by": self.env.uid})
 
     def action_stop(self):

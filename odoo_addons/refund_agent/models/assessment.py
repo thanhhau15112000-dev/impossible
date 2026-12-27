@@ -107,12 +107,21 @@ class RefundAssessment(models.Model):
             details.append(f"Tổng khách nhận: {settlement.total:,}đ")
         details += list(result.warnings)
         if result.blocked_reason:
-            details.append(f"Dừng · {result.blocked_reason}")
+            messages = {
+                "inspection_mismatch": "Cần xác minh lại với khách trước khi tính tiền.",
+                "inspection": "Cần xác minh lại kết quả kiểm hàng.",
+                "unpaid": "Đơn chưa thu tiền.",
+                "expired": "Đã quá thời hạn trả hàng.",
+                "category": "Chưa xác định được nhóm sản phẩm.",
+                "delivered_qty": "Chưa rõ số lượng đã giao.",
+                "unknown_payment": "Chưa xác định được tiền đã thu.",
+            }
+            details.append(messages.get(result.blocked_reason, f"Dừng · {result.blocked_reason}"))
         if settlement.approver:
             details.append(
                 "Trình quản lý" if settlement.approver == "manager" else "Trình trưởng ca"
             )
-        if settlement.warning:
+        if settlement.warning == "frequency":
             details.append("Cảnh báo tần suất hoàn")
         # No group has public create/write access. Only server-computed amounts enter this row.
         row = self.sudo().create(
@@ -134,6 +143,49 @@ class RefundAssessment(models.Model):
             }
         )
         return self.browse(row.id)
+
+    def _combine(self, case, rows):
+        parts, notes = [], []
+        methods = None
+        total = 0
+        limits = []
+        management = False
+        blocked = False
+        for line, row in rows:
+            plan = row.sudo().evidence["settlement"]
+            amount = plan["total"] or 0
+            if row.route == "refund" and row.amount_status == "known" and amount > 0 and plan["approver"]:
+                total += amount
+                limit = row.sudo().evidence["policy"]["parameters"].get("shift_lead_max_amount_vnd")
+                if type(limit) is not int or limit < 0:
+                    raise UserError("Thiếu hạn mức duyệt của chính sách.")
+                limits.append(limit)
+                management |= plan["approver"] == "manager"
+                options = set(plan["methods"])
+                methods = options if methods is None else methods & options
+            elif row.route not in ("reject", "unpaid"):
+                blocked = True
+            parts.append({"line": line.id, "assessment": row.id, "route": row.route,
+                          "amount": amount if row.route == "refund" else 0})
+            label = dict(self._fields["route"].selection)[row.route]
+            notes.append(f"{line.return_product} · {label} · {row.amount_display}\n{row.explanation}")
+        routes = {x["route"] for x in parts}
+        route = "unpaid" if routes == {"unpaid"} else "reject" if routes == {"reject"} else "refund"
+        if blocked or (total and ("bank_transfer" not in methods or "unpaid" in routes)):
+            route = "review"
+        approver = None
+        if total and not blocked:
+            approver = "manager" if management or total > min(limits) else "shift_lead"
+        values = {
+            "company_id": case.company_id.id, "case_id": case.id, "case_name": case.name,
+            "case_version": case.version, "evaluated_at": fields.Datetime.now(), "route": route,
+            "amount_status": "unknown" if route == "review" else "known",
+            "amount_display": "—" if route == "review" else f"{total:,}đ",
+            "explanation": "\n".join(notes),
+            "evidence": {"parts": parts, "settlement": {"total": total, "methods": sorted(methods or []),
+                                                       "approver": approver}},
+        }
+        return self.browse(self.sudo().create(values).id)
 
     def _attach_to_case(self, case, *, approved=False):
         """Called from H04/T07 only after locking and checking authority on refund.case."""

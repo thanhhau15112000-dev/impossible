@@ -4,8 +4,11 @@ from datetime import UTC, datetime
 from dataclasses import replace
 
 from ..services.settlement import SettlementState
+from ..wizard import return_flow
 
+from psycopg2 import IntegrityError
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools import mute_logger
 from odoo.tests import TransactionCase, new_test_user, tagged
 from ..services import OrderLineRef, get_policy
 from ..services import (
@@ -121,6 +124,29 @@ class TestPolicy(TransactionCase):
             old.clauses.write({"summary": "changed"})
         with self.assertRaises(UserError):
             old.unlink()
+        self.assertEqual(new.previous_policy_id, old)
+        # Auto-increment version and inherit effective_from from stopped_at
+        new.action_stop()
+        action = new.action_create_next_version()
+        third = self.policy.browse(action["res_id"])
+        self.assertEqual(third.version, "3")
+        self.assertEqual(third.previous_policy_id, new)
+        self.assertEqual(third.effective_from, new.stopped_at)
+        self.assertFalse(third.gap_warning)
+        # Gap warning when start date skips ahead of previous end
+        third.effective_from = "2099-01-01 00:00:00"
+        self.assertTrue(third.gap_warning)
+        # Reject non-numeric version, duplicate version, and version <= previous
+        with self.assertRaises(UserError):
+            third.version = "abc"
+        with self.assertRaises(IntegrityError), self.env.cr.savepoint(), mute_logger("odoo.sql_db"):
+            new.copy({"version": "1"})
+        third.unlink()
+        v10 = new.copy({"version": "10", "effective_from": new.stopped_at})
+        v10.action_approve()
+        v_back = v10.copy({"version": "5", "effective_from": "2099-01-01 00:00:00"})
+        with self.assertRaises(UserError):
+            v_back.action_approve()
 
     def test_ticket_calculation_and_compensation(self) -> None:
         self.draft().action_approve()
@@ -130,17 +156,16 @@ class TestPolicy(TransactionCase):
         )
         case = self.env["refund.case"].with_user(staff).create({
             "partner_id": self.order.partner_id.id,
-            "verification_method": "invoice", "verified_at": self.order.date_order,
+            "verification_method": "invoice", "verification_ref": self.order.name, "verified_at": self.order.date_order,
             "verified_by_id": staff.id, "requested_at": self.order.date_order,
             "line_vals": {
                 "sale_line_id": self.ref.line_id, "reason_code": "damaged",
                 "requested_qty": 1, "received_qty": 1, "eligible_qty": 1,
                 "inspection_state": "inspected", "condition_code": "defect",
+                "return_seal": "intact", "inspected_at": self.order.date_order, "inspected_by_id": self.env.uid,
             },
         })
-        with self.assertRaises(UserError):
-            case.action_calculate_refund()
-        for state in ("verified", "waiting_return", "inspected"):
+        for state in ("verified", "waiting_return", "received", "inspected"):
             case.with_env(self.env)._transition_state(case.state, state)
         for amount, reason in ((-1, "Sai"), (100, "  ")):
             with self.assertRaises(ValidationError):
@@ -153,39 +178,41 @@ class TestPolicy(TransactionCase):
             date, date, (line,), (PaymentEvidence("p1", 400000, "known", 400000, True, self.ref),),
             400000, "known", (), "known", 0, 0,
         )
-        with patch.object(type(case), "_assessment_order", return_value=order) as read:
-            case.action_calculate_refund()
-            read.assert_called_once_with(self.ref)
+        with patch.object(return_flow, "read_order_snapshot", return_value=order) as read:
+            case.action_flow()
+            read.assert_called_once()
+            self.assertEqual(read.call_args.args[1:], ("sales", self.order.id))
             first = case.current_assessment_id
+            self.assertEqual(case.state, "waiting_confirm")
+            case.sudo()._transition_state("waiting_confirm", "inspected", reason="Bổ sung bồi thường")
             self.assertEqual(case.assessment_amount, "400,000đ")
             case.sudo().write({"cancel_hold": "requested", "cancel_version": case.version})
             with self.assertRaises(UserError):
                 case.write({"extra_refund": 200000, "extra_refund_reason": "Giao trễ"})
             with self.assertRaises(UserError):
-                case.action_calculate_refund()
+                case.action_flow()
             self.assertEqual(case.current_assessment_id, first)
             case.sudo().write({"cancel_hold": "none", "cancel_version": 0})
             case.write({"extra_refund": 200000, "extra_refund_reason": "Giao trễ"})
             self.assertFalse(case.current_assessment_id)
-            case.action_calculate_refund()
+            case.action_flow()
             self.assertIn("Tổng khách nhận: 600,000đ", case.assessment_details)
             self.assertIn("Giao trễ", case.assessment_details)
             self.assertEqual(case.current_assessment_id.compensation_display, "200,000đ")
             self.assertEqual(case.assessment_amount, "400,000đ")
-            case.action_calculate_refund()
+            case.sudo()._transition_state("waiting_confirm", "inspected", reason="Xem lại")
+            case.action_flow()
             history = case.action_assessment_history()
             rows = case.env["refund.assessment"].search(history["domain"])
             self.assertEqual(len(rows), 3)
             self.assertEqual(first, rows[-1])
             self.assertEqual(case.current_assessment_id, rows[0])
             self.assertFalse(case.approved_assessment_id)
+        case.sudo()._transition_state("waiting_confirm", "inspected", reason="Kiểm quyền")
         with self.assertRaises(AccessError):
             case.with_user(new_test_user(
                 self.env, login="only_approval", groups="base.group_user,refund_agent.group_refund_approval",
-            )).action_calculate_refund()
-        if "refund.order.source" not in self.env:
-            with self.assertRaisesRegex(UserError, "H05"):
-                case.action_calculate_refund()
+            )).action_flow()
 
     def test_assessment_history(self):
         policy = self.draft()
@@ -238,7 +265,8 @@ class TestPolicy(TransactionCase):
             "inspected_by_id": inspector.id, "inspected_at": self.order.date_order,
         })
         # H04 ghi trạng thái bằng quyền nội bộ. T04 vẫn kiểm tra từng bước.
-        case.with_env(self.env)._transition_state("waiting_return", "inspected")
+        case.with_env(self.env)._transition_state("waiting_return", "received")
+        case.with_env(self.env)._transition_state("received", "inspected")
         self.assertGreater(case.version, 1)
         ticket = TicketSnapshot(
             case.id, case.name, company, partner, case.version, ref,
@@ -253,6 +281,10 @@ class TestPolicy(TransactionCase):
             groups="sales_team.group_sale_manager,refund_agent.group_refund_intake",
         )
         ledger = self.env["refund.assessment"].with_user(staff)
+        missing = ledger._record_from_snapshots(ticket, replace(order, received_at=None))
+        self.assertEqual(missing.route, "review")
+        self.assertIn("received_at", missing.sudo().evidence["eligibility"]["missing_data"])
+        self.assertIsNone(missing.sudo().evidence["calculation"]["refund_amount"])
         first = ledger._record_from_snapshots(ticket, order)
         second = ledger._record_from_snapshots(ticket, order)
         self.assertNotEqual(first.id, second.id)
@@ -378,6 +410,20 @@ class TestPolicy(TransactionCase):
         with self.assertRaises(AccessError):
             self.policy._read_policy(ref, "defect", order.date_order.replace(tzinfo=UTC))
 
+    def test_channel_and_category_scope(self):
+        pos = self.draft()
+        pos.channel = "pos"
+        pos.action_approve()
+        self.assertIn("policy_at_purchase", self.lookup().missing_data)
+        sales = pos.copy({"channel": "sales", "product_id": self.product.id})
+        sales.action_approve()
+        self.assertEqual(self.lookup().policy_id, sales.id)
+        other = self.env["product.category"].create({"name": "Office QA"})
+        sales.copy({"product_id": False, "category_id": other.id}).action_approve()
+        same = sales.copy({"product_id": False, "category_id": self.product.categ_id.id})
+        with self.assertRaises(UserError):
+            same.action_approve()
+
     def test_scope_permissions_and_overlap(self):
         draft = self.draft()
         with self.assertRaises(AccessError):
@@ -385,6 +431,14 @@ class TestPolicy(TransactionCase):
         draft.product_id = self.env["product.product"].create({"name": "Other"})
         draft.action_approve()
         self.assertIn("policy_at_purchase", self.lookup().missing_data)
-        for version in ("2", "3"):
-            draft.copy({"version": version, "product_id": self.product.id}).action_approve()
+        v2 = draft.copy({"version": "2", "product_id": self.product.id})
+        v2.action_approve()
+        v3 = draft.copy({"version": "3", "product_id": self.product.id})
+        with self.assertRaises(UserError):
+            v3.action_approve()
+        # Defense-in-depth: if overlapping rows are forced in DB, lookup still stops.
+        self.env.cr.execute(
+            "UPDATE refund_policy SET state = 'approved' WHERE id = %s", [v3.id]
+        )
+        v3.invalidate_recordset()
         self.assertIn("ambiguous_policy", self.lookup().missing_data)

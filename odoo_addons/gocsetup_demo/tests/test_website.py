@@ -37,15 +37,13 @@ class TestGocSetUpWebsite(HttpCase):
             [("default_code", "=like", "GS-%"), ("website_published", "=", True)]
         )
         self.assertEqual(published_gs, 20)
-        # Storefront chỉ publish đúng 20 SP GocSetUp; SP01..SP40 giữ ẩn cho 300 đơn backend
-        published_total = self.env["product.template"].search_count(
-            [("website_published", "=", True)]
-        )
-        self.assertEqual(published_total, 20)
-        sp_published = self.env["product.template"].search_count(
-            [("default_code", "=like", "SP%"), ("website_published", "=", True)]
-        )
-        self.assertEqual(sp_published, 0)
+        expected = {f"GS-{i:02}" for i in range(1, 21)}
+        published = self.env["product.template"].search([("website_published", "=", True)])
+        self.assertEqual(len(published), 20)
+        self.assertEqual(set(published.mapped("default_code")), expected)
+        self.assertFalse(self.env["product.template"].with_context(active_test=False).search(
+            [("default_code", "=like", "SP%")], limit=1
+        ))
 
     def test_shop_search_and_product_detail(self):
         shop_resp = self.url_open("/shop")
@@ -61,15 +59,6 @@ class TestGocSetUpWebsite(HttpCase):
         self.assertIn("HyperWork", search_resp.text)
         self.assertNotIn("gs-card-tags-overlay", search_resp.text)
         self.assertNotIn('<span class="gs-tag">Góc Setup</span>', search_resp.text)
-
-        # SP01..SP40 vẫn còn trong backend DB và giữ tag nội bộ (không hiển thị cho khách trên /shop)
-        sp01 = self.env.ref("gocsetup_demo.product_sp01")
-        self.assertFalse(sp01.website_published)
-        sp01_tags = set(sp01.product_tag_ids.mapped("name"))
-        self.assertIn("BH 24T", sp01_tags)
-        self.assertIn("Serial", sp01_tags)
-        self.assertIn("Tài khoản", sp01_tags)
-        self.assertFalse(any(t.visible_to_customers for t in sp01.product_tag_ids))
 
         gs_mouse = self.env["product.template"].search([("default_code", "=", "GS-09")], limit=1)
         self.assertTrue(gs_mouse)
