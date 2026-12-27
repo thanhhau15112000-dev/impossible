@@ -18,7 +18,7 @@ Mục đích và phạm vi được mô tả trong [Project Brief](product-brief
 | Nhân viên tiếp nhận | Tiếp nhận | Tra đơn, xác minh khách, lập và xử lý Ticket |
 | Nhân viên kho | Kiểm định | Ghi số lượng thực nhận, serial, phụ kiện và tình trạng hàng |
 | Trưởng ca | Phê duyệt | Duyệt hoặc từ chối phương án hoàn dưới ngưỡng của cửa hàng, không có bồi thường hay ngoại lệ |
-| Quản lý nghiệp vụ | Quản lý nghiệp vụ (có trong [PR #16](https://github.com/thanhhau15112000-dev/impossible/pull/16)) | Duyệt khoản từ ngưỡng trở lên, bồi thường và ngoại lệ. Kết thúc hủy sau duyệt, gỡ giữ chi, xử lý tranh chấp |
+| Quản lý nghiệp vụ | Quản lý nghiệp vụ | Duyệt khoản từ ngưỡng trở lên, bồi thường và ngoại lệ. Kết thúc hủy sau duyệt, gỡ giữ chi, xử lý tranh chấp |
 | Người xác nhận chi, thường là kế toán | Xác nhận chi | Kiểm tra và xác nhận chứng từ chi mô phỏng, đối soát khoản chưa rõ kết quả |
 | Quản trị cửa hàng | Quản trị, Báo cáo | Nhập và duyệt chính sách, cấp quyền, xem dashboard. Quản lý cửa hàng làm được khi được cấp nhóm quyền này. Quyền cấu hình không kèm quyền duyệt hoặc chi |
 | Agent | Theo quyền người đang hỏi | Tra cứu, giải thích phép tính, điền nháp, lập phiếu nhận trả sau xác nhận. Không duyệt, không chi |
@@ -49,17 +49,17 @@ Một người có thể kiêm nhiều vai trò. Cửa hàng có thể bật yê
 
 | ID | Đầu vào | Xử lý | Kết quả | UC | BR |
 |---|---|---|---|---|---|
-| FR1 | Đơn, một dòng hàng, số lượng, lý do, bằng chứng | Kiểm khách có quyền với đơn và số lượng còn được trả. Ghi ngày gửi để tính hạn. Đơn online chỉ trả được số đã giao. Chưa giao thì trang đơn hướng dẫn liên hệ cửa hàng để hủy đơn, khách vẫn gửi được yêu cầu hỗ trợ. Bấm gửi hai lần chỉ tạo một Ticket | Mỗi Ticket chỉ gồm một dòng hàng. Khách chọn hai dòng thì tạo hai Ticket. Khách nhận mã để theo dõi | UC1 | BR3, BR8, BR17, BR18 |
+| FR1 | Đơn, các dòng hàng muốn trả, số lượng và lý do của từng dòng, bằng chứng | Kiểm khách có quyền với đơn và số lượng còn được trả. Ghi ngày gửi để tính hạn. Đơn online chỉ trả được số đã giao. Chưa giao thì trang đơn hướng dẫn liên hệ cửa hàng để hủy đơn, khách vẫn gửi được yêu cầu hỗ trợ. Bấm gửi hai lần chỉ tạo một Ticket | Một Ticket gồm các dòng hàng khách chọn trong lần gửi đó, theo BR30. Khách nhận mã để theo dõi | UC1 | BR3, BR8, BR17, BR18, BR30 |
 | FR2 | Câu hỏi của nhân viên về Ticket | Agent gọi `doc_ho_so`, `tra_chinh_sach`, `tinh_de_xuat` theo quyền người hỏi. Số tiền do Python tính | Câu trả lời kèm nguồn: dòng bán, kết quả kiểm hàng, điều khoản | UC3 | BR1, BR2, BR10, BR27 |
 | FR3 | Đề xuất và phiên bản Ticket | Bỏ đề xuất nếu Ticket đã đổi phiên bản | Đề xuất được lưu theo đúng phiên bản hoặc yêu cầu tính lại | UC3 | BR6 |
 | FR4 | Ticket thiếu dữ liệu, bằng chứng hoặc chính sách | Nêu đúng phần còn thiếu, không suy ra khoản hoàn 0đ | Ticket giữ nguyên trạng thái và ghi việc cần bổ sung | UC3, UC10 | BR4, BR8 |
 | FR5 | Khách mở trang Ticket của mình | Kiểm quyền, đọc trạng thái Ticket và vận chuyển | Tiến độ xử lý phần khách được xem | UC2 | BR8 |
-| FR6 | Số thực nhận, serial, phụ kiện, tình trạng | Nhân viên kho xác nhận. Lưu riêng lời khách khai và kết quả kiểm. Chưa tìm thấy lỗi thì giữ mở để kiểm lại, không trừ phí. Kết quả kiểm khác lời khách thì nhân viên xác minh trước, chưa tính tiền hoặc phí. Nhận thiếu thì giảm số lượng Ticket còn đúng số thực nhận, tính lại và xin khách xác nhận. Phần chưa nhận tách sang Ticket mới liên kết và vẫn được giữ | Biên bản kiểm hàng để xét điều kiện và tính tiền. Mỗi lần kiểm lưu một bản | UC4 | BR6, BR8, BR19, BR21 |
-| FR7 | Phương án khách đã xác nhận | Kiểm cấp duyệt theo BR13, rồi duyệt đúng phiên bản khách đồng ý. Khách đang xin hủy thì không duyệt được. Từ chối phải ghi lý do | Ticket chuyển sang Đã phê duyệt. Khi từ chối, Ticket chỉ đóng khi cửa hàng không còn giữ hàng, hết nghĩa vụ và chưa chi. Chưa đủ thì Ticket ở nguyên bước lúc bị từ chối, có dấu đã từ chối, không duyệt lại được phương án đó và vẫn giữ số lượng | UC5 | BR3, BR6, BR7, BR11, BR13, BR24 |
-| FR8 | Ticket đã phê duyệt, phương thức hoàn | Đọc lại quyền, số dư, phiên bản, người nhận, quỹ, hạn mức tiền mặt và yêu cầu hủy. Đang giữ chi thì từ chối lệnh chi. Gửi lại cùng yêu cầu thì trả kết quả cũ, cùng mã mà khác số tiền thì từ chối. Chỉ chi lại khi lần trước chắc chắn thất bại và mọi điều kiện còn hợp lệ | Một chứng từ chi mô phỏng cho mỗi đề xuất đã duyệt, tối đa một lần chi thành công. Chi thành công thì Ticket chuyển sang Đã chi hoàn. Chưa rõ kết quả thì chứng từ chờ đối soát, Ticket vẫn ở Đã phê duyệt | UC6 | BR3, BR4, BR5, BR14, BR23, BR24 |
-| FR9 | Mã đơn, mã hóa đơn hoặc số điện thoại | Tìm đơn Sales và POS trong quyền. Nhiều kết quả thì cho chọn. Chưa xác minh thì che dữ liệu riêng | Đơn được chọn và Ticket lập từ dòng hàng | UC7 | BR3, BR8, BR18 |
+| FR6 | Số thực nhận, serial, phụ kiện, tình trạng | Nhân viên kho xác nhận đã nhận hàng, sau đó ghi kết quả kiểm của từng dòng. Lưu riêng lời khách khai và kết quả kiểm. Chưa tìm thấy lỗi thì giữ mở để kiểm lại, không trừ phí. Kết quả kiểm khác lời khách thì nhân viên xác minh trước, chưa tính tiền hoặc phí. Nhận thiếu thì giảm số lượng của dòng đó còn đúng số thực nhận, tính lại và xin khách xác nhận. Phần chưa nhận tách sang Ticket mới liên kết và vẫn được giữ | Ticket sang Đã nhận hàng khi kho xác nhận thực nhận, sang Đã kiểm hàng khi mọi dòng có kết quả. Kiểm lại thì quay về Đã nhận hàng, phải ghi lý do. Mỗi lần kiểm lưu một biên bản để xét điều kiện và tính tiền | UC4 | BR6, BR8, BR19, BR21, BR30 |
+| FR7 | Phương án khách đã xác nhận | Kiểm cấp duyệt theo BR13, rồi duyệt đúng phiên bản khách đồng ý, một lần cho cả Ticket. Khách đang xin hủy thì không duyệt được. Từ chối phải ghi lý do | Ticket chuyển sang Chờ hoàn tiền. Khi từ chối, Ticket chỉ đóng khi cửa hàng không còn giữ hàng, hết nghĩa vụ và chưa chi. Chưa đủ thì Ticket ở nguyên bước lúc bị từ chối, có dấu đã từ chối, không duyệt lại được phương án đó và vẫn giữ số lượng | UC5 | BR3, BR6, BR7, BR11, BR13, BR24 |
+| FR8 | Ticket đang Chờ hoàn tiền, phương thức hoàn | Đọc lại quyền, số dư, phiên bản, người nhận, quỹ, hạn mức tiền mặt và yêu cầu hủy. Đang giữ chi thì từ chối lệnh chi. Gửi lại cùng yêu cầu thì trả kết quả cũ, cùng mã mà khác số tiền thì từ chối. Chỉ chi lại khi lần trước chắc chắn thất bại và mọi điều kiện còn hợp lệ | Một chứng từ chi mô phỏng cho mỗi đề xuất đã duyệt, tối đa một lần chi thành công. Chi thành công thì Ticket chuyển sang Đã hoàn tiền. Chưa rõ kết quả thì chứng từ chờ đối soát, Ticket vẫn ở Chờ hoàn tiền | UC6 | BR3, BR4, BR5, BR14, BR23, BR24 |
+| FR9 | Mã đơn, mã hóa đơn hoặc số điện thoại | Tìm đơn Sales và POS trong quyền. Nhiều kết quả thì cho chọn. Chưa xác minh thì che dữ liệu riêng | Đơn được chọn và Ticket lập từ các dòng hàng đã chọn | UC7 | BR3, BR8, BR18, BR30 |
 | FR10 | Đơn, dòng hàng và lý do | Tìm phiên bản chính sách có hiệu lực lúc mua | Điều khoản áp dụng, hoặc báo thiếu căn cứ | UC8 | BR8 |
-| FR11 | Phương án hoàn đã tính | Gửi khách xem số tiền, khoản trừ, căn cứ và phương thức. Khách đồng ý hoặc từ chối trên portal. Khách không có tài khoản thì xác nhận theo BR28. Khách phản đối khoản trừ thì dừng trừ, đưa căn cứ và xin xác nhận lại. Gửi tin thành công chưa phải là khách đồng ý | Xác nhận của khách gắn với phiên bản phương án | UC9 | BR6, BR16, BR28 |
+| FR11 | Phương án hoàn đã tính | Gửi khách xem số tiền, khoản trừ, căn cứ và phương thức. Khách đồng ý, yêu cầu xem xét lại hoặc nhận lại toàn bộ hàng của Ticket trên portal. Khách không có tài khoản thì xác nhận theo BR28. Khách phản đối khoản trừ thì dừng trừ, đưa căn cứ và xin xác nhận lại. Gửi tin thành công chưa phải là khách đồng ý | Xác nhận của khách gắn với phiên bản phương án, áp dụng cho cả Ticket. Khách nhận lại toàn bộ hàng thì không lập chứng từ chi, nhân viên tiếp nhận chọn cách trả hàng và người có quyền duyệt đóng Ticket | UC9 | BR6, BR16, BR28, BR30 |
 | FR12 | Yêu cầu của khách, chính sách, kết quả đối chiếu | Hệ thống đề xuất hướng xử lý. Hàng lỗi nhà sản xuất hết hạn hoàn thì xét đổi trước, hết hạn đổi mới xét bảo hành, hết bảo hành thì gợi ý báo giá sửa. Giao sai và không đúng mô tả theo BR29. Nhiều hướng cùng hợp lệ thì khách chọn. Tranh chấp hoặc chưa có quy định thì chuyển nhân viên | Một trong năm hướng ở UC10, kèm lý do và điều khoản | UC10 | BR8, BR17, BR20, BR21, BR29 |
 | FR13 | Ảnh hóa đơn | Đọc mã đơn từ ảnh rồi tra trong Odoo. Ảnh mờ hoặc lỗi thì cho nhập tay | Mã đơn điền sẵn để người dùng kiểm tra | UC11 | BR9 |
 | FR14 | Ticket đổi hàng hoặc bảo hành | Ghi bên nhận, ngày nhận và xác nhận bàn giao. Hết mẫu để đổi thì đổi mẫu tương đương hoặc Quản lý nghiệp vụ xét hoàn. Sửa bảo hành quá hạn của cửa hàng thì đổi sản phẩm tương đương. Rách tem hoặc lỗi người dùng thì không bảo hành miễn phí. Sửa có phí thì báo giá và chờ khách đồng ý trước khi sửa. Đổi hướng thì giữ lịch sử, không vừa đổi vừa hoàn cho cùng một chiếc | Ticket đóng khi hết nghĩa vụ về hàng và tiền. Chưa có bên nhận thì để mở | UC10 | BR11, BR20 |
@@ -67,8 +67,8 @@ Một người có thể kiêm nhiều vai trò. Cửa hàng có thể bật yê
 | FR16 | Tham số chính sách, thời gian hiệu lực, phạm vi áp dụng | Người có quyền Quản trị nhập và duyệt. Bản đã duyệt thì khóa sửa, thay đổi thì tạo phiên bản mới. Ngừng một bản chỉ tác động đơn mới. Chặn duyệt hai bản trùng phạm vi và thời gian trong cùng công ty | Phiên bản chính sách có hiệu lực | UC8 | BR8 |
 | FR17 | Ticket đã xác minh, chuyển sang Chờ nhận hàng trả | Kiểm số lượng còn được trả và serial, giữ chúng trong cùng giao dịch. Hai yêu cầu cùng lúc cho chiếc cuối thì chỉ một yêu cầu được nhận | Số lượng và serial được giữ cho Ticket. Ticket nháp hoặc mới xác minh chưa giữ hàng. Khách gửi hợp lệ từ tài khoản portal là chủ đơn đã xác minh, nên Ticket sang Chờ nhận hàng trả và giữ hàng ngay. Yêu cầu tư vấn không giữ hàng, khi chuyển sang hoàn thì kiểm lại như tạo mới | UC1, UC7 | BR3 |
 | FR18 | Ảnh và video của khách hoặc nhân viên | Mặc định nhận 1–6 ảnh, mỗi ảnh tối đa 5 MiB, và tối đa một video 50 MiB, tổng 80 MiB. Cửa hàng chỉnh được dung lượng và thời hạn lưu | Bằng chứng gắn với Ticket. Đóng hoặc hủy xong Ticket mới bắt đầu tính hạn xóa. Mở lại, đang đối soát hoặc tranh chấp thì dừng xóa, đóng lại thì tính từ lần đóng mới nhất | UC1, UC4 | BR8, BR26 |
-| FR19 | Ticket chờ nhận hàng, cách trả hàng | Lập phiếu nhận trả trên Odoo. Nếu khách chọn GHN đến lấy thì khách xác nhận địa chỉ rồi mới tạo vận đơn. Mất phản hồi thì tra lần gửi cũ. Ghi phí từng chiều và bên chịu phí, không tự trừ vào tiền hoàn | Một phiếu nhận trả, mã vận đơn nếu có. Kho vẫn phải xác nhận thực nhận. Lấy hụt, giao trễ, hư hỏng hoặc mất hàng thì mở việc xác minh với GHN, không tự quy lỗi khách | UC4 | BR10, BR15, BR19 |
-| FR20 | Yêu cầu hủy của chủ đơn đã xác minh, lý do | Ghi nhận và chặn cả duyệt lẫn chi ngay. Nếu đã bắt đầu chi thì chỉ tiếp nhận và đối soát giao dịch cũ. Mỗi dòng hàng hủy riêng. Hủy một phần số lượng thì ghi rõ chiếc trả lại, tính lại ưu đãi và xin xác nhận lại. Cách xử lý theo từng thời điểm ở [bảng xin hủy](#xin-hủy-theo-thời-điểm) | Ticket ở mức Chờ xét hủy, giữ nguyên trạng thái chính và số lượng. Khách thấy "Đã nhận yêu cầu hủy", chưa báo đã hủy xong | UC13 | BR14 |
+| FR19 | Ticket chờ nhận hàng, cách trả hàng | Lập phiếu nhận trả trên Odoo. Hàng của một Ticket đi chung một vận đơn. Nếu khách chọn GHN đến lấy thì khách xác nhận địa chỉ rồi mới tạo vận đơn. Mất phản hồi thì tra lần gửi cũ. Ghi phí từng chiều và bên chịu phí, không tự trừ vào tiền hoàn | Một phiếu nhận trả, mã vận đơn nếu có. Kho vẫn phải xác nhận thực nhận. Lấy hụt, giao trễ, hư hỏng hoặc mất hàng thì mở việc xác minh với GHN, không tự quy lỗi khách | UC4 | BR10, BR15, BR19 |
+| FR20 | Yêu cầu hủy của chủ đơn đã xác minh, lý do | Ghi nhận và chặn cả duyệt lẫn chi ngay. Nếu đã bắt đầu chi thì chỉ tiếp nhận và đối soát giao dịch cũ. Hủy áp dụng cho cả Ticket. Khách chỉ muốn giảm số lượng thì ghi rõ chiếc trả lại, tính lại ưu đãi và xin xác nhận lại. Cách xử lý theo từng thời điểm ở [bảng xin hủy](#xin-hủy-theo-thời-điểm) | Ticket ở mức Chờ xét hủy, giữ nguyên trạng thái chính và số lượng. Khách thấy "Đã nhận yêu cầu hủy", chưa báo đã hủy xong | UC13 | BR14 |
 | FR21 | Khiếu nại và lý do | Chưa chi thì tính lại phương án trên Ticket cũ. Đã chi thì giữ nguyên giao dịch và tạo yêu cầu điều chỉnh phần chênh lệch | Ticket Đã mở lại hoặc yêu cầu điều chỉnh liên kết với Ticket gốc | UC13 | BR6, BR12, BR16, BR25 |
 | FR22 | Khoản bồi thường thêm và lý do | Nhân viên tiếp nhận nhập sau khi kho kiểm hàng và trước khi duyệt. Bắt buộc có lý do, không nhận số âm, không đặt mức trần. Đổi khoản này thì tính lại. Ghi riêng với tiền hoàn hàng, lấy từ quỹ riêng và luôn do Quản lý nghiệp vụ duyệt. Một trong hai khoản chưa rõ kết quả thì không chi lại cả hai | Tổng khách nhận bằng tiền hoàn cộng bồi thường. Tổng này dùng để xét cấp duyệt và hạn mức tiền mặt, không làm tăng trần hoàn hàng | UC5, UC6 | BR1, BR13 |
 | FR23 | Ticket đổi trạng thái, có phương án mới hoặc đổi số tiền, phương thức hoàn | Gửi email cho khách, nêu phương án cũ và mới khi có thay đổi. Lưu riêng trạng thái gửi và sự đồng ý | Email đã gửi. Gửi lỗi thì lưu lại, có người theo dõi và gửi lại được từ Ticket | UC9 | BR6 |
@@ -77,18 +77,19 @@ Một người có thể kiêm nhiều vai trò. Cửa hàng có thể bật yê
 
 ### Trạng thái Ticket
 
-Ticket có 11 trạng thái. Điều kiện chuyển và người được chuyển xem ở [sơ đồ trạng thái](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-rules-and-states.md#3-sơ-đồ-trạng-thái-ticket-dùng-cho-t04--vòng-đời-ticket).
+Ticket có 12 trạng thái. Điều kiện chuyển và người được chuyển xem ở [sơ đồ trạng thái](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-rules-and-states.md#3-sơ-đồ-trạng-thái-ticket-dùng-cho-t04--vòng-đời-ticket).
 
 | Mã trong code | Tên hiển thị |
 |---|---|
 | `draft` | Nháp tiếp nhận |
 | `verified` | Đã xác minh |
 | `waiting_return` | Chờ nhận hàng trả |
+| `received` | Đã nhận hàng |
 | `inspected` | Đã kiểm hàng |
 | `waiting_confirm` | Chờ khách xác nhận |
 | `waiting_approval` | Chờ phê duyệt |
-| `approved` | Đã phê duyệt |
-| `paid` | Đã chi hoàn |
+| `approved` | Chờ hoàn tiền |
+| `paid` | Đã hoàn tiền |
 | `closed` | Đã đóng |
 | `cancelled` | Đã hủy |
 | `reopened` | Đã mở lại |
@@ -113,6 +114,7 @@ Theo mục 1 của `refund-policies.md`. Khách im lặng thì giữ chặn, ghi
 | Đã giữ hàng, khách chưa gửi | Kiểm chưa có vận đơn đang chạy | Trả lại đúng số lượng và serial đã giữ |
 | Đã đặt GHN, chưa lấy | Đề nghị GHN ngừng lấy. Mất phản hồi thì tra vận đơn cũ | Chắc chắn GHN chưa lấy, không còn lệnh lấy, đã xử lý phí |
 | GHN đã lấy hoặc hàng đang về | Hỏi khả năng giao lại. Không đổi hướng được thì kho nhận, lập biên bản rồi gửi trả | Khách đã nhận lại hàng. Mất, hỏng hoặc khách không nhận thì chuyển Quản lý nghiệp vụ |
+| Kho đã nhận, chưa kiểm xong | Ghi yêu cầu hủy, chặn duyệt và chi. Kho ghi xong kết quả kiểm hàng | Không hủy thẳng từ bước này. Kiểm xong thì xử lý như dòng dưới |
 | Đã kiểm hàng, chờ khách hoặc chờ duyệt | Chặn duyệt, thu hồi liên kết xác nhận cũ | Đã trả hàng cho khách và xong phí |
 | Đã duyệt, chưa chi | Giữ chi ngay. Chưa rõ đã giao tiền mặt chưa thì kiểm quỹ và biên nhận | Quản lý nghiệp vụ kết thúc hủy, vẫn giữ lịch sử duyệt |
 | Đang chi hoặc mất phản hồi | Đối soát lần chi cũ, không chi thêm, chưa trả hàng | Chờ kết luận có bằng chứng |
@@ -153,6 +155,7 @@ Theo mục 1 của `refund-policies.md`. Khách im lặng thì giữ chặn, ghi
 | BR27 | Các tỷ lệ phí cộng lại trên cùng giá thực trả, mỗi loại thiếu tính một lần, khoản cố định cộng sau. Tổng phí làm tròn một lần đến đồng gần nhất, đúng nửa đồng thì làm tròn xuống. Giữ lại quà tặng thì trừ theo giá niêm yết lúc mua. Tổng trừ vượt giá trị hàng hoặc thiếu căn cứ thì dừng | D21b, D22, D23, C5 |
 | BR28 | Khách không có tài khoản nhận liên kết hoặc mã xác nhận qua email ghi trên đơn. Khách có mặt tại quầy thì xác minh theo BR18 rồi tự xác nhận phương án. Mất kênh gốc hoặc thiếu căn cứ thì Quản lý nghiệp vụ đối chiếu trực tiếp chứng từ mua và thanh toán, rồi ghi xác nhận của khách kèm bằng chứng vào Ticket. Nhân viên không xác nhận thay khách | D05, D26, C1, nhóm chính sách 02 |
 | BR29 | Không đúng mô tả thì xét theo điều khoản hàng không lỗi (CS-2.3, ca RC09): trong hạn hoàn và còn nguyên seal thì hoàn đủ giá thực trả, quá hạn hoàn thì từ chối, thiếu hộp thì trừ phí thiếu hộp. Tạm thời không trừ phí mở hộp. Giao sai xét cùng hàng lỗi: trong hạn hoàn thì hoàn đủ hoặc đổi, hết hạn hoàn thì xét đổi, hết hạn đổi thì xét bảo hành, hết bảo hành thì báo giá sửa | D08, D11a, D11b |
+| BR30 | Một Ticket gồm các dòng hàng khách chọn trong một lần yêu cầu trên cùng một đơn, mỗi dòng bán xuất hiện tối đa một lần. Lần sau trả tiếp thì lập Ticket mới, số lượng và tiền vẫn cộng dồn theo dòng bán gốc. Số lượng, lý do, kết quả kiểm và số tiền ghi riêng từng dòng. Trạng thái, xác nhận, duyệt, chi và hủy áp dụng cho cả Ticket. Một dòng chưa kiểm xong hoặc cần đối chiếu thì cả Ticket dừng. Dòng không đủ điều kiện được trả lại cho khách, các dòng khác tiếp tục, trừ khi ưu đãi buộc trả cả nhóm | D04, D21a |
 
 ### Tham số của hai bộ chính sách mẫu
 
@@ -185,7 +188,7 @@ Bộ TechMart chỉ ghi riêng 10 điều khoản. Thiếu điều khoản nào 
 |---|---|---|
 | 01 | Phiên bản | FR10, FR16, BR8 |
 | 02 | Danh tính | FR9, BR18 |
-| 03 | Số lượng | FR1, FR17, BR3 |
+| 03 | Số lượng | FR1, FR17, BR3, BR30 |
 | 04 | Thời hạn | FR12, BR17 |
 | 05 | Lý do và hàng đặc thù | FR12, BR20, BR29 |
 | 06 | Bằng chứng | FR18, BR26 |
@@ -228,11 +231,11 @@ Bản SRS trước cho tự duyệt hồ sơ dưới 500.000đ và quy định c
 
 ## 8. Tiêu chí nghiệm thu
 
-Dùng kịch bản demo chính và 21 ca nghiệm thu P0-01 đến P0-17, P1-01 đến P1-04. Phần hủy, giữ chi và phân quyền kiểm thêm bằng 28 ca K01–K28 trong [PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15). Danh sách ca và cách kiểm thử xem ở [Nghiệm thu và demo](../testing/test-strategy.md).
+Dùng kịch bản demo chính và 22 ca nghiệm thu P0-01 đến P0-18, P1-01 đến P1-04. Phần hủy, giữ chi và phân quyền kiểm thêm bằng 28 ca K01–K28 trong [PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15). Danh sách ca và cách kiểm thử xem ở [Nghiệm thu và demo](../testing/test-strategy.md).
 
 ## 9. Scope List
 
-Phạm vi bàn giao trong ba sprint, từ 16/12/2026 đến 31/01/2027. Cột cuối ghi việc trên Jira, sprint và người làm (S1 là Sprint 1) theo [backlog](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) ngày 25/12/2026. Kiểm thử chung, sửa lỗi và tích hợp cuối không phải tính năng nên nằm ở [Kế hoạch theo sprint](../planning/project-plan.md). Căn cứ phân mức: [Định hướng, mục Ngân sách công sức](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/design-direction.md#ngân-sách-công-sức).
+Phạm vi bàn giao trong ba sprint, từ 16/12/2026 đến 31/01/2027. Cột cuối ghi việc trên Jira, sprint và người làm (S1 là Sprint 1) theo [backlog](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) ngày 27/12/2026. Kiểm thử chung, sửa lỗi và tích hợp cuối không phải tính năng nên nằm ở [Kế hoạch theo sprint](../planning/project-plan.md). Căn cứ phân mức: [Định hướng, mục Ngân sách công sức](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/design-direction.md#ngân-sách-công-sức).
 
 - **P0 · Luồng chính** → In Scope, Priority **High**, thuộc MVP.
 - **P1 · Tích hợp trong MVP** → In Scope, Priority **Medium**, vẫn thuộc MVP. Một số việc P1 làm song song với P0, khi thiếu giờ thì ưu tiên P0.
@@ -273,7 +276,7 @@ Ba tính năng xếp **Mở rộng** dù Odoo có sẵn khung giao diện, vì d
 | Nền tảng addon và dữ liệu demo | Phân quyền theo nhóm và công ty | Người không có quyền không thấy menu; nhân viên chỉ thấy Ticket của công ty mình | In Scope | High | Có | Có sẵn | Nhóm quyền `res.groups`, quyền model, luật bản ghi `ir.rule` có sẵn; nhóm khai báo nhóm và luật cho model mới | S1 · Hậu: [ITCP-89](https://thanhtanto1208.atlassian.net/browse/ITCP-89), [ITCP-147](https://thanhtanto1208.atlassian.net/browse/ITCP-147) |
 | Nền tảng addon và dữ liệu demo | Cửa hàng mẫu GocSetUp | Addon `gocsetup_demo` có khách, sản phẩm, đơn Sales và POS, thanh toán; cài lại không tạo trùng | In Scope | High | Có | Có sẵn | Model đơn, khách, sản phẩm chuẩn; nhóm đóng gói dữ liệu mẫu vào addon | S1 · Hậu: [ITCP-90](https://thanhtanto1208.atlassian.net/browse/ITCP-90) |
 | Nền tảng addon và dữ liệu demo | Đọc dữ liệu đơn, giao nhận, thực thu | Lấy giá thực trả, mốc giao, tiền đã thu và lịch sử hoàn của từng dòng bán | In Scope | High | Có | Có sẵn | Đọc `sale.order`, `pos.order`, `account.move`, `pos.payment`, `stock.move.line`; nhóm viết lớp đọc chung | S1 · Hậu: [ITCP-202](https://thanhtanto1208.atlassian.net/browse/ITCP-202), [ITCP-93](https://thanhtanto1208.atlassian.net/browse/ITCP-93) |
-| Nền tảng addon và dữ liệu demo | Hồ sơ Ticket và lịch sử | Ticket theo từng dòng hàng, có phiên bản và lịch sử sự kiện | In Scope | High | Có | Mở rộng | Helpdesk là bản Enterprise nên tự làm `refund.case`, `refund.case.line` (dòng Ticket), `refund.event` (lịch sử); dùng chatter `mail.thread` có sẵn để theo dõi | S1 · Hậu: [ITCP-147](https://thanhtanto1208.atlassian.net/browse/ITCP-147) |
+| Nền tảng addon và dữ liệu demo | Hồ sơ Ticket và lịch sử | Ticket gồm các dòng hàng của một lần yêu cầu trên một đơn, có phiên bản và lịch sử sự kiện | In Scope | High | Có | Mở rộng | Helpdesk là bản Enterprise nên tự làm `refund.case`, `refund.case.line` (dòng Ticket), `refund.event` (lịch sử); dùng chatter `mail.thread` có sẵn để theo dõi | S1 · Hậu: [ITCP-147](https://thanhtanto1208.atlassian.net/browse/ITCP-147) |
 | Nền tảng addon và dữ liệu demo | Chống ghi lặp khi thao tác đồng thời | Hai yêu cầu cùng lúc không làm hoàn hoặc chi trùng; gửi lại không tạo bản ghi thứ hai | In Scope | High | Có | Mở rộng | Khóa dòng của PostgreSQL qua ORM, khóa theo mã yêu cầu | S2 · Tân: [ITCP-203](https://thanhtanto1208.atlassian.net/browse/ITCP-203)<br>S3 · Tân: [ITCP-167](https://thanhtanto1208.atlassian.net/browse/ITCP-167) |
 | Tiếp nhận và tra cứu Ticket | Tra cứu đơn | Tìm đơn Sales hoặc POS theo mã đơn, SĐT; nhiều kết quả thì cho chọn; chưa xác minh thì che dữ liệu riêng | In Scope | High | Có | Mở rộng | Tìm kiếm qua ORM trên đơn có sẵn; dịch vụ tra cứu và che dữ liệu do nhóm viết | S1 · Tân: [ITCP-149](https://thanhtanto1208.atlassian.net/browse/ITCP-149), [ITCP-208](https://thanhtanto1208.atlassian.net/browse/ITCP-208) |
 | Tiếp nhận và tra cứu Ticket | Danh sách và chi tiết Ticket | Nhân viên lọc Ticket theo trạng thái, người phụ trách; xem đủ thông tin trên form | In Scope | High | Có | Mở rộng | View danh sách, form, tìm kiếm chuẩn của Odoo cho model mới | S1 · Tân: [ITCP-146](https://thanhtanto1208.atlassian.net/browse/ITCP-146) |
@@ -318,16 +321,19 @@ Ba tính năng xếp **Mở rộng** dù Odoo có sẵn khung giao diện, vì d
 
 ## 10. Điểm cần cập nhật ở code và tài liệu khác
 
-So với code ở [PR #16](https://github.com/thanhhau15112000-dev/impossible/pull/16), [PR #30](https://github.com/thanhhau15112000-dev/impossible/pull/30) và tài liệu ở PR #15 ngày 25/12/2026. SRS theo chính sách và ca mẫu của Quỳnh. Bảng này ghi phần code chưa có hoặc chưa khớp.
+So với code trên nhánh `staging` ngày 27/12/2026, sau khi gộp [PR #19](https://github.com/thanhhau15112000-dev/impossible/pull/19), [#30](https://github.com/thanhhau15112000-dev/impossible/pull/30), [#31](https://github.com/thanhhau15112000-dev/impossible/pull/31) và [#38](https://github.com/thanhhau15112000-dev/impossible/pull/38), và tài liệu ở [PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15). SRS theo quy trình trên `staging`, chính sách và ca mẫu của Quỳnh. Bảng này ghi phần code chưa có hoặc chưa khớp.
 
 | Điểm | Hiện tại | Theo SRS | Nơi cập nhật |
 |---|---|---|---|
-| Kho nhận thiếu | PR #16 dừng tính tiền, chưa có thao tác tách | Tách Ticket rồi tính lại (FR6), giữ nguyên công thức | Phần nhận hàng ITCP-95 |
-| Dấu đã từ chối | Chưa có trên Ticket | Có dấu và chặn duyệt lại (FR7) | Phần duyệt ITCP-212 |
-| Khách không có tài khoản | Chưa có cách xác nhận | Liên kết hoặc mã qua email, tại quầy đối chiếu hóa đơn, mất kênh thì Quản lý đối chiếu (BR28) | Phần xác nhận ITCP-96 |
-| Hủy vì quá hạn bàn giao | Ticket chưa lưu hạn bàn giao nên PR #30 chưa phân biệt được Ticket quá hạn, nhân viên tiếp nhận vẫn hủy được | Quá hạn thì chỉ Quản lý nghiệp vụ gia hạn hoặc hủy (BR19) | Làm sau, ở phần hủy và đóng ITCP-209 |
+| Thời điểm giữ số lượng | Phép tính số còn được trả đã trừ cả Ticket ở Đã xác minh | Chỉ giữ từ Chờ nhận hàng trả (FR17) | Phần giữ số lượng ITCP-94 |
+| Khách gửi trên portal | Ticket dừng ở Đã xác minh | Sang Chờ nhận hàng trả và giữ hàng ngay (FR17) | Phần gửi yêu cầu ITCP-91 |
+| Kho nhận thiếu | Màn hình nhận hàng bắt nhận đủ số lượng từng sản phẩm, chưa có thao tác tách | Tách Ticket rồi tính lại (FR6), giữ nguyên công thức | Phần nhận hàng ITCP-95 |
+| Dấu đã từ chối | Có dấu khi khách không nhận phương án hoặc kết quả xét là từ chối. Chưa có dấu khi người duyệt từ chối ở bước Chờ phê duyệt | Có dấu và chặn duyệt lại (FR7) | Phần duyệt ITCP-212 |
+| Khách không có tài khoản | Có mã qua email để xác minh chủ đơn, nhưng xác nhận phương án vẫn phải đăng nhập portal | Liên kết hoặc mã qua email, tại quầy đối chiếu hóa đơn, mất kênh thì Quản lý đối chiếu (BR28) | Phần xác nhận ITCP-96 |
+| Hủy vì quá hạn bàn giao | Ticket chưa lưu hạn bàn giao nên chưa phân biệt được Ticket quá hạn, nhân viên tiếp nhận vẫn hủy được | Quá hạn thì chỉ Quản lý nghiệp vụ gia hạn hoặc hủy (BR19) | Phần hủy và đóng ITCP-209 |
 
-Hai điểm SRS đang ghi tạm, cần Quỳnh xác nhận:
+Ba điểm SRS đang ghi tạm, cần Quỳnh xác nhận:
 
-- **Không đúng mô tả, đã mở hộp:** SRS không trừ phí mở hộp. Quy trình nghiệp vụ chỉ xét nguyên seal khi khách đổi ý và code PR #16 cũng không trừ, nhưng ca RC09 mới có trường hợp còn nguyên seal.
-- **Giao sai sau hạn hoàn:** SRS xét đổi rồi bảo hành, theo code PR #16. Bảng voucher trong quy trình nghiệp vụ cũng xét đổi trả, bảo hành khi lỗi do cửa hàng, nhưng CS-2.2 và CS-2.4 chỉ ghi lỗi nhà sản xuất nên cần bổ sung điều khoản.
+- **Hủy một phần:** SRS ghi hủy cho cả Ticket theo quy trình nghiệp vụ trên `staging`. Mục 1 của `refund-policies.md` ở PR #15 còn ghi mỗi dòng có hồ sơ riêng, nên cần sửa theo Ticket nhiều dòng hàng.
+- **Không đúng mô tả, đã mở hộp:** SRS không trừ phí mở hộp. Quy trình nghiệp vụ chỉ xét nguyên seal khi khách đổi ý và code trên `staging` cũng không trừ, nhưng ca RC09 mới có trường hợp còn nguyên seal.
+- **Giao sai sau hạn hoàn:** SRS xét đổi rồi bảo hành, theo code trên `staging`. Bảng voucher trong quy trình nghiệp vụ cũng xét đổi trả, bảo hành khi lỗi do cửa hàng, nhưng CS-2.2 và CS-2.4 chỉ ghi lỗi nhà sản xuất nên cần bổ sung điều khoản.

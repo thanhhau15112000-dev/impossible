@@ -44,9 +44,10 @@ Sau đó thử thứ tự ngược lại: kế toán chi trước, mất phản 
 | Chi và đối soát | P0-12 | Gửi lại yêu cầu, mất phản hồi |
 | Agent | P0-13 | Không ghi ngoài quyền, biểu mẫu vẫn dùng được khi AI lỗi |
 | Lịch sử và cài đặt | P0-14 đến P0-17 | Chính sách lúc mua, nâng cấp, cài riêng và cài cùng cửa hàng mẫu |
+| Nhiều món | P0-18 | Một Ticket hai dòng hàng, một dòng không đủ điều kiện, khách không đồng ý phương án |
 | Tích hợp | P1-01 đến P1-04 | GHN và kho, ảnh và video, xác nhận của khách, bàn giao |
 
-Pytest trên `staging` đã mô tả các ca P0-01 đến P0-14 và P1-01 đến P1-04, nhưng đang bị bỏ qua vì chưa có phần nối với ứng dụng (`tests/refund_driver.py`). P0-15 đến P0-17 phải kiểm trên Odoo. Tính đến 25/12/2026, chưa ca nào trong 21 ca được ghi nhận là đạt.
+Pytest trên `staging` đã mô tả các ca P0-01 đến P0-14 và P1-01 đến P1-04, nhưng đang bị bỏ qua vì chưa có phần nối với ứng dụng (`tests/refund_driver.py`). P0-15 đến P0-18 phải kiểm trên Odoo. Tính đến 27/12/2026, tài liệu trên `staging` chưa ghi ca nào trong 22 ca là đạt.
 
 ### Ca bổ sung về hủy, giữ chi và phân quyền
 

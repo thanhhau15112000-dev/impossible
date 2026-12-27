@@ -9,11 +9,13 @@ Dự án đang ở Sprint 1 (16/12–27/12/2026). Code được gộp vào nhán
 ![AI: OpenAI / Claude](https://img.shields.io/badge/AI-OpenAI%20%2F%20Claude-30363d?style=flat&labelColor=21262d)
 ![ERP: Odoo 19 CE](https://img.shields.io/badge/ERP-Odoo%2019%20CE-30363d?style=flat&labelColor=21262d)
 
-| Phần (tính đến 25/12/2026) | Tình trạng |
+| Phần (tính đến 27/12/2026) | Tình trạng |
 |---|---|
-| Khung addon `refund_agent`, sáu nhóm quyền, cửa hàng mẫu `gocsetup_demo` với 300 đơn, model Ticket và lịch sử | Đã gộp vào `staging` ([#13](https://github.com/thanhhau15112000-dev/impossible/pull/13), [#14](https://github.com/thanhhau15112000-dev/impossible/pull/14), [#17](https://github.com/thanhhau15112000-dev/impossible/pull/17), [#18](https://github.com/thanhhau15112000-dev/impossible/pull/18)) |
-| Chính sách, điều kiện và tiền hoàn ([#16](https://github.com/thanhhau15112000-dev/impossible/pull/16)), tra cứu và lập Ticket ([#19](https://github.com/thanhhau15112000-dev/impossible/pull/19)), chuyển trạng thái ([#30](https://github.com/thanhhau15112000-dev/impossible/pull/30)), danh sách Ticket ([#31](https://github.com/thanhhau15112000-dev/impossible/pull/31)), đọc giao nhận và thực thu ([#32](https://github.com/thanhhau15112000-dev/impossible/pull/32)) | Đang chờ review |
-| Agent, portal gửi yêu cầu, phê duyệt | Sprint 2 |
+| Khung addon `refund_agent`, các nhóm quyền, cửa hàng mẫu `gocsetup_demo` với 300 đơn, model Ticket và lịch sử | Đã gộp vào `staging` ([#13](https://github.com/thanhhau15112000-dev/impossible/pull/13), [#14](https://github.com/thanhhau15112000-dev/impossible/pull/14), [#17](https://github.com/thanhhau15112000-dev/impossible/pull/17), [#18](https://github.com/thanhhau15112000-dev/impossible/pull/18)) |
+| Tra cứu và lập Ticket ([#19](https://github.com/thanhhau15112000-dev/impossible/pull/19)), chuyển trạng thái ([#30](https://github.com/thanhhau15112000-dev/impossible/pull/30)), danh sách Ticket ([#31](https://github.com/thanhhau15112000-dev/impossible/pull/31)), đọc giao nhận và thực thu ([#32](https://github.com/thanhhau15112000-dev/impossible/pull/32)) | Đã gộp vào `staging` |
+| Luồng trả hàng chạy thử từ portal đến đóng Ticket, addon `itc_return_demo` | Đã gộp vào `staging` ([#35](https://github.com/thanhhau15112000-dev/impossible/pull/35), [#37](https://github.com/thanhhau15112000-dev/impossible/pull/37), [#38](https://github.com/thanhhau15112000-dev/impossible/pull/38)) |
+| Chính sách, điều kiện và tiền hoàn | Bản đầu đã gộp cùng [#35](https://github.com/thanhhau15112000-dev/impossible/pull/35), phần cập nhật ở [#16](https://github.com/thanhhau15112000-dev/impossible/pull/16) đang chờ review |
+| Agent, hoàn thiện portal gửi yêu cầu và phê duyệt | Sprint 2 |
 | Chi mô phỏng, đối soát, GHN | Sprint 3 |
 
 Cách chạy Odoo và cài addon xem ở [README nhánh staging](https://github.com/thanhhau15112000-dev/impossible/blob/staging/README.md).

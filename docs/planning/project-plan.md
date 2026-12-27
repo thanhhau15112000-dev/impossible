@@ -1,18 +1,18 @@
 # Kế hoạch theo sprint
 
-Phân công theo [backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) ngày 25/12/2026, đã tính các điều chỉnh nhóm thống nhất ở [issue #29](https://github.com/thanhhau15112000-dev/impossible/issues/29). Mốc thời gian và mục tiêu từng sprint xem ở [timeline.md](timeline.md). Mô tả, trường hợp cần test và nghiệm thu của từng việc nằm trên Jira.
+Phân công theo [backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) ngày 27/12/2026, đã tính các điều chỉnh nhóm thống nhất ở [issue #29](https://github.com/thanhhau15112000-dev/impossible/issues/29). Mốc thời gian và mục tiêu từng sprint xem ở [timeline.md](timeline.md). Mô tả, trường hợp cần test và nghiệm thu của từng việc nằm trên Jira.
 
 ## Sprint 1 · 16/12–27/12/2026
 
-Tính đến 25/12, trong 21 việc chính có 6 việc đã xong, 10 việc đang chờ review và 5 việc đang làm.
+Tính đến 27/12, trong 21 việc chính có 12 việc đã xong, 7 việc đang chờ review và 2 việc đang làm.
 
 | Người | Việc | Hạn trên Jira |
 |---|---|---|
 | Hậu | Thống nhất dữ liệu trao đổi giữa các phần ([ITCP-148](https://thanhtanto1208.atlassian.net/browse/ITCP-148)) | 21/12, đã xong |
 | Hậu | Khung addon `refund_agent` ([ITCP-89](https://thanhtanto1208.atlassian.net/browse/ITCP-89)), cửa hàng mẫu GocSetUp ([ITCP-90](https://thanhtanto1208.atlassian.net/browse/ITCP-90)), model Ticket và lịch sử ([ITCP-147](https://thanhtanto1208.atlassian.net/browse/ITCP-147)) | 22–23/12, đã xong |
-| Hậu | Đọc dòng bán, giao hàng và tiền thực thu ([ITCP-202](https://thanhtanto1208.atlassian.net/browse/ITCP-202), [ITCP-93](https://thanhtanto1208.atlassian.net/browse/ITCP-93)) | 26–27/12 |
-| Tân | Danh sách và chi tiết Ticket ([ITCP-146](https://thanhtanto1208.atlassian.net/browse/ITCP-146)) | 26/12 |
-| Tân | Tra cứu đơn ([ITCP-149](https://thanhtanto1208.atlassian.net/browse/ITCP-149)), lập Ticket từ đơn vừa tìm ([ITCP-208](https://thanhtanto1208.atlassian.net/browse/ITCP-208)), luồng chuyển trạng thái ([ITCP-150](https://thanhtanto1208.atlassian.net/browse/ITCP-150)) | 27/12 |
+| Hậu | Đọc dòng bán, giao hàng và tiền thực thu ([ITCP-202](https://thanhtanto1208.atlassian.net/browse/ITCP-202), [ITCP-93](https://thanhtanto1208.atlassian.net/browse/ITCP-93)) | 26–27/12, đã xong |
+| Tân | Danh sách và chi tiết Ticket ([ITCP-146](https://thanhtanto1208.atlassian.net/browse/ITCP-146)) | 26/12, đã xong |
+| Tân | Tra cứu đơn ([ITCP-149](https://thanhtanto1208.atlassian.net/browse/ITCP-149)), lập Ticket từ đơn vừa tìm ([ITCP-208](https://thanhtanto1208.atlassian.net/browse/ITCP-208)), luồng chuyển trạng thái ([ITCP-150](https://thanhtanto1208.atlassian.net/browse/ITCP-150)) | 27/12, đã xong |
 | Quỳnh | Đối chiếu quy tắc nghiệp vụ ([ITCP-99](https://thanhtanto1208.atlassian.net/browse/ITCP-99)), bộ chính sách mẫu và ca tính tay ([ITCP-152](https://thanhtanto1208.atlassian.net/browse/ITCP-152)) | 20/12, đã xong |
 | Quỳnh | Phiên bản chính sách ([ITCP-92](https://thanhtanto1208.atlassian.net/browse/ITCP-92)), kiểm điều kiện hoàn ([ITCP-155](https://thanhtanto1208.atlassian.net/browse/ITCP-155)) | 23/12 và 26/12 |
 | Quỳnh | Voucher và trả cả nhóm ([ITCP-97](https://thanhtanto1208.atlassian.net/browse/ITCP-97)), lưu kết quả đánh giá ([ITCP-161](https://thanhtanto1208.atlassian.net/browse/ITCP-161)), phạm vi chính sách và tách người duyệt, người chi ([ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171)) | 27/12 |
@@ -53,4 +53,4 @@ Bảng này là phân công hiện có trên Jira. Nhóm sẽ rà lại trước
 
 - Đánh giá agent ([ITCP-173](https://thanhtanto1208.atlassian.net/browse/ITCP-173), Phong, hạn 24/01/2027).
 - Dữ liệu kiểm thử còn thiếu ([ITCP-153](https://thanhtanto1208.atlassian.net/browse/ITCP-153)) và báo cáo kiểm thử trên CI ([ITCP-151](https://thanhtanto1208.atlassian.net/browse/ITCP-151)). Hai việc này Phong đang làm, hạn 25/12 và 26/12. Hướng dẫn kiểm thử 21 tình huống ([ITCP-154](https://thanhtanto1208.atlassian.net/browse/ITCP-154)) đã xong trên Jira, [PR #20](https://github.com/thanhhau15112000-dev/impossible/pull/20) còn chờ gộp.
-- Lỗi Ticket nháp chuyển thẳng được sang Đã phê duyệt ([ITCP-242](https://thanhtanto1208.atlassian.net/browse/ITCP-242)). Trên Jira chưa giao người. [PR #30](https://github.com/thanhhau15112000-dev/impossible/pull/30) đã chặn trường hợp này và đang chờ review.
+- Lỗi Ticket nháp chuyển thẳng được sang Đã phê duyệt ([ITCP-242](https://thanhtanto1208.atlassian.net/browse/ITCP-242)). Trên Jira chưa giao người. [PR #30](https://github.com/thanhhau15112000-dev/impossible/pull/30) đã chặn trường hợp này và gộp vào `staging` ngày 27/12.

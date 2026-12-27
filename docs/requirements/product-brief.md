@@ -14,10 +14,10 @@ Khi khách trả một món trong đơn có nhiều món, nhân viên cần bi�
 
 ## Mục tiêu
 
-- Mỗi yêu cầu có một hồ sơ chung, gắn với đúng dòng hàng khách muốn trả.
+- Mỗi yêu cầu có một hồ sơ chung, gắn với đúng các dòng hàng khách muốn trả trên một đơn.
 - Số tiền hoàn được tính giống nhau cho mọi hồ sơ, theo phiên bản chính sách cửa hàng đã duyệt và có hiệu lực lúc khách mua.
 - Người duyệt thấy đủ căn cứ, phép tính và cảnh báo trên một màn hình trước khi quyết định. Mọi khoản hoàn đều do người có quyền duyệt.
-- Hồ sơ (Ticket) chỉ chuyển sang "Đã chi hoàn" khi khoản chi mô phỏng được xác nhận thành công.
+- Hồ sơ (Ticket) chỉ chuyển sang "Đã hoàn tiền" khi khoản chi mô phỏng được xác nhận thành công.
 
 ## Đóng góp của chatbot
 
@@ -25,7 +25,7 @@ Agent đọc yêu cầu của khách và hiểu khách muốn gì. Sau đó agen
 
 ## Kết quả mong đợi
 
-Demo chạy trọn ca chính: khách trả con chuột 400.000đ trong đơn gồm laptop và chuột, kho kiểm hàng, khách xác nhận, người có quyền duyệt và hệ thống ghi nhận đúng một lần chi mô phỏng. Ngoài ca chính, sản phẩm được kiểm bằng 21 ca nghiệm thu. Chi tiết ở [Nghiệm thu và demo](../testing/test-strategy.md).
+Demo chạy trọn ca chính: khách trả con chuột 400.000đ trong đơn gồm laptop và chuột, kho kiểm hàng, khách xác nhận, người có quyền duyệt và hệ thống ghi nhận đúng một lần chi mô phỏng. Ngoài ca chính, sản phẩm được kiểm bằng 22 ca nghiệm thu. Chi tiết ở [Nghiệm thu và demo](../testing/test-strategy.md).
 
 ## Phạm vi
 
