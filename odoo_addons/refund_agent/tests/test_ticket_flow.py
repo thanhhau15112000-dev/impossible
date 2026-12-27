@@ -84,6 +84,7 @@ class TestTicketFlow(TransactionCase):
         for role, new_state in (
             ("intake", "verified"),
             ("intake", "waiting_return"),
+            ("inspection", "received"),
             ("inspection", "inspected"),
             ("intake", "waiting_confirm"),
             ("intake", "waiting_approval"),
@@ -102,7 +103,7 @@ class TestTicketFlow(TransactionCase):
         self._go_to("closed")
         self.assertEqual(self.case.state, "closed")
         moves = self.case.event_ids.filtered(lambda e: e.event_type == "state_changed")
-        self.assertEqual(len(moves), 8)
+        self.assertEqual(len(moves), 9)
         approved = moves.filtered(lambda e: '"new": "approved"' in e.changes)
         self.assertEqual(approved.actor_id, self.users["approval"])
         self.assertEqual(approved.version, self.case.version)
@@ -279,7 +280,7 @@ class TestTicketFlow(TransactionCase):
 
     def test_inspection_must_be_complete(self) -> None:
         """Kho chưa ghi đủ kết quả thì chưa sang Đã kiểm hàng."""
-        self._go_to("waiting_return")
+        self._go_to("received")
         for values, message in (
             ({"inspection_state": "not_inspected"}, "kết quả và tình trạng"),
             ({"condition_code": False}, "kết quả và tình trạng"),
@@ -295,9 +296,40 @@ class TestTicketFlow(TransactionCase):
                 with self.assertRaisesRegex(UserError, message):
                     self._move("inspection", "inspected")
 
+    def test_receiving_is_not_inspecting(self) -> None:
+        """D17, D18: kho mới nhận hàng thì chưa kiểm xong, chưa tính tiền được."""
+        self._go_to("waiting_return")
+        with self.assertRaisesRegex(UserError, "chuyển thẳng"):
+            self._move("inspection", "inspected")
+        self._move("inspection", "received")
+        self.case.line_id.with_user(self.users["inspection"]).received_qty = 1
+        with self.assertRaisesRegex(UserError, "kết quả và tình trạng"):
+            self._move("inspection", "inspected")
+        with self.assertRaisesRegex(UserError, "chuyển thẳng"):
+            self._move("intake", "waiting_confirm")
+        self.assertEqual(self.case.state, "received")
+
+    def test_one_uninspected_line_holds_the_whole_ticket(self) -> None:
+        """D04: Ticket hai dòng hàng, còn một dòng chưa kiểm thì cả Ticket phải chờ."""
+        second = self.sale_line.copy({"order_id": self.sale_line.order_id.id})
+        self.case = self._create(line_vals=None, line_ids=[
+            fields.Command.create({"sale_line_id": line.id, "requested_qty": 1, "reason_code": "damaged"})
+            for line in (self.sale_line, second)
+        ])
+        self._go_to("received")
+        done, waiting = self.case.line_ids.with_user(self.users["inspection"])
+        result = {"received_qty": 1, "eligible_qty": 1, "inspection_state": "inspected",
+                  "condition_code": "Hỏng nút trái"}
+        done.write(result)
+        with self.assertRaisesRegex(UserError, "kết quả và tình trạng"):
+            self._move("inspection", "inspected")
+        waiting.write(result)
+        self._move("inspection", "inspected")
+        self.assertEqual(self.case.state, "inspected")
+
     def test_fault_not_found_waits(self) -> None:
         """D11c: chưa phát hiện lỗi thì dừng ở Đã kiểm hàng, kiểm lại xong mới đi tiếp."""
-        self._go_to("waiting_return")
+        self._go_to("received")
         self._inspect(inspection_state="fault_not_reproduced")
         self._move("inspection", "inspected")
         with self.assertRaisesRegex(UserError, "chưa phát hiện lỗi"):
@@ -308,7 +340,7 @@ class TestTicketFlow(TransactionCase):
 
     def test_empty_parcel_is_inspected_with_zero(self) -> None:
         """Kiện rỗng: đã kiểm và nhận 0 món thì qua Đã kiểm hàng, không hoàn được, đóng được."""
-        self._go_to("waiting_return")
+        self._go_to("received")
         self._inspect(received_qty=0, eligible_qty=0, condition_code="Kiện rỗng")
         self._move("inspection", "inspected")
         with self.assertRaisesRegex(UserError, "Không có sản phẩm nào đủ điều kiện"):
@@ -337,7 +369,7 @@ class TestTicketFlow(TransactionCase):
 
     def test_eligible_quantity_stays_within_request(self) -> None:
         """Kho nhận dư vẫn ghi được, nhưng chỉ hoàn trong số khách yêu cầu."""
-        self._go_to("waiting_return")
+        self._go_to("received")
         self._inspect(received_qty=3)
         self._move("inspection", "inspected")
         self._inspect(received_qty=3, eligible_qty=2)

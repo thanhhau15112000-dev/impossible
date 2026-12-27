@@ -36,10 +36,10 @@ STEPS: dict[tuple[str, str], Step] = {
     ("verified", "waiting_return"): _step("intake", "inspection", bump=True),
     ("verified", "closed"): _step("intake"),
     ("verified", "cancelled"): _step("intake", reason=True),
+    # Nhận hàng chỉ ghi kho đã nhận, phải kiểm từng dòng rồi mới tính tiền (D17, D18).
     ("waiting_return", "received"): _step("inspection"),
     # Hủy vận đơn GHN thì chọn lại cách trả hàng.
     ("waiting_return", "verified"): _step("intake", bump=True),
-    ("waiting_return", "inspected"): _step("inspection", bump=True),
     ("waiting_return", "cancelled"): _step("intake", reason=True),
     ("received", "inspected"): _step("inspection", bump=True),
     # Kết quả kiểm chưa rõ, trả về kho kiểm lại.
@@ -52,9 +52,9 @@ STEPS: dict[tuple[str, str], Step] = {
     ("waiting_confirm", "waiting_confirm"): _step("intake", bump=True),
     # Sửa dữ liệu hoặc khách chưa đồng ý: quay lại tính tiền.
     # Quay lại vì khách từ chối thì kết quả kiểm và phương án cũ vẫn dùng để bàn giao hàng.
-    ("waiting_confirm", "inspected"): _step("intake", reason=True),
-    ("waiting_approval", "inspected"): _step("intake", reason=True),
-    ("approved", "inspected"): _step("intake", reason=True),
+    ("waiting_confirm", "inspected"): _step("intake", "inspection", reason=True),
+    ("waiting_approval", "inspected"): _step("intake", "inspection", reason=True),
+    ("approved", "inspected"): _step("intake", "inspection", reason=True),
     ("waiting_confirm", "closed"): _step("intake"),
     ("waiting_confirm", "cancelled"): _step("intake", reason=True),
     ("waiting_approval", "approved"): _step("approval"),

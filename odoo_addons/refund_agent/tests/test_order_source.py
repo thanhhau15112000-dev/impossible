@@ -279,7 +279,7 @@ class TestOrderSource(TransactionCase):
         move = self._return_one(sale)
         case.line_id.return_move_id = move
         success = SettlementState(payout="succeeded")
-        for state in ("verified", "waiting_return", "inspected", "waiting_confirm",
+        for state in ("verified", "waiting_return", "received", "inspected", "waiting_confirm",
                       "waiting_approval", "approved", "paid"):
             case._transition_state(case.state, state, settlement=success)
         credit = invoice._reverse_moves([{"invoice_date": fields.Date.today()}])
@@ -316,8 +316,9 @@ class TestOrderSource(TransactionCase):
         }})
         case._transition_state("draft", "verified")
         case._transition_state("verified", "waiting_return")
+        case._transition_state("waiting_return", "received")
         case.line_id.write(INSPECTED)
-        case._transition_state("waiting_return", "inspected")
+        case._transition_state("received", "inspected")
         for state in (
             SettlementState(shop_holds_item=True),
             SettlementState(payout="pending", handoff_confirmed=True),
@@ -335,7 +336,7 @@ class TestOrderSource(TransactionCase):
             "requested_qty": 1, "reason_code": "damaged",
         }})
         case.line_id.write(INSPECTED)
-        for state in ("verified", "waiting_return", "inspected", "waiting_confirm",
+        for state in ("verified", "waiting_return", "received", "inspected", "waiting_confirm",
                       "waiting_approval", "approved"):
             case._transition_state(case.state, state)
         for status in ("pending", "reconciling"):
