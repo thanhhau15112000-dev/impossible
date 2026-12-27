@@ -255,6 +255,7 @@
                 <group invisible="not serial_required">
                     <field name="serials" string="Số sê-ri trên hàng nhận lại" required="serial_required" placeholder="Quét hoặc nhập mã trên sản phẩm"/>
                 </group>
+                <div class="text-muted small mb-2" invisible="not serial_required"><field name="serial_hint"/></div>
                 <group invisible="step != 'receive'">
                     <field name="quantity"/>
                 </group>

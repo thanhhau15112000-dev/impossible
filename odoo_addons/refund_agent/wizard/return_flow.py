@@ -1,3 +1,5 @@
+import re
+from collections import Counter
 from datetime import UTC
 from types import SimpleNamespace
 
@@ -475,7 +477,8 @@ class ReturnFlow(models.TransientModel):
     order_code = fields.Char(related="case_id.flow_order")
     requested = fields.Integer(related="case_id.requested_qty")
     reason = fields.Selection(related="inspection_line.reason_code")
-    serials = fields.Char(string="Sê-ri trả hàng")
+    serials = fields.Text(string="Sê-ri trả hàng")
+    serial_hint = fields.Char(compute="_serial_hint")
     quantity = fields.Integer(string="Số lượng thực nhận")
     condition = fields.Selection(CONDITIONS, string="Kết quả kiểm hàng")
     seal = fields.Selection(SEALS, string="Niêm phong")
@@ -502,6 +505,24 @@ class ReturnFlow(models.TransientModel):
             w.available_lots = lots
             w.choose_serial = bool(lots)
             w.serial_required = w.step == "receive" and any(w.case_id.line_ids.mapped("reserved_serials"))
+
+    def _entered_serials(self) -> list[str]:
+        # Máy quét xuống dòng sau mỗi mã; gõ tay thường cách nhau bằng dấu phẩy.
+        return [code.strip() for code in re.split(r"[,\n]", self.serials or "") if code.strip()]
+
+    def _expected_serials(self) -> list[str]:
+        return [code for line in self.case_id.line_ids for code in (line.reserved_serials or "").splitlines()]
+
+    @api.depends("case_id", "serials")
+    def _serial_hint(self):
+        for w in self:
+            need = len(w._expected_serials())
+            w.serial_hint = need and (f"Mỗi mã một dòng hoặc cách nhau bằng dấu phẩy. "
+                                      f"Đã nhập {len(w._entered_serials())}/{need} mã.")
+
+    def _receive_note(self) -> str | None:
+        """Ghi chú kèm sự kiện nhận hàng."""
+        return None
 
     def action_apply(self) -> dict:
         self.ensure_one()
@@ -536,10 +557,13 @@ class ReturnFlow(models.TransientModel):
         if self.step == "receive":
             if self.quantity != case.requested_qty:
                 raise UserError("Cần nhận đủ số lượng từng sản phẩm.")
-            actual = sorted(s.strip() for s in (self.serials or "").split(",") if s.strip())
-            expected = sorted(sn for x in case.line_ids for sn in (x.reserved_serials or "").splitlines())
+            actual, expected = Counter(self._entered_serials()), Counter(self._expected_serials())
             if actual != expected:
-                raise UserError("Sê-ri thực nhận chưa khớp với Ticket.")
+                missing = ", ".join((expected - actual).elements())
+                extra = ", ".join((actual - expected).elements())
+                raise UserError(" ".join(filter(None, [
+                    "Sê-ri thực nhận chưa khớp với Ticket.",
+                    missing and f"Thiếu: {missing}.", extra and f"Thừa: {extra}."])))
             case.sudo()._validate_receipt()
             for x in case.line_ids:
                 values = {"received_qty": x.requested_qty}
@@ -548,7 +572,7 @@ class ReturnFlow(models.TransientModel):
                 if x.reserved_serials:
                     values["serial_status"] = "matched"
                 x.write(values)
-            case.sudo()._transition_state("waiting_return", "received", rule_code="D17")
+            case.sudo()._transition_state("waiting_return", "received", reason=self._receive_note(), rule_code="D17")
         elif self.step == "inspect":
             if not self.condition or not self.seal or not self.complete or line.received_qty != line.requested_qty:
                 raise UserError("Cần kiểm đủ hàng, niêm phong và đối chiếu phụ kiện trước khi tiếp tục.")

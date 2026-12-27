@@ -37,23 +37,33 @@ class TestReturnFixes(TransactionCase):
     def test_new_ticket_refunds_by_bank_transfer(self):
         self.assertEqual(self.env["refund.case"].default_get(["refund_method"])["refund_method"], "bank_transfer")
 
-    def _case_waiting_receipt(self):
-        """Ticket một chuột đang chờ nhận hàng, cùng nhân viên kiểm hàng."""
+    def _case_waiting_receipt(self, serials=()):
+        """Ticket trả chuột đang chờ nhận hàng, cùng nhân viên kiểm hàng."""
         inspector = self._user("inspector_receipt_test", "refund_agent.group_refund_inspection",
                                "sales_team.group_sale_salesman_all_leads")
-        product = self.env["product.product"].create({"name": "Chuột thử", "is_storable": True})
+        product = self.env["product.product"].create({"name": "Chuột thử", "is_storable": True,
+                                                      "tracking": "serial" if serials else "none"})
+        quantity = len(serials) or 1
+        stock = self.env["stock.warehouse"].search([("company_id", "=", self.env.company.id)], limit=1).lot_stock_id
+        for name in serials:
+            lot = self.env["stock.lot"].create({"name": name, "product_id": product.id})
+            self.env["stock.quant"]._update_available_quantity(product, stock, 1, lot_id=lot)
         partner = self.env["res.partner"].create({"name": "Khách thử", "email": "khach@localhost.test"})
         currency = self.env.ref("base.VND")
         currency.active = True
         pricelist = self.env["product.pricelist"].create({"name": "VND thử", "currency_id": currency.id})
         order = self.env["sale.order"].create({"partner_id": partner.id, "pricelist_id": pricelist.id, "order_line": [Command.create({
-            "product_id": product.id, "product_uom_qty": 1, "price_unit": 100000,
+            "product_id": product.id, "product_uom_qty": quantity, "price_unit": 100000,
         })]})
         order.action_confirm()
-        order.picking_ids.move_ids.write({"quantity": 1, "picked": True})
+        if serials:  # Giữ hàng để phiếu xuất mang đúng từng sê-ri.
+            order.picking_ids.action_assign()
+            order.picking_ids.move_ids.picked = True
+        else:
+            order.picking_ids.move_ids.write({"quantity": 1, "picked": True})
         order.picking_ids.with_context(skip_sms=True, skip_backorder=True).button_validate()
         case = self.env["refund.case"].create({"line_vals": {
-            "sale_line_id": order.order_line.id, "requested_qty": 1, "reason_code": "damaged",
+            "sale_line_id": order.order_line.id, "requested_qty": quantity, "reason_code": "damaged",
         }})
         case._mark_order_verified(order, fields.Datetime.now())
         case._transition_state("verified", "waiting_return")
@@ -149,3 +159,30 @@ class TestReturnFixes(TransactionCase):
         self.assertIn("Bấm Xác nhận nhận hàng", receipt.with_user(inspector).refund_guide)
         self._receive(case, inspector)
         self.assertEqual(case.state, "received")
+
+    def _open_form(self, case, user):
+        """Mở và xác nhận form như giao diện: chỉ gửi giá trị điền sẵn."""
+        action = case.with_user(user).action_flow()
+        return self.env["refund.flow"].with_user(user).with_context(action["context"]).create({})
+
+    def test_demo_forms_open_prefilled(self):
+        case, _order, inspector = self._case_waiting_receipt(serials=("SN-A", "SN-B"))
+        case.sudo().line_ids.write({"reserved_serials": "SN-A\nSN-B"})
+        typed = self.env["refund.flow"].with_user(inspector).create({
+            "case_id": case.id, "step": "receive", "revision": case.version,
+            "quantity": 2, "serials": "SN-A, SN-X",
+        })
+        self.assertIn("Đã nhập 2/2 mã.", typed.serial_hint)
+        with self.assertRaisesRegex(UserError, "Thiếu: SN-B. Thừa: SN-X."), self.env.cr.savepoint():
+            typed.action_apply()
+        form = self._open_form(case, inspector)
+        self.assertEqual((form.serials, form.quantity, form.demo_prefill), ("SN-A\nSN-B", 2, True))
+        form.action_apply()
+        self.assertEqual(case.state, "received")
+        self.assertTrue(case.event_ids.filtered(lambda e: "điền sẵn" in (e.reason or "")))
+        form = self._open_form(case, inspector)
+        self.assertEqual((form.condition, form.seal, form.complete), ("loi_nsx", "broken", True))
+        self.assertTrue(form.inspection_photo)
+        form.action_apply()
+        self.assertEqual(case.state, "inspected")
+        self.assertEqual(case.line_id.condition_code, "loi_nsx")
