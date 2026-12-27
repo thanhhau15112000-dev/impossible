@@ -67,7 +67,7 @@ Mỗi dòng quy định kết quả cần quan sát khi triển khai. Các mã K
 
 ### Ba việc con của Q05
 
-- [Q05.1 · ITCP-186](https://thanhtanto1208.atlassian.net/browse/ITCP-186) — Giá chuột 450.000đ trừ 50.000đ còn 400.000đ. Phân bổ 1.752.507đ thành 876.254đ và 876.253đ, thử trả ngược thứ tự theo K19.
+- [Q05.1 · ITCP-186](https://thanhtanto1208.atlassian.net/browse/ITCP-186) — Ca tính tay RC01 hoàn 400.000đ cho SP02. [SO001 trên Odoo cài mới](../policy-scenarios.md) hoàn 840.000đ cho GS-09. Phân bổ 1.752.507đ thành 876.254đ và 876.253đ, thử trả ngược thứ tự theo K19.
 - [Q05.2 · ITCP-187](https://thanhtanto1208.atlassian.net/browse/ITCP-187) — Kiểm đủ bốn trường hợp K18. Mỗi khoản trừ có điều khoản. Cùng món đã mở thiếu hộp ra 2.279.200đ và 2.072.000đ theo RC28 và TM-05.
 - [Q05.3 · ITCP-188](https://thanhtanto1208.atlassian.net/browse/ITCP-188) — Đối chiếu riêng RC01–RC40 với Q04. Lưu mã ca, số mong đợi, kết quả thực tế, điều khoản, chênh lệch, nguyên nhân và người xử lý. Phân biệt sai do ứng dụng với dữ liệu cũ làm tròn nghìn hoặc tự duyệt. Chỉ ghi đạt sau khi chạy và bàn giao kết quả cho Phong.
 

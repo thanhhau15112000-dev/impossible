@@ -35,17 +35,26 @@ Các ca K01–K28 là kịch bản kiểm tra bổ sung. Kết quả đã chạy
 
 ## Demo chính với mentor
 
-Dùng đơn laptop và chuột, chuột 450.000đ giảm 50.000đ. Kho đã nhận đúng một chuột, khách đã đồng ý hoàn 400.000đ, quản lý đã duyệt. Mở hai phiên riêng của khách và kế toán, giữ nguyên màn hình kế toán sau khi mở.
+Trước khi demo, mở SO001 và kiểm tra mã chuột trên dòng bán. Dùng đúng số thực trả của bộ dữ liệu đang mở.
+
+| Bộ dữ liệu | Dòng được trả | Món giữ nguyên | Hoàn khi lỗi nhà sản xuất, đủ điều kiện | Nếu bồi thường thêm 200.000đ |
+|---|---|---|---|---|
+| [Odoo cài mới từ staging](../odoo_addons/gocsetup_demo/tests/test_setup.py) | GS-09 | Bàn GS-13 | 890.000đ − 50.000đ = **840.000đ** | 1.040.000đ |
+| [Ca tính tay RC01](design/sample-policies-and-cases.md) | SP02 | Laptop | 450.000đ − 50.000đ = **400.000đ** | 600.000đ |
+
+Với GocSetUp, ca thường trình Trưởng ca. Có bồi thường thì trình Quản lý. Ở Sprint 1 có thể đối chiếu hai bộ chính sách, cách xét hạn và bản đánh giá. Phần sau là kịch bản nghiệm thu liên nhóm khi đã có thao tác duyệt, hủy và chi.
+
+Kho đã nhận và kiểm đúng một chuột, khách đã đồng ý số tiền hoàn theo dòng tương ứng, người có quyền đã duyệt. Mở hai phiên riêng của khách và kế toán, giữ nguyên màn hình kế toán sau khi mở.
 
 | Người thực hiện | Thao tác | Bằng chứng cần nhìn thấy |
 |---|---|---|
-| Kế toán | Mở đề nghị chi, chưa xác nhận | Đề nghị 400.000đ, chưa có giao dịch thực hiện |
+| Kế toán | Mở đề nghị chi, chưa xác nhận | Đề nghị khớp số tiền theo bảng, chưa có giao dịch thực hiện |
 | Khách | Xin hủy vì muốn lấy lại chuột | Có giờ tiếp nhận, chưa báo hủy xong |
 | Kế toán | Bấm chi từ màn hình đã mở trước đó | Lệnh bị từ chối, số lần gửi tiền vẫn bằng 0, hồ sơ chỉ rõ ai đang xử lý |
 | Quản lý | Đồng ý cho hủy, thử kết thúc trước khi kho trả hàng | Hồ sơ còn mở. Chuột chưa được tính là có thể yêu cầu trả lần nữa |
 | Kho và khách | Bàn giao đúng chuột và phụ kiện, xác nhận nhận lại | Có biên bản, không phát sinh lần nhập kho thứ hai |
 | Nhân viên tiếp nhận | Thử kết thúc hủy sau khi đã bàn giao và xử lý xong phí | Hệ thống từ chối, vẫn chặn chi và chưa giải phóng số lượng |
-| Quản lý | Xác nhận chưa chi, hoàn tất hủy rồi thử gửi lại thao tác | Một lần giải phóng số lượng, không còn lệnh được chi, không xuất hiện giao dịch 0đ. Laptop giữ nguyên |
+| Quản lý | Xác nhận chưa chi, hoàn tất hủy rồi thử gửi lại thao tác | Một lần giải phóng số lượng, không còn lệnh được chi, không xuất hiện giao dịch 0đ. Món còn lại giữ nguyên |
 
 Đảo thứ tự bằng cách cho kế toán bắt đầu chuyển trước, giả lập mất phản hồi, rồi khách xin hủy. Lúc này cần chứng minh **không tạo lần chi thứ hai**, thay vì đòi số lượt chi bằng 0. Kiểm tra riêng hai kết quả ở K09 và K10.
 
