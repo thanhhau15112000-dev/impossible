@@ -116,7 +116,7 @@ assert sales_line_7 != pos_line_7
 # session = self.env["refund.order.source"]._session()
 # lines = read_order_lines(session, "sales", 1)
 # order = read_order_snapshot(session, "sales", 1)
-# policy = get_policy(session, sales_line_7, "defect", order.purchased_at)
+# policy = get_policy(env["refund.policy"]._session(), sales_line_7, "defect", order.purchased_at)
 # eligibility = check_eligibility(ticket, order, policy, datetime(2026, 12, 21, tzinfo=UTC))
 # calc = calculate_refund(ticket, order, policy, eligibility)
 # reserve_quantity(session, ticket.ticket_id, ticket.version, sales_line_7, 1)

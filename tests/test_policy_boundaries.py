@@ -104,3 +104,17 @@ def test_invalid_policy(key: str, value: object) -> None:
     p = sample()
     with pytest.raises(ValidationError):
         validate_policy(replace(p, parameters={**p.parameters, key: value}))
+
+
+
+@pytest.mark.parametrize("days,expected", [(7, "refund"), (8, "exchange")])
+def test_pos_uses_purchase_date_without_delivery(days: int, expected: str) -> None:
+    t, order = scenario("RC01")
+    assert order.purchased_at
+    ref = replace(t.line_ref, source="pos")
+    ticket = replace(t, line_ref=ref, requested_at=order.purchased_at + timedelta(days=days))
+    pos = replace(order, source="pos", received_at=None,
+                  lines=(replace(order.lines[0], line_ref=ref),))
+    result = check_eligibility(ticket, pos, sample(), NOW + timedelta(days=10))
+    assert result.route == expected
+    assert any(c.clause_ref == "D12a" for c in result.criteria)

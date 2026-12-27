@@ -383,7 +383,7 @@ class ReturnCase(models.Model):
             refused = (case.state == "cancelled" or row.route == "reject"
                        or getattr(case, "customer_choice", False) == "decline")
             if row.amount_status == "known" and (paid or not refused):
-                case.flow_amount = row.amount_display.replace(",", ".")
+                case.flow_amount = row._customer_total_display()
             if len(case.line_ids) > 1:
                 case.flow_message = "\n".join(clean_reasons(row.explanation))
                 continue
@@ -699,17 +699,26 @@ class ReturnFlow(models.TransientModel):
             raise UserError("Cần đối chiếu kết quả kiểm hàng và số lượng trước khi tính.")
         if case.state == "waiting_confirm":
             case._transition_state("waiting_confirm", "inspected", reason="Tính lại phương án", rule_code="D26")
+        if case.cancel_hold == "requested" or case.approved_assessment_id:
+            raise UserError("Không tính lại khi đang xét hủy hoặc còn bản đã duyệt.")
+        if case.extra_refund and len(case.line_ids) != 1:
+            raise UserError("Cần phân bổ bồi thường trước khi tính Ticket nhiều dòng.")
         ticket = TicketSnapshot(
             ticket_id=case.id, ticket_name=case.name, company_id=case.company_id.id,
             partner_id=order.partner_id, version=case.version, line_ref=item.line_ref,
             requested_qty=line.requested_qty, received_qty=line.received_qty,
             eligible_qty=line.eligible_qty, reason_code=effective_reason or line.reason_code, state=case.state,
             requested_at=case.requested_at.replace(tzinfo=UTC), held_by_ticket=line.requested_qty,
-            missing_box=line.box_missing,
+            missing_box=line.box_missing, extra_refund=case.extra_refund,
+            refund_method=case.refund_method or None,
+            activated={"activated": True, "not_activated": False}.get(line.activation_status),
+            logged_out={"logged_out": True, "not_logged_out": False}.get(line.account_logout_status),
             inspection=InspectionResult("inspected", line.condition_code, line.return_seal,
                                         inspected_at=line.inspected_at.replace(tzinfo=UTC)),
         )
-        return self.env["refund.assessment"]._record_from_snapshots(ticket, order)
+        return self.env["refund.assessment"]._record_from_snapshots(
+            ticket, order, compensation_reason=case.extra_refund_reason if case.extra_refund else None,
+        )
 
     def _finish(self, case, rows):
         result = rows[0][1] if len(rows) == 1 else self.env["refund.assessment"]._combine(case, rows)

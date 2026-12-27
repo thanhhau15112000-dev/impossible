@@ -7,6 +7,7 @@
                 <field name="code" string="Mã bộ"/>
                 <field name="name" string="Chính sách"/>
                 <field name="version" string="Phiên bản"/>
+                <field name="previous_policy_id" string="Bản trước" optional="show"/>
                 <field name="effective_from" string="Từ ngày"/>
                 <field name="effective_to" string="Đến trước"/>
                 <field name="channel" string="Kênh"/>
@@ -26,14 +27,21 @@
                             confirm="Sau khi duyệt không thể sửa nội dung. Tiếp tục?"/>
                     <button name="action_stop" type="object" string="Ngừng áp dụng"
                             groups="refund_agent.group_refund_admin" invisible="state != 'approved'"/>
+                    <button name="action_create_next_version" type="object" string="Tạo phiên bản kế tiếp"
+                            groups="refund_agent.group_refund_admin" invisible="state == 'draft'"
+                            class="btn-secondary"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
+                    <div invisible="not gap_warning" class="alert alert-warning" role="alert">
+                        <field name="gap_warning" nolabel="1"/>
+                    </div>
                     <group>
                         <group>
                             <field name="name" string="Tên chính sách" readonly="state != 'draft'"/>
                             <field name="code" string="Mã bộ" readonly="state != 'draft'"/>
                             <field name="version" string="Phiên bản" readonly="state != 'draft'"/>
+                            <field name="previous_policy_id" string="Phiên bản trước" readonly="state != 'draft'"/>
                             <field name="company_id" string="Công ty" readonly="state != 'draft'"/>
                             <field name="channel" string="Kênh bán" readonly="state != 'draft'"/>
                         </group>

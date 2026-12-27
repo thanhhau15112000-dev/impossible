@@ -53,7 +53,7 @@ class RefundAssessment(models.Model):
     evidence = fields.Json(required=True, groups="refund_agent.group_refund_approval")
 
     @api.model
-    def _record_from_snapshots(self, ticket, order, cash_balance=None):
+    def _record_from_snapshots(self, ticket, order, cash_balance=None, *, compensation_reason=None):
         """Caller checks case access and locks the current Ticket before passing snapshots."""
         self.check_access("read")
         if not any(
@@ -91,11 +91,20 @@ class RefundAssessment(models.Model):
             ),
             "eligibility": asdict(eligibility),
             "calculation": asdict(result),
+            "compensation_reason": compensation_reason,
             "settlement": asdict(settlement),
             "user_id": self.env.uid,
         }
         details = [f"{item.clause_ref} · {item.reason}" for item in eligibility.criteria]
         details += [f"{code} · Trừ {value:,}đ" for code, value in result.deductions]
+        if result.refund_amount is not None:
+            details.append(f"Hoàn hàng sau khấu trừ: {result.refund_amount:,}đ")
+        if result.extra_refund:
+            details.append(f"Bồi thường: +{result.extra_refund:,}đ")
+            if compensation_reason:
+                details.append(f"Lý do bồi thường: {compensation_reason}")
+        if settlement.total is not None:
+            details.append(f"Tổng khách nhận: {settlement.total:,}đ")
         details += list(result.warnings)
         if result.blocked_reason:
             messages = {
@@ -134,6 +143,15 @@ class RefundAssessment(models.Model):
             }
         )
         return self.browse(row.id)
+
+    def _customer_total_display(self) -> str:
+        """Tiền hàng và bồi thường cùng được hiển thị cho khách trước khi xác nhận."""
+        self.ensure_one()
+        self.check_access("read")
+        total = self.sudo().evidence.get("settlement", {}).get("total")
+        if self.route == "refund" and type(total) is int and total > 0:
+            return f"{total:,}đ".replace(",", ".")
+        return self.amount_display.replace(",", ".")
 
     def _combine(self, case, rows):
         parts, notes = [], []
@@ -190,11 +208,7 @@ class RefundAssessment(models.Model):
         if approved and not self.env.user.has_group("refund_agent.group_refund_approval"):
             raise AccessError("Thiếu quyền duyệt.")
         case.check_access("read" if approved else "write")
-        # K07: lock before re-reading the case, never after taking a payout lock.
-        self.env.cr.execute("SELECT id FROM refund_case WHERE id = %s FOR UPDATE", [case.id])
-        if not self.env.cr.fetchone():
-            raise UserError("Không tìm thấy hồ sơ.")
-        case.invalidate_recordset()
+        case._lock_decision()
         if (
             case.company_id != self.company_id
             or case.id != self.case_id
@@ -211,9 +225,27 @@ class RefundAssessment(models.Model):
                 raise UserError("Đang xét hủy hoặc phương án chưa được lập lại.")
             if case.current_assessment_id != self or not self.evidence["settlement"]["total"]:
                 raise UserError("Phương án không còn hiệu lực.")
-            case.sudo().write({"approved_assessment_id": self.id})
+            level = self.evidence["settlement"].get("approver")
+            if level != "shift_lead" and (
+                level != "manager" or not self.env.user.has_group("refund_agent.group_refund_manager")
+            ):
+                raise AccessError("Cần quản lý nghiệp vụ duyệt ngoại lệ hoặc khoản vượt hạn mức.")
+            if case.approved_assessment_id == self:
+                return
+            values = {"approved_assessment_id": self.id, "refund_approver_id": self.env.uid,
+                      "previously_approved": True}
         else:
-            case.sudo().write({"current_assessment_id": self.id, "approved_assessment_id": False})
+            if case.current_assessment_id == self:
+                return
+            values = {"current_assessment_id": self.id, "approved_assessment_id": False,
+                      "refund_approver_id": False}
+        changes = {
+            key: {"old": case[key].id, "new": value}
+            for key, value in values.items() if key != "previously_approved"
+        }
+        case.sudo().write(values)
+        case._log_event("assessment_approved" if approved else "assessment_attached",
+                        changes, rule_code="D28" if approved else "Q07")
 
     def write(self, vals):
         raise AccessError("Không sửa bản đánh giá. Hãy đánh giá lại.")

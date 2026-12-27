@@ -86,7 +86,12 @@ class CustomerReturns(http.Controller):
         elif (row.route == "refund" and row.amount_status == "known"
               and case.state in ("waiting_confirm", "waiting_approval", "approved", "paid", "closed")):
             paid = bool(case.payment_id or case.pos_refund_id) and not case.checking_payment
-            card["amount"] = row.amount_display.replace(",", ".")
+            card["amount"] = row._customer_total_display()
+            extra = row.evidence.get("calculation", {}).get("extra_refund")
+            if extra:
+                card["breakdown"] = (
+                    f"Tiền hàng {row.amount_display} + bồi thường {extra:,}đ"
+                ).replace(",", ".")
             card["amount_label"] = "Số tiền đã hoàn" if paid else "Số tiền đề xuất hoàn"
         else:
             return card
