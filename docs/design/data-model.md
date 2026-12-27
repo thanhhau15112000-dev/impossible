@@ -67,7 +67,9 @@ Tên trường bên dưới là đề xuất để nhóm thống nhất trước
 | | `state`, `version` (số nguyên), `current_assessment_id`, `approved_assessment_id` | Hai liên kết đề xuất có thể trống. Nếu có, chúng phải thuộc hồ sơ này. Chỉ dịch vụ nghiệp vụ được cập nhật. |
 | `refund.case.line` | `case_id`, `sale_line_id`, `pos_line_id`, `requested_qty`, `reason_code`, `customer_note` | `case_id` bắt buộc. Cặp Ticket và dòng bán là duy nhất. Tạo Ticket và các dòng trong cùng giao dịch. Mỗi dòng có đúng một liên kết dòng gốc. Số lượng yêu cầu nguyên dương. Ảnh dùng `ir.attachment` gắn với đúng bản ghi có kiểm quyền. |
 | | `received_qty`, `eligible_qty`, `inspection_state`, `condition_code`, `inspected_by_id`, `inspected_at` | Tách lý do khách khai khỏi tình trạng kiểm tra. Trạng thái kiểm phân biệt chưa kiểm với đã kiểm và nhận 0 món. Ghi thực nhận kể cả khi lệch, chặn duyệt phần chưa đối chiếu. |
-| | `serial_status`, `account_logout_status`, `activation_status`, `box_missing`, `missing_accessories`, `gift_evidence` | Trạng thái kiểm đặc thù phân biệt chưa biết, không áp dụng và kết quả đã xác minh. Ghi loại phụ kiện, dòng quà gốc và căn cứ giá niêm yết dùng để trừ. |
+| | `serial_status`, `account_logout_status`, `activation_status`, `box_missing`, `missing_accessories`, `gift_evidence` | `serial_status` gồm `unknown`, `not_applicable`, `matched`, `mismatched` (sê-ri khác) và `unreadable` (tem không đọc được); chỉ bước nhận hàng trả được ghi. Trạng thái kiểm đặc thù phân biệt chưa biết, không áp dụng và kết quả đã xác minh. Ghi loại phụ kiện, dòng quà gốc và căn cứ giá niêm yết dùng để trừ. |
+
+**D17 · Sê-ri không đối chiếu được.** `refund.case` lưu `serial_report_read` (mã kho đọc được), `serial_report_note` và `serial_report_photo` do kho gửi Quản lý. Quyết định của Quản lý và căn cứ ghi trong `refund.event`.
 
 **D14 · Bộ bằng chứng.** Đề xuất lưu `retention_days` chụp tại lúc tạo bộ, `closed_at`, `delete_after` và `purged_at`. Không tham chiếu động cấu hình hiện tại để tính hạn xóa. Kiểm tra quyền tải cả khi tệp bị ẩn. Chỉ xóa tệp đủ điều kiện theo [vòng đời media](architecture.md#d14--vòng-đời-ảnh-và-video).
 

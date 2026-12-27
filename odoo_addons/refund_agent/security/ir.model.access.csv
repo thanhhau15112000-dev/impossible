@@ -40,3 +40,4 @@ access_refund_order_lookup_product_intake,refund.order.lookup.product intake,mod
 access_refund_lookup_item,refund.lookup.item intake,model_refund_lookup_item,refund_agent.group_refund_intake,1,1,1,1
 access_flow_intake,refund.flow intake,model_refund_flow,group_refund_intake,1,1,1,1
 access_flow_inspection,refund.flow inspection,model_refund_flow,group_refund_inspection,1,1,1,1
+access_flow_manager,refund.flow manager,model_refund_flow,group_refund_manager,1,1,1,1

@@ -185,6 +185,10 @@ class Settlement(models.Model):
             action["context"] = {**context, **self._demo_defaults(context["default_step"])}
         return action
 
+    def _demo_photo(self) -> str:
+        with file_open("itc_return_demo/static/sim_inspection.png", "rb") as image:
+            return base64.b64encode(image.read()).decode()
+
     def _demo_defaults(self, step):
         if step == "reserve":
             chosen = self.env["stock.lot"]
@@ -195,7 +199,12 @@ class Settlement(models.Model):
             return {"default_method": "counter", "default_selected_lots": chosen.ids}
         if step == "receive":
             serials = [code for line in self.line_ids for code in (line.reserved_serials or "").splitlines()]
-            return {"default_serials": "\n".join(serials), "default_demo_prefill": True} if serials else {}
+            if not serials:
+                return {}
+            # Ảnh và ghi chú chỉ dùng khi chọn chuyển Quản lý.
+            return {"default_serials": "\n".join(serials), "default_demo_prefill": True,
+                    "default_serial_note": "Điền sẵn để demo, chưa đối chiếu trên hàng thật.",
+                    "default_serial_photo": self._demo_photo()}
         if step == "inspect":
             reason = self.line_ids.filtered(lambda x: not x.inspected_at)[:1].reason_code
             condition = {"wrong_item": "giao_sai", "change_of_mind": "khong_loi"}.get(reason, "loi_nsx")
@@ -204,8 +213,7 @@ class Settlement(models.Model):
                       "default_disposition": "stock" if condition == "khong_loi" else "fault",
                       "default_inspection_note": "Điền sẵn để demo, chưa kiểm hàng thật."}
             if condition == "loi_nsx":
-                with file_open("itc_return_demo/static/sim_inspection.png", "rb") as image:
-                    values["default_inspection_photo"] = base64.b64encode(image.read()).decode()
+                values["default_inspection_photo"] = self._demo_photo()
             return values
         return {}
 

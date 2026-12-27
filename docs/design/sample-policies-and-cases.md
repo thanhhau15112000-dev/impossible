@@ -85,6 +85,8 @@ Dữ liệu đầu vào lấy từ bộ mẫu tại commit `41ec0d0` (`data/mau/
 | **RC39** | `SO188` · `SP02` · 450.000 · 0 ngày · đổi ý · còn seal · **COD chưa thu** | Đã xác minh chưa thu → 0đ, chặn chứng từ | `known` | 0 | Không chi tiền (`unpaid`), xử lý hàng rồi đóng | `CS-6.1`, `D13`, `D33`, `P0-05` | Khớp (nhấn mạnh không lập chứng từ 0đ) |
 | **RC40** | `SO189` · `SP38` (đồng hồ) · 990.000 · 4 ngày · hỏng · lỗi NSX | Thiết bị đeo bị lỗi NSX vẫn áp CS-2.1 → 990.000 | `known` | 990.000 | Hoàn tiền · Chờ Trưởng ca duyệt (`bank_transfer`) | `CS-2.1`, `CS-3.2`, `CS-8.1` | Khớp |
 
+**RC35 trên Ticket.** Kho phát hiện ở bước nhận hàng trả và chuyển Quản lý xác minh. Ticket giữ ở **Chờ nhận hàng trả**, hàng chưa nhập kho và chưa có đề xuất nên không hiện số tiền. Sê-ri khác thì Quản lý chỉ được từ chối nhận, trả hàng lại cho khách và hủy Ticket. Tem không đọc được thì Quản lý được xác nhận đúng chiếc, sau đó kiểm hàng và tính tiền như thường.
+
 ---
 
 ## 3. Bảng 10 ca đối chứng trên bộ chính sách thứ 2 (`TECHMART-V1`)
