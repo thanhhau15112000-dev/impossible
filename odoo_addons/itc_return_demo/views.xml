@@ -1,15 +1,35 @@
 <odoo>
+    <record id="view_return_flow_prefill" model="ir.ui.view">
+        <field name="name">refund.flow.form.demo</field>
+        <field name="model">refund.flow</field>
+        <field name="inherit_id" ref="refund_agent.view_return_flow"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='assessment']" position="after">
+                <field name="demo_prefill" invisible="1" force_save="1"/>
+                <div class="d-flex align-items-center gap-2 mb-2" invisible="not demo_prefill">
+                    <span class="rf_sim">SIM</span>
+                    <span class="text-muted">Điền sẵn để demo, chưa đối chiếu trên hàng thật.</span>
+                </div>
+            </xpath>
+        </field>
+    </record>
     <record id="case_demo_form" model="ir.ui.view">
         <field name="name">refund.case.demo</field>
         <field name="model">refund.case</field>
         <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='masked_email']" position="after">
+                <div class="d-flex align-items-center gap-2 mb-3" invisible="flow_step != 'verify'" groups="refund_agent.group_refund_intake">
+                    <button name="action_simulate_verification" type="object" string="Giả lập xác minh" class="btn-secondary"/>
+                    <span class="rf_sim" title="Mô phỏng, khách không nhập mã">SIM</span>
+                </div>
+            </xpath>
             <xpath expr="//div[@name='step_actions']" position="after">
                 <field name="demo_unpaid" invisible="1"/>
                 <field name="has_rejected" invisible="1"/>
                 <field name="checking_payment" invisible="1"/>
                 <group>
-                    <field name="approval_level" invisible="not approval_level"/>
+                    <field name="approval_level" invisible="not approval_level or amount_breakdown"/>
                     <field name="customer_choice" invisible="not customer_choice"/>
                     <field name="customer_feedback" invisible="not customer_feedback"/>
                 </group>
@@ -37,6 +57,7 @@
                             groups="refund_agent.group_refund_payout" class="btn-secondary"/>
                 </div>
                 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                    <span class="rf_sim" title="Chi mô phỏng" invisible="state != 'approved'">SIM</span>
                     <span class="text-muted" invisible="state != 'approved'">Không chuyển tiền thật</span>
                     <button name="action_demo_approve" string="Duyệt phương án" type="object"
                             groups="refund_agent.group_refund_approval" invisible="state != 'waiting_approval'"

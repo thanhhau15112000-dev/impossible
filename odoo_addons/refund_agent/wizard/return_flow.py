@@ -1,3 +1,5 @@
+import re
+from collections import Counter
 from datetime import UTC
 from types import SimpleNamespace
 
@@ -25,9 +27,26 @@ STEPS = {
     "resolve": ("Xử lý chênh lệch", "intake"),
     "reserve": ("Chọn phương thức trả hàng", "intake"),
     "receive": ("Nhận hàng trả", "inspection"),
-    "inspect": ("Kiểm hàng", "inspection"),
+    "inspect": ("Ghi nhận kết quả kiểm hàng", "inspection"),
     "calculate": ("Tính tiền hoàn", "intake"),
     "cancel": ("Hủy yêu cầu", "intake"),
+}
+
+
+# Việc nhân viên cần làm tiếp, hiện trên Ticket và phiếu nhập trả.
+STEP_HINTS = {
+    "verify": "Xác minh khách hàng.",
+    "reserve": "Chọn cách khách trả hàng.",
+    "shipping": "Chờ đơn vị vận chuyển giao hàng về kho.",
+    "receive": "Xác nhận nhận hàng.",
+    "inspect": "Ghi nhận kết quả kiểm hàng.",
+    "calculate": "Tính tiền hoàn.",
+    "resolve": "Chọn cách xử lý chênh lệch kiểm hàng.",
+}
+STATE_HINTS = {
+    "waiting_confirm": "Chờ khách xác nhận phương án.",
+    "waiting_approval": "Duyệt phương án hoàn.",
+    "approved": "Chi hoàn tiền.",
 }
 
 
@@ -234,6 +253,7 @@ class ReturnCase(models.Model):
 
     can_cancel = fields.Boolean(compute="_can_cancel")
     flow_step = fields.Char(compute="_flow_display")
+    next_hint = fields.Char(compute="_flow_display")
     flow_product = fields.Char(compute="_flow_display")
     flow_order = fields.Char(compute="_flow_display")
     flow_amount = fields.Char(compute="_flow_display")
@@ -303,6 +323,17 @@ class ReturnCase(models.Model):
             return "receive"
         return {"draft": "verify", "verified": "reserve", "inspected": "calculate"}.get(self.state)
 
+    def _next_hint(self) -> str | bool:
+        step = self._next_step()
+        if step in ("shipping", "receive") and self.return_picking_id.sudo().state == "done":
+            prefix = "Cập nhật vận đơn đến khi giao xong, rồi bấm" if step == "shipping" else "Bấm"
+            return f"{prefix} Xác nhận nhận hàng để đối chiếu sê-ri. Phiếu kho đã Done nhưng Ticket chưa ghi nhận."
+        if step:
+            return STEP_HINTS.get(step, False)
+        if self.state == "inspected":
+            return "Không phát sinh hoàn tiền. Bàn giao lại hàng bị từ chối (nếu có) rồi đóng Ticket."
+        return STATE_HINTS.get(self.state, False)
+
     def _hold_problem(self) -> str | None:
         """Lý do không thể giữ hàng cho bản nháp này, hoặc None nếu còn đủ số lượng."""
         self.ensure_one()
@@ -329,6 +360,7 @@ class ReturnCase(models.Model):
             source = line.sale_line_id or line.pos_line_id
             case.received_count = sum(case.line_ids.mapped("received_qty"))
             case.flow_step = case._next_step() if line else False
+            case.next_hint = case._next_hint() if line else False
             case.flow_product = ", ".join(case.line_ids.mapped("return_product"))
             case.flow_order = source.order_id.name if source else False
             case.request_note = "\n".join(filter(None, case.line_ids.mapped("customer_note")))
@@ -445,7 +477,8 @@ class ReturnFlow(models.TransientModel):
     order_code = fields.Char(related="case_id.flow_order")
     requested = fields.Integer(related="case_id.requested_qty")
     reason = fields.Selection(related="inspection_line.reason_code")
-    serials = fields.Char(string="Sê-ri trả hàng")
+    serials = fields.Text(string="Sê-ri trả hàng")
+    serial_hint = fields.Char(compute="_serial_hint")
     quantity = fields.Integer(string="Số lượng thực nhận")
     condition = fields.Selection(CONDITIONS, string="Kết quả kiểm hàng")
     seal = fields.Selection(SEALS, string="Niêm phong")
@@ -472,6 +505,24 @@ class ReturnFlow(models.TransientModel):
             w.available_lots = lots
             w.choose_serial = bool(lots)
             w.serial_required = w.step == "receive" and any(w.case_id.line_ids.mapped("reserved_serials"))
+
+    def _entered_serials(self) -> list[str]:
+        # Máy quét xuống dòng sau mỗi mã; gõ tay thường cách nhau bằng dấu phẩy.
+        return [code.strip() for code in re.split(r"[,\n]", self.serials or "") if code.strip()]
+
+    def _expected_serials(self) -> list[str]:
+        return [code for line in self.case_id.line_ids for code in (line.reserved_serials or "").splitlines()]
+
+    @api.depends("case_id", "serials")
+    def _serial_hint(self):
+        for w in self:
+            need = len(w._expected_serials())
+            w.serial_hint = need and (f"Mỗi mã một dòng hoặc cách nhau bằng dấu phẩy. "
+                                      f"Đã nhập {len(w._entered_serials())}/{need} mã.")
+
+    def _receive_note(self) -> str | None:
+        """Ghi chú kèm sự kiện nhận hàng."""
+        return None
 
     def action_apply(self) -> dict:
         self.ensure_one()
@@ -506,10 +557,13 @@ class ReturnFlow(models.TransientModel):
         if self.step == "receive":
             if self.quantity != case.requested_qty:
                 raise UserError("Cần nhận đủ số lượng từng sản phẩm.")
-            actual = sorted(s.strip() for s in (self.serials or "").split(",") if s.strip())
-            expected = sorted(sn for x in case.line_ids for sn in (x.reserved_serials or "").splitlines())
+            actual, expected = Counter(self._entered_serials()), Counter(self._expected_serials())
             if actual != expected:
-                raise UserError("Sê-ri thực nhận chưa khớp với Ticket.")
+                missing = ", ".join((expected - actual).elements())
+                extra = ", ".join((actual - expected).elements())
+                raise UserError(" ".join(filter(None, [
+                    "Sê-ri thực nhận chưa khớp với Ticket.",
+                    missing and f"Thiếu: {missing}.", extra and f"Thừa: {extra}."])))
             case.sudo()._validate_receipt()
             for x in case.line_ids:
                 values = {"received_qty": x.requested_qty}
@@ -518,7 +572,7 @@ class ReturnFlow(models.TransientModel):
                 if x.reserved_serials:
                     values["serial_status"] = "matched"
                 x.write(values)
-            case.sudo()._transition_state("waiting_return", "received", rule_code="D17")
+            case.sudo()._transition_state("waiting_return", "received", reason=self._receive_note(), rule_code="D17")
         elif self.step == "inspect":
             if not self.condition or not self.seal or not self.complete or line.received_qty != line.requested_qty:
                 raise UserError("Cần kiểm đủ hàng, niêm phong và đối chiếu phụ kiện trước khi tiếp tục.")

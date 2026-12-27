@@ -56,7 +56,7 @@ class RefundEvent(models.Model):
         titles = {
             "correction": "Điều chỉnh sản phẩm", "created": "Tạo ticket", "data_updated": "Cập nhật ticket",
             "state_changed": "Chuyển trạng thái", "return_picking": "Tạo phiếu nhận hàng",
-            "ghn_booking": "Đặt GHN lấy hàng", "ghn_status": "Cập nhật vận đơn",
+            "ghn_booking": "Đặt đơn vị vận chuyển lấy hàng", "ghn_status": "Cập nhật vận đơn",
             "line_updated": "Cập nhật sản phẩm", "note_updated": "Sửa ghi chú",
             "evidence_updated": "Cập nhật bằng chứng", "assessment": "Đánh giá chính sách",
             "inspection_resolution": "Xử lý chênh lệch",

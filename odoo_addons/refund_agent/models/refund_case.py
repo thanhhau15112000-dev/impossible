@@ -471,7 +471,7 @@ class RefundCase(models.Model):
                 raise UserError("Chỉ ghi đã chi sau khi xác nhận giao dịch thành công.")
         if new_state in ("cancelled", "closed"):
             if (self.return_method == "ghn" and self.shipping_status not in ("cancelled", "delivered")):
-                raise UserError("Cần xử lý xong vận đơn GHN trước khi kết thúc Ticket.")
+                raise UserError("Cần xử lý xong vận đơn trước khi kết thúc Ticket.")
             if current_state in ("cancelled", "closed"):
                 raise UserError("Ticket đã kết thúc.")
             if new_state == "cancelled" and not reason.strip():

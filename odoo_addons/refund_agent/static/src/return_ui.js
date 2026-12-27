@@ -143,7 +143,23 @@ class ReturnProgress extends Component {
         });
     }
     static props = standardFieldProps;
-    phases = ["Tiếp nhận", "Nhận hàng", "Kiểm hàng", "Xác nhận và duyệt", "Hoàn tất"];
+    phases = ["Tiếp nhận", "Nhận hàng", "Kiểm hàng", "Duyệt hoàn", "Chi hoàn"];
+    get finished() { return ["paid", "closed"].includes(this.state); }
+    // Ticket đóng mà không chi tiền thì không được ghi là đã duyệt hoàn hay đã chi.
+    get noPayout() {
+        const data = this.props.record.data;
+        return this.state === "closed" && !data.payment_id && !data.pos_refund_id;
+    }
+    stepTitle(index) {
+        return index === 4 && this.noPayout ? "Hoàn tất" : this.phases[index];
+    }
+    tone(index) {
+        if (index === 2 && this.errors) return "rf_invalid";
+        if (index === 3 && this.confirmAgain) return "rf_reconfirm";
+        if (index === 3 && this.noPayout) return "";
+        if (index === 4 && this.finished) return "complete";
+        return index === this.selected ? "current" : index < this.phase ? "complete" : "";
+    }
     get phase() {
         return { draft: 0, verified: 0, waiting_return: 1, received: 2, inspected: 2,
             waiting_confirm: 3, waiting_approval: 3, approved: 4, paid: 4, closed: 4 }[this.state];
@@ -159,11 +175,11 @@ class ReturnProgress extends Component {
                     t-on-click="() => this.history()">Nhật ký thao tác</button>
             <ol t-if="phase !== undefined">
                 <li t-foreach="phases" t-as="title" t-key="title"
-                    t-att-class="title_index === 2 &amp;&amp; errors ? 'rf_invalid' : title_index === 3 &amp;&amp; confirmAgain ? 'rf_reconfirm' : title_index === selected ? 'current' : title_index &lt; phase ? 'complete' : ''"
+                    t-att-class="tone(title_index)"
                     t-att-aria-current="title_index === phase ? 'step' : false">
                     <button type="button" t-att-disabled="title_index > phase || !props.record.resId"
                             t-on-click="() => this.select(title_index)" t-att-aria-pressed="title_index === selected ? 'true' : 'false'">
-                        <t t-esc="title"/>
+                        <t t-esc="this.stepTitle(title_index)"/>
                         <span t-if="title_index === 2 &amp;&amp; errors"> · <t t-esc="errors"/> lỗi</span>
                     </button>
                 </li>
@@ -176,14 +192,38 @@ class ReturnProgress extends Component {
                 <button class="btn btn-outline-danger" type="button" t-on-click="locate">Đi đến lỗi đầu tiên</button>
             </div>
             <div t-if="selected !== phase" class="mt-3 d-flex align-items-center justify-content-between bg-light rounded p-3">
-                <strong>Đang xem lại · <t t-esc="phases[selected]"/></strong>
+                <strong>Đang xem lại · <t t-esc="this.stepTitle(selected)"/></strong>
                 <button type="button" class="btn btn-primary" t-on-click="() => this.select(this.phase)">
-                    Về bước hiện tại · <t t-esc="phases[phase]"/>
+                    Về bước hiện tại · <t t-esc="this.stepTitle(phase)"/>
                 </button>
             </div>
         </div>`;
 }
 fields.add("refund_progress", { component: ReturnProgress, supportedTypes: ["selection"] });
+
+class ShippingSteps extends Component {
+    static props = standardFieldProps;
+    static template = xml`
+        <ol class="rf_ship" aria-label="Trạng thái vận chuyển">
+            <li t-foreach="steps" t-as="step" t-key="step.key" t-att-class="step.tone"
+                t-att-aria-current="step.tone and step.tone !== 'done' ? 'step' : false" t-esc="step.label"/>
+        </ol>`;
+    get steps() {
+        const value = this.props.record.data[this.props.name];
+        const labels = new Map(this.props.record.fields[this.props.name].selection);
+        const path = ["ready", "picked", "transit", "delivered"];
+        const at = path.indexOf(value);
+        const steps = path.map((key, i) => ({ key, label: labels.get(key),
+            tone: value === "delivered" || i < at ? "done" : i === at ? "current" : "" }));
+        // Trạng thái ngoài đường đi bình thường đứng riêng ở đầu dải.
+        if (at < 0 && value) {
+            const tone = ["failed", "cancelled"].includes(value) ? "bad" : "warn";
+            steps.unshift({ key: value, label: labels.get(value), tone });
+        }
+        return steps;
+    }
+}
+fields.add("refund_shipping", { component: ShippingSteps, supportedTypes: ["selection"] });
 
 class TicketProducts extends X2ManyField {
     static props = { ...X2ManyField.props, stage: String };
@@ -233,9 +273,13 @@ fields.add("ticket_products", {
 
 class ReturnRows extends X2ManyField {
     setQty(row, input) {
-        const value = Math.min(row.data.available_qty, Math.max(1, Math.trunc(Number(input.value)) || 1));
-        input.value = value;
-        return row.update({ return_qty: value });
+        // Giữ đúng số đã gõ để ô báo lỗi. Ô trống, số lẻ hoặc số quá cột integer lưu 0.
+        const value = Number(input.value);
+        return row.update({ return_qty: Number.isInteger(value) && Math.abs(value) < 1e9 ? value : 0 });
+    }
+    qtyError(d) {
+        if (d.return_qty >= 1 && d.return_qty <= d.available_qty) return "";
+        return d.available_qty === 1 ? "Chỉ trả được 1." : `Nhập từ 1 đến ${d.available_qty}.`;
     }
     static template = xml`
         <div class="rf_rows">
@@ -258,8 +302,13 @@ class ReturnRows extends X2ManyField {
                 </button>
                 <div t-if="d.chosen" class="rf_inputs">
                     <label>Số lượng trả
+                        <t t-set="error" t-value="this.qtyError(d)"/>
                         <input class="form-control" type="number" min="1" t-att-max="d.available_qty"
-                               t-att-value="d.return_qty" t-on-change="ev => this.setQty(row, ev.target)"/>
+                               t-att-class="{'is-invalid': error}" t-att-aria-invalid="error ? 'true' : 'false'"
+                               t-att-value="d.return_qty"
+                               t-on-input="ev => ev.target.value and this.setQty(row, ev.target)"
+                               t-on-change="ev => this.setQty(row, ev.target)"/>
+                        <small class="rf_error text-danger" role="alert" t-esc="error"/>
                     </label>
                     <label>Lý do trả hàng
                         <select class="form-select" required="required" t-on-change="ev => row.update({reason_code: ev.target.value})">

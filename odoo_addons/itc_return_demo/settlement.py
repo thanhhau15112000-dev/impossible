@@ -1,6 +1,9 @@
 """Chỉ ghi chứng từ trong database thử, không gọi cổng thanh toán."""
+import base64
+
 from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import file_open
 from odoo.addons.refund_agent.services import read_order_snapshot
 from odoo.addons.refund_agent.services.settlement import SettlementState
 from odoo.addons.gocsetup_demo.seed_data import _get_or_open_pos_session
@@ -106,6 +109,49 @@ class Settlement(models.Model):
             self.write({"current_assessment_id": False, "approved_assessment_id": False})
             self.line_ids.write({"inspected_at": False, "inspection_state": "not_inspected"})
             self._transition_state("inspected", "received", reason="Khách yêu cầu kiểm lại", rule_code="D26")
+
+    def action_simulate_verification(self):
+        # Chỉ có ở module demo. Hồ sơ ghi rõ là giả lập, không được tính là OTP.
+        order = self._verify_context(self.version)
+        self._mark_order_verified(order, fields.Datetime.now(), method="Giả lập (demo)",
+                                  reason="Giả lập xác minh, khách không nhập mã")
+
+    def action_flow(self):
+        # Bản demo mở form là đã điền sẵn, người dùng chỉ bấm xác nhận.
+        action = super().action_flow()
+        context = action.get("context", {})
+        if context.get("default_step"):
+            action["context"] = {**context, **self._demo_defaults(context["default_step"])}
+        return action
+
+    def _demo_defaults(self, step):
+        if step == "reserve":
+            chosen = self.env["stock.lot"]
+            for line in self.line_ids:
+                options = self._available_lots(line)
+                if len(options) > line.requested_qty:
+                    chosen |= options[:line.requested_qty]
+            return {"default_method": "counter", "default_selected_lots": chosen.ids}
+        if step == "receive":
+            serials = [code for line in self.line_ids for code in (line.reserved_serials or "").splitlines()]
+            return {"default_serials": "\n".join(serials), "default_demo_prefill": True} if serials else {}
+        if step == "inspect":
+            reason = self.line_ids.filtered(lambda x: not x.inspected_at)[:1].reason_code
+            condition = {"wrong_item": "giao_sai", "change_of_mind": "khong_loi"}.get(reason, "loi_nsx")
+            values = {"default_condition": condition, "default_complete": True, "default_demo_prefill": True,
+                      "default_seal": "intact" if condition == "khong_loi" else "broken",
+                      "default_disposition": "stock" if condition == "khong_loi" else "fault",
+                      "default_inspection_note": "Điền sẵn để demo, chưa kiểm hàng thật."}
+            if condition == "loi_nsx":
+                with file_open("itc_return_demo/static/sim_inspection.png", "rb") as image:
+                    values["default_inspection_photo"] = base64.b64encode(image.read()).decode()
+            return values
+        return {}
+
+    def _next_hint(self):
+        if self.checking_payment:
+            return "Đối soát chứng từ chi trước khi chi lại."
+        return super()._next_hint()
 
     def _next_step(self):
         if self.customer_choice == "decline" and self.state == "inspected":
@@ -393,3 +439,14 @@ class Settlement(models.Model):
             if picking.state != "done" or move.quantity != origin.quantity:
                 raise UserError("Chưa chuyển đủ hàng khỏi khu chờ kiểm.")
             self._log_event("stock_disposition", reason=f"{picking.name} · {dest.display_name}", rule_code="D33")
+
+
+class DemoFlow(models.TransientModel):
+    _inherit = "refund.flow"
+
+    demo_prefill = fields.Boolean(readonly=True)
+
+    def _receive_note(self):
+        if self.demo_prefill:
+            return "Sê-ri điền sẵn để demo, chưa đọc trên hàng"
+        return super()._receive_note()
