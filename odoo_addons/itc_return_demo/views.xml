@@ -26,6 +26,12 @@
                     <field name="payee_info"/>
                     <field name="refund_method" readonly="1"/>
                 </group>
+                <group invisible="not compensation_payment_id">
+                    <field name="compensation_payment_id" options="{'no_open': True}"/>
+                </group>
+                <button name="action_correct_compensation" type="object" string="Sửa bồi thường"
+                        groups="refund_agent.group_refund_intake"
+                        invisible="state not in ('waiting_confirm', 'waiting_approval', 'approved') or checking_payment"/>
                 <field name="evidence_ids" invisible="1"/>
                 <div invisible="not evidence_ids" class="mb-3">
                     <div class="text-muted">Bằng chứng của khách</div>
@@ -58,6 +64,34 @@
             </xpath>
         </field>
     </record>
+    <record id="compensation_edit_access" model="ir.model.access">
+        <field name="name">Sửa bồi thường</field>
+        <field name="model_id" ref="model_refund_compensation_edit"/>
+        <field name="group_id" ref="refund_agent.group_refund_intake"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_write" eval="True"/>
+    </record>
+    <record id="compensation_edit_form" model="ir.ui.view">
+        <field name="name">refund.compensation.edit.form</field>
+        <field name="model">refund.compensation.edit</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="case_id"/>
+                    <field name="revision" invisible="1"/>
+                    <field name="assessment_id" invisible="1"/>
+                    <field name="amount"/>
+                    <field name="reason"/>
+                </group>
+                <p>Ticket sẽ về Đã kiểm hàng. Hãy tính lại để khách xác nhận và duyệt lại.</p>
+                <footer>
+                    <button name="action_apply" string="Lưu và trả về Đã kiểm hàng" type="object" class="btn-primary"/>
+                    <button string="Bỏ qua" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
     <template id="portal_return_link" inherit_id="portal.portal_my_home">
         <xpath expr="//div[hasclass('o_portal_docs')]" position="before">
             <a class="btn btn-primary mb-3" href="/my/returns">Trả hàng và hoàn tiền</a>
@@ -79,6 +113,7 @@
                     <div t-if="card['amount']" class="rf_money">
                         <span class="rf_label" t-out="card['amount_label']"/>
                         <strong t-out="card['amount']"/>
+                        <small t-if="card.get('breakdown')" t-out="card['breakdown']"/>
                     </div>
                     <ul class="rf_lines">
                         <li t-foreach="c.line_ids" t-as="line">

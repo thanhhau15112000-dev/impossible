@@ -144,6 +144,15 @@ class RefundAssessment(models.Model):
         )
         return self.browse(row.id)
 
+    def _customer_total_display(self) -> str:
+        """Tiền hàng và bồi thường cùng được hiển thị cho khách trước khi xác nhận."""
+        self.ensure_one()
+        self.check_access("read")
+        total = self.sudo().evidence.get("settlement", {}).get("total")
+        if self.route == "refund" and type(total) is int and total > 0:
+            return f"{total:,}đ".replace(",", ".")
+        return self.amount_display.replace(",", ".")
+
     def _combine(self, case, rows):
         parts, notes = [], []
         methods = None

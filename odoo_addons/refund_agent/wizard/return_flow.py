@@ -349,7 +349,7 @@ class ReturnCase(models.Model):
             refused = (case.state == "cancelled" or row.route == "reject"
                        or getattr(case, "customer_choice", False) == "decline")
             if row.amount_status == "known" and (paid or not refused):
-                case.flow_amount = row.amount_display.replace(",", ".")
+                case.flow_amount = row._customer_total_display()
             if len(case.line_ids) > 1:
                 case.flow_message = "\n".join(clean_reasons(row.explanation))
                 continue
