@@ -27,9 +27,13 @@ class Settlement(models.Model):
     demo_confirmed_id = fields.Many2one("refund.assessment", readonly=True, copy=False)
     demo_unpaid = fields.Boolean(compute="_is_unpaid")
 
-    @api.depends("partner_id")
+    @api.depends("partner_id", "customer_display")
     def _payee_info(self):
         for case in self:
+            # D05: khách bị thay hoặc xóa sau khi xác minh thì không hiện tên và tài khoản.
+            if not case._has_customer_verification():
+                case.payee_info = case.customer_display
+                continue
             banks = case.partner_id.sudo().bank_ids
             account = ", ".join(f"{b.bank_id.name or 'Ngân hàng chưa rõ'} {b.acc_number}" for b in banks)
             case.payee_info = f"{case.partner_id.name} · {account or 'Hồ sơ chưa có tài khoản nhận tiền'}"

@@ -201,7 +201,9 @@
                 <field name="name" string="Mã Ticket hoặc mã đơn"
                        filter_domain="['|', ('name', 'ilike', self), ('order_name', 'ilike', self)]"/>
                 <field name="product_ids"/>
-                <field name="partner_id" string="Khách đã xác minh"/>
+                <!-- D05: tìm theo tên khách chỉ ra Ticket đã xác minh, giống ô Khách và lịch sử -->
+                <field name="partner_id" string="Khách đã xác minh"
+                       filter_domain="[('partner_id', 'ilike', self), ('verified_at', '!=', False), ('verified_by_id', '!=', False), ('verification_method', 'not in', (False, ''))]"/>
                 <filter name="open" string="Đang xử lý" domain="[('state', 'not in', ('closed', 'cancelled'))]"/>
                 <filter name="mine" string="Tôi tạo" domain="[('created_by_id', '=', uid)]"/>
                 <separator/>

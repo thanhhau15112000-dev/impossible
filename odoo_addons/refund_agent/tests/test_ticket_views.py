@@ -162,6 +162,22 @@ class TestTicketViews(TransactionCase):
         self._verify(case)
         self.assertEqual(case.customer_display, "Nguyễn Bí Mật")
 
+    def test_customer_search_finds_only_verified_tickets(self) -> None:
+        """D05: gõ tên khách không dò ra Ticket chưa xác minh, hoặc đã thay, xóa khách."""
+        case = self._create(self.sale.order_line[0])
+        view = self.env["refund.case"].get_view(self.action.search_view_id.id or None, "search")
+        node = etree.fromstring(view["arch"]).find(".//field[@name='partner_id']")
+        found = lambda name: self.env["refund.case"].search(eval(node.get("filter_domain"), {"self": name}))
+        case.partner_id = self.customer
+        self.assertNotIn(case, found("Bí Mật"))
+        self._verify(case)
+        self.assertIn(case, found("Bí Mật"))
+        case.partner_id = self.env["res.partner"].create({"name": "Trần Bình"})
+        self.assertNotIn(case, found("Trần Bình"))
+        self._verify(case)
+        case.partner_id = False
+        self.assertNotIn(case, found("Bí Mật") | found("Trần Bình"))
+
     def test_history_hides_removed_customer(self) -> None:
         """D05: chọn khách rồi xóa đi thì lịch sử cũng không còn tên, giống ô Khách."""
         case = self._create(self.sale.order_line[0])
