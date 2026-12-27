@@ -69,6 +69,11 @@
                 <h2>Trả hàng và hoàn tiền</h2>
                 <p class="rf_label">Bản thử nghiệm, không chuyển tiền thật.</p>
                 <div t-if="error" class="alert alert-danger" role="alert" t-out="error"/>
+                <div t-if="sent" class="alert alert-success" role="status">
+                    <t t-if="again">Yêu cầu này đã được gửi trước đó, không tạo thêm. </t>
+                    <t t-else="">Cửa hàng đã nhận yêu cầu của bạn. </t>
+                    Mã theo dõi: <strong t-out="sent.name"/>
+                </div>
                 <h4 t-if="cards" class="mt-4">Yêu cầu của tôi</h4>
                 <section t-foreach="cards" t-as="card" class="rf_card">
                     <t t-set="c" t-value="card['case']"/>
@@ -127,6 +132,7 @@
                     </summary>
                     <form t-att-action="'/my/returns/request/%s/%s' % (it[0],it[1].id)" method="post" enctype="multipart/form-data">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <input type="hidden" name="request_key" t-att-value="it[3]"/>
                         <div t-foreach="it[2]" t-as="entry" class="rf_item">
                             <t t-set="lid" t-value="entry[0].line_ref.line_id"/>
                             <span class="rf_name" t-out="entry[0].product_name"/>

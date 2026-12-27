@@ -1,4 +1,7 @@
-from odoo import Command, fields, http
+import re
+import uuid
+
+from odoo import Command, fields, http, models
 from odoo.http import request
 from odoo.exceptions import UserError
 from odoo.addons.refund_agent.services import read_order_lines
@@ -26,6 +29,14 @@ STATUS = {
     "cancelled": ("Đã hủy", "Yêu cầu này đã được hủy. Liên hệ cửa hàng nếu bạn cần biết lý do."),
     "reopened": ("Đã mở lại", ""),
 }
+
+
+class PortalRequest(models.Model):
+    _inherit = "refund.case"
+
+    portal_request_key = fields.Char(readonly=True, copy=False)
+    _portal_request_unique = models.Constraint(
+        "UNIQUE(partner_id, portal_request_key)", "Lần gửi này đã có Ticket.")
 
 
 def evidence_type(data: bytes) -> str | None:
@@ -136,10 +147,10 @@ class CustomerReturns(http.Controller):
         return read_order_lines(reader._session(), channel, order.id)
 
     @http.route("/my/returns", type="http", auth="user", website=True, methods=["GET"])
-    def returns(self, **kw):
-        return self._render_returns()
+    def returns(self, sent="", again="", **kw):
+        return self._render_returns(sent=sent, again=bool(again))
 
-    def _render_returns(self, error: str | None = None, open_order: str = ""):
+    def _render_returns(self, error: str | None = None, open_order: str = "", sent: str = "", again: bool = False):
         partner = self._owner()
         domain = [("company_id", "=", request.env.company.id), ("partner_id", "=", partner.id)]
         cases = request.env["refund.case"].sudo().search(domain, order="id desc")
@@ -152,18 +163,27 @@ class CustomerReturns(http.Controller):
                 lines = [(item, available_quantity(item)) for item in self._lines(channel, order)]
                 lines = [entry for entry in lines if entry[1]]
                 if lines:
-                    items.append((channel, order, lines))
+                    # Mỗi biểu mẫu một mã, để bấm gửi hai lần vẫn chỉ ra một Ticket.
+                    items.append((channel, order, lines, uuid.uuid4().hex))
         cases = cases.filtered(lambda c: c._otp_order().partner_id == partner)
         return request.render("itc_return_demo.my_returns", {
             "items": items, "cards": [self._card(c) for c in cases], "error": error, "open_order": open_order,
+            "sent": cases.filtered(lambda c: str(c.id) == sent), "again": again,
         })
 
     @http.route("/my/returns/request/<string:channel>/<int:order_id>",
                 type="http", auth="user", website=True, methods=["POST"], csrf=True)
-    def start(self, channel, order_id, **kw):
+    def start(self, channel, order_id, request_key="", **kw):
         order = self._order(channel, order_id)
         lines = order.order_line if channel == "sales" else order.lines
+        if not re.fullmatch(r"[0-9a-f]{32}", request_key):
+            return self._render_returns("Trang đã cũ. Hãy chọn lại sản phẩm và gửi lại.", f"{channel}-{order_id}")
         lock_source_lines(request.env.cr, channel, lines.ids)
+        # Lần bấm sau chờ ở khóa trên, rồi thấy Ticket của lần bấm trước.
+        existing = request.env["refund.case"].sudo().search([
+            ("partner_id", "=", order.partner_id.id), ("portal_request_key", "=", request_key)])
+        if existing:
+            return request.redirect(f"/my/returns?sent={existing.id}&again=1")
         commands = []
         for line in self._lines(channel, order):
             line_id = line.line_ref.line_id
@@ -187,6 +207,7 @@ class CustomerReturns(http.Controller):
             return self._render_returns(str(exc), f"{channel}-{order_id}")
         case = request.env["refund.case"].sudo().create({
             "partner_id": order.partner_id.id, "intake_channel": "portal", "line_ids": commands,
+            "portal_request_key": request_key,
         })
         case.write({"verification_method": "Tài khoản portal", "verification_ref": order.name,
                     "verified_at": fields.Datetime.now(), "verified_by_id": request.env.uid})
@@ -194,7 +215,7 @@ class CustomerReturns(http.Controller):
         request.env["ir.attachment"].sudo().create([
             {"name": name, "raw": data, "mimetype": kind, "res_model": "refund.case",
              "res_id": case.id, "public": False} for name, data, kind in files])
-        return request.redirect("/my/returns")
+        return request.redirect(f"/my/returns?sent={case.id}")
 
     @http.route("/my/returns/confirm/<int:case_id>/<int:assessment_id>", type="http",
                 auth="user", website=True, methods=["POST"], csrf=True)
