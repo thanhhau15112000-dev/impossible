@@ -21,7 +21,7 @@
 4. **Bàn giao.** Khách chọn nhận tại quầy hoặc giao lại theo phương án đã thống nhất. Ghi người nhận, thời điểm, bằng chứng và phí. Chưa giao được thì hồ sơ còn mở, vẫn giữ số lượng và tiền dành cho hồ sơ.
 5. **Kết thúc.** Khi chắc chắn chưa chi, hết nghĩa vụ hàng và phí, chỉ Quản lý được hủy hiệu lực phương án, thu hồi yêu cầu gửi kế toán, giải phóng phần chưa hoàn đúng một lần và lưu lịch sử. Khách nhận xác nhận “Đã hủy hoàn tiền”. Không tạo chứng từ chi 0đ.
 
-Trong lúc chờ, khách thấy **“Đã nhận yêu cầu hủy, đang chờ trả hàng”** và kế toán thấy **“Tạm dừng chi do khách yêu cầu hủy”**. Nếu giao dịch đã bắt đầu, cả hai thấy **“Đang kiểm tra kết quả chi, chưa xác nhận hủy”**. Đây là thông tin bổ sung trên hồ sơ, giữ nguyên 11 trạng thái Q01.
+Trong lúc chờ, khách thấy **“Đã nhận yêu cầu hủy, đang chờ trả hàng”** và kế toán thấy **“Tạm dừng chi do khách yêu cầu hủy”**. Nếu giao dịch đã bắt đầu, cả hai thấy **“Đang kiểm tra kết quả chi, chưa xác nhận hủy”**. Đây là thông tin bổ sung trên hồ sơ, giữ nguyên 12 trạng thái Q01.
 
 ### Xử lý theo thời điểm khách yêu cầu
 
