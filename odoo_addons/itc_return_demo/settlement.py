@@ -107,6 +107,17 @@ class Settlement(models.Model):
             self.line_ids.write({"inspected_at": False, "inspection_state": "not_inspected"})
             self._transition_state("inspected", "received", reason="Khách yêu cầu kiểm lại", rule_code="D26")
 
+    def action_simulate_verification(self):
+        # Chỉ có ở module demo. Hồ sơ ghi rõ là giả lập, không được tính là OTP.
+        order = self._verify_context(self.version)
+        self._mark_order_verified(order, fields.Datetime.now(), method="Giả lập (demo)",
+                                  reason="Giả lập xác minh, khách không nhập mã")
+
+    def _next_hint(self):
+        if self.checking_payment:
+            return "Đối soát chứng từ chi trước khi chi lại."
+        return super()._next_hint()
+
     def _next_step(self):
         if self.customer_choice == "decline" and self.state == "inspected":
             return False

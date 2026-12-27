@@ -3,7 +3,7 @@
     strong { font-size: 1.1rem; }
     ol { display: flex; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
     li { flex: 1; border-top: 4px solid var(--border-color,#dedee5); padding-top: 7px; color: var(--body-color); opacity: .65; }
-    .complete { border-color: #148074; opacity: 1; }
+    .complete { border-color: #148074; opacity: 1; button::before { content: "✓ "; color: #148074; } }
     .current { border-color: #7862ac; opacity: 1; font-weight: 600; }
     li button {
         background: transparent; border: none; color: inherit; font: inherit;
@@ -29,10 +29,13 @@
         &:enabled .rf_action { color: var(--o-brand-primary,#71639e); }
     }
     .rf_inputs {
-        display: grid; grid-template-columns: 110px 1fr 1.25fr; gap: 12px; padding: 16px;
+        display: grid; grid-template-columns: 110px 1fr 1.25fr; gap: 12px; padding: 16px 16px 0;
         label { min-width: 0; font-weight: 600; }
         select, input { margin-top: 6px; height: 40px; border-radius: 6px; font-weight: 400; }
         select { cursor: pointer; }
+        input.is-invalid { background-image: none; padding-right: .75rem; }
+        // Chừa sẵn một dòng để thẻ sản phẩm không nhảy khi lỗi hiện ra.
+        .rf_error { display: block; height: 24px; margin-top: 4px; font-weight: 400; white-space: nowrap; }
     }
     @media(max-width: 760px) {
         .rf_inputs, .rf_row { grid-template-columns: 1fr; gap: 8px; }
@@ -71,3 +74,16 @@
 
 // Cảnh báo dùng viền đều bốn cạnh.
 .rf_progress .alert, .o_form_view .alert.rf_block, .modal .alert.rf_block { border-width: 1px; }
+
+.rf_sim {
+    display: inline-block; border: 1px solid #ce7900; border-radius: 4px; background: #fff7e8; color: #925000;
+    font-size: .75rem; font-weight: 700; letter-spacing: .06em; padding: 1px 6px;
+}
+.rf_ship {
+    display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0;
+    li { border: 1px solid var(--border-color,#dedee5); border-radius: 999px; padding: 4px 12px; color: var(--text-muted,#627083); }
+    .done { border-color: #148074; color: #148074; &::before { content: "✓ "; } }
+    .current { border-color: #7862ac; background: #7862ac; color: #fff; font-weight: 600; }
+    .bad { border-color: #b42318; background: #fff5f4; color: #b42318; font-weight: 600; }
+    .warn { border-color: #ce7900; background: #fff7e8; color: #925000; font-weight: 600; }
+}

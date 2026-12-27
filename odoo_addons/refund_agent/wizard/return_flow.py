@@ -25,9 +25,26 @@ STEPS = {
     "resolve": ("Xử lý chênh lệch", "intake"),
     "reserve": ("Chọn phương thức trả hàng", "intake"),
     "receive": ("Nhận hàng trả", "inspection"),
-    "inspect": ("Kiểm hàng", "inspection"),
+    "inspect": ("Ghi nhận kết quả kiểm hàng", "inspection"),
     "calculate": ("Tính tiền hoàn", "intake"),
     "cancel": ("Hủy yêu cầu", "intake"),
+}
+
+
+# Việc nhân viên cần làm tiếp, hiện trên Ticket và phiếu nhập trả.
+STEP_HINTS = {
+    "verify": "Xác minh khách hàng.",
+    "reserve": "Chọn cách khách trả hàng.",
+    "shipping": "Chờ đơn vị vận chuyển giao hàng về kho.",
+    "receive": "Xác nhận nhận hàng.",
+    "inspect": "Ghi nhận kết quả kiểm hàng.",
+    "calculate": "Tính tiền hoàn.",
+    "resolve": "Chọn cách xử lý chênh lệch kiểm hàng.",
+}
+STATE_HINTS = {
+    "waiting_confirm": "Chờ khách xác nhận phương án.",
+    "waiting_approval": "Duyệt phương án hoàn.",
+    "approved": "Chi hoàn tiền.",
 }
 
 
@@ -234,6 +251,7 @@ class ReturnCase(models.Model):
 
     can_cancel = fields.Boolean(compute="_can_cancel")
     flow_step = fields.Char(compute="_flow_display")
+    next_hint = fields.Char(compute="_flow_display")
     flow_product = fields.Char(compute="_flow_display")
     flow_order = fields.Char(compute="_flow_display")
     flow_amount = fields.Char(compute="_flow_display")
@@ -303,6 +321,17 @@ class ReturnCase(models.Model):
             return "receive"
         return {"draft": "verify", "verified": "reserve", "inspected": "calculate"}.get(self.state)
 
+    def _next_hint(self) -> str | bool:
+        step = self._next_step()
+        if step in ("shipping", "receive") and self.return_picking_id.sudo().state == "done":
+            prefix = "Cập nhật vận đơn đến khi giao xong, rồi bấm" if step == "shipping" else "Bấm"
+            return f"{prefix} Xác nhận nhận hàng để đối chiếu sê-ri. Phiếu kho đã Done nhưng Ticket chưa ghi nhận."
+        if step:
+            return STEP_HINTS.get(step, False)
+        if self.state == "inspected":
+            return "Không phát sinh hoàn tiền. Bàn giao lại hàng bị từ chối (nếu có) rồi đóng Ticket."
+        return STATE_HINTS.get(self.state, False)
+
     def _hold_problem(self) -> str | None:
         """Lý do không thể giữ hàng cho bản nháp này, hoặc None nếu còn đủ số lượng."""
         self.ensure_one()
@@ -329,6 +358,7 @@ class ReturnCase(models.Model):
             source = line.sale_line_id or line.pos_line_id
             case.received_count = sum(case.line_ids.mapped("received_qty"))
             case.flow_step = case._next_step() if line else False
+            case.next_hint = case._next_hint() if line else False
             case.flow_product = ", ".join(case.line_ids.mapped("return_product"))
             case.flow_order = source.order_id.name if source else False
             case.request_note = "\n".join(filter(None, case.line_ids.mapped("customer_note")))

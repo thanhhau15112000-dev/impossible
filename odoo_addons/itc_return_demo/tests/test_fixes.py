@@ -2,7 +2,7 @@ from io import BytesIO
 from types import SimpleNamespace
 
 from odoo import Command, fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.refund_agent.services import read_order_snapshot
@@ -37,14 +37,10 @@ class TestReturnFixes(TransactionCase):
     def test_new_ticket_refunds_by_bank_transfer(self):
         self.assertEqual(self.env["refund.case"].default_get(["refund_method"])["refund_method"], "bank_transfer")
 
-    def test_inspector_receipt_links_stock_return(self):
-        inspector = self.env["res.users"].with_context(no_reset_password=True).create({
-            "name": "Kiểm hàng thử", "login": "inspector_receipt_test",
-            "group_ids": [Command.set([self.env.ref(name).id for name in (
-                "base.group_user", "refund_agent.group_refund_inspection",
-                "sales_team.group_sale_salesman_all_leads",
-            )])],
-        })
+    def _case_waiting_receipt(self):
+        """Ticket một chuột đang chờ nhận hàng, cùng nhân viên kiểm hàng."""
+        inspector = self._user("inspector_receipt_test", "refund_agent.group_refund_inspection",
+                               "sales_team.group_sale_salesman_all_leads")
         product = self.env["product.product"].create({"name": "Chuột thử", "is_storable": True})
         partner = self.env["res.partner"].create({"name": "Khách thử", "email": "khach@localhost.test"})
         currency = self.env.ref("base.VND")
@@ -61,12 +57,85 @@ class TestReturnFixes(TransactionCase):
         }})
         case._mark_order_verified(order, fields.Datetime.now())
         case._transition_state("verified", "waiting_return")
+        case._prepare_receipt()
+        return case, order, inspector
+
+    def _user(self, login, *groups):
+        return self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": login, "login": login,
+            "group_ids": [Command.set([self.env.ref(name).id for name in ("base.group_user", *groups)])],
+        })
+
+    def _receive(self, case, inspector):
         self.env["refund.flow"].with_user(inspector).create({
             "case_id": case.id, "step": "receive", "revision": case.version, "quantity": 1,
         }).action_apply()
+
+    def _validate_directly(self, receipt):
+        receipt.move_ids.write({"quantity": 1, "picked": True})
+        receipt.with_context(skip_sms=True, skip_backorder=True).button_validate()
+
+    def test_inspector_receipt_links_stock_return(self):
+        case, order, inspector = self._case_waiting_receipt()
+        receipt = case.return_picking_id
+        keeper = self._user("keeper_receipt_test", "stock.group_stock_user")
+        self.assertFalse(receipt.with_user(keeper).refund_case_id)
+        self.assertFalse(order.picking_ids.filtered(lambda p: p != receipt).with_user(keeper).refund_guide)
+        with self.assertRaisesRegex(UserError, "Ticket hoàn tiền"), self.env.cr.savepoint():
+            self._validate_directly(receipt)
+        self.assertNotEqual(receipt.state, "done")
+        receipt.invalidate_recordset()
+        self.assertEqual(receipt.with_user(inspector).refund_next_step, "receive")
+        self.assertEqual(receipt.with_user(inspector).action_receive_refund()["context"]["default_step"], "receive")
+        self._receive(case, inspector)
         self.assertEqual(case.state, "received")
-        self.assertEqual(case.line_id.return_move_id, case.return_picking_id.move_ids)
+        self.assertEqual(receipt.state, "done")
+        self.assertEqual(case.line_id.return_move_id, receipt.move_ids)
+        self.assertEqual(case.next_hint, "Ghi nhận kết quả kiểm hàng.")
+        receipt.invalidate_recordset()  # Mỗi request thật đọc lại từ đầu.
+        self.assertIn("Đã nhận 1 sản phẩm. Tiếp theo: ghi nhận kết quả kiểm hàng.",
+                      receipt.with_user(inspector).refund_guide)
         event = case.event_ids.filtered(lambda e: '"return_move_id"' in (e.changes or ""))
         self.assertEqual(event.audit_stage, 1)
         item = read_order_snapshot(self.env["refund.order.source"]._session(), "sales", order.id).lines[0]
         self.assertEqual((item.returned_qty, item.held_qty), (0, 1))
+
+    def test_simulated_verification_is_recorded_as_simulation(self):
+        _case, order, inspector = self._case_waiting_receipt()
+        order = order.copy()
+        order.action_confirm()
+        order.picking_ids.move_ids.write({"quantity": 1, "picked": True})
+        order.picking_ids.with_context(skip_sms=True, skip_backorder=True).button_validate()
+        draft = self.env["refund.case"].create({"line_vals": {
+            "sale_line_id": order.order_line.id, "requested_qty": 1, "reason_code": "damaged",
+        }})
+        with self.assertRaises(AccessError):
+            draft.with_user(inspector).action_simulate_verification()
+        intake = self._user("intake_sim_test", "refund_agent.group_refund_intake",
+                            "sales_team.group_sale_salesman_all_leads")
+        draft.with_user(intake).action_simulate_verification()
+        self.assertEqual((draft.state, draft.verification_method), ("verified", "Giả lập (demo)"))
+        with self.assertRaises(UserError):
+            draft.with_user(intake).action_simulate_verification()
+
+    def test_receipt_validated_before_can_still_be_recorded(self):
+        # Phiếu đã nhập thẳng ở bản cũ: Ticket nói rõ và vẫn ghi nhận được.
+        case, _order, inspector = self._case_waiting_receipt()
+        receipt = case.return_picking_id
+        case.sudo().write({"return_picking_id": False})
+        self._validate_directly(receipt)
+        case.sudo().write({"return_picking_id": receipt.id})
+        self.env.invalidate_all()
+        self.assertIn("Ticket chưa ghi nhận", case.next_hint)
+        self.assertIn("Ticket chưa ghi nhận", receipt.refund_guide)
+        self.assertIn("còn 1 bước", receipt.refund_guide)
+        case.sudo().write({"return_method": "ghn", "shipping_status": "transit"})
+        self.env.invalidate_all()
+        self.assertEqual(receipt.refund_next_step, "shipping")
+        self.assertIn("còn 2 bước", receipt.refund_guide)
+        self.assertIn("Đang vận chuyển", receipt.refund_guide)
+        self.assertEqual(receipt.refund_guide.count("chưa ghi nhận"), 1)
+        case.sudo().write({"return_method": False, "shipping_status": False})
+        self.env.invalidate_all()
+        self._receive(case, inspector)
+        self.assertEqual(case.state, "received")
