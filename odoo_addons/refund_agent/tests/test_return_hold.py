@@ -271,3 +271,16 @@ class TestHoldOnTicket(TransactionCase):
         undelivered = make_order(self.env, self.partner, self.product, 1)
         undelivered.action_confirm()
         self.assertIn("chưa xác nhận giao hàng", make_draft(self.env, undelivered.order_line).remaining_info)
+
+    def test_fee_is_not_offered_for_return(self) -> None:
+        """Phí giao hàng nằm trong đơn nhưng không hiện để chọn trả."""
+        fee = self.env["product.product"].create({"name": "Phí giao hàng", "type": "service"})
+        order = self.line.order_id
+        self.env["sale.order.line"].create({"order_id": order.id, "product_id": fee.id, "qty_delivered": 1})
+        lookup = self.env["refund.order.lookup"].with_user(self.staff).create({
+            "matched_by": "order_code", "query": order.name,
+        })
+        lookup._open_products(self.env["refund.order.lookup.line"].with_user(self.staff).create({
+            "lookup_id": lookup.id, "source": "sales", "order_id": order.id,
+        }))
+        self.assertEqual(lookup.product_ids.mapped("order_line_id"), self.line.ids)

@@ -219,7 +219,7 @@ class RefundOrderLookup(models.TransientModel):
     def _read_products(self, order: "RefundOrderLookupLine") -> tuple[OrderLineData, ...]:
         """Đọc sản phẩm của đơn qua dịch vụ H05-A, đổi lỗi thành thông báo dễ hiểu."""
         try:
-            return refund_services.read_order_lines(
+            lines = refund_services.read_order_lines(
                 self._session(), order.source, order.order_id
             )
         except NotImplementedError as error:
@@ -229,6 +229,11 @@ class RefundOrderLookup(models.TransientModel):
         except (NotFoundError, PermissionDeniedError) as error:
             # Không nói rõ là thiếu quyền hay không có đơn, để không lộ thông tin.
             raise UserError("Không mở được đơn này. Hãy tìm lại đơn.") from error
+        # Phí giao hàng và dịch vụ không phải hàng trả lại được.
+        model = "sale.order.line" if order.source == "sales" else "pos.order.line"
+        goods = self.env[model].browse([line.line_ref.line_id for line in lines]).filtered(
+            lambda row: row.product_id.type != "service")
+        return tuple(line for line in lines if line.line_ref.line_id in goods.ids)
 
     order_total_text = fields.Char(compute="_compute_payment_summary")
     payment_status = fields.Selection([
