@@ -1,10 +1,11 @@
 """Màn hình tra cứu đơn cho nhân viên tiếp nhận (T02.2)."""
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 from ..services import refund_services
 from ..services.contracts import (
+    InvoiceInfo,
     NotFoundError,
     OrderLineData,
     OrderLineRef,
@@ -12,8 +13,8 @@ from ..services.contracts import (
     SessionContext,
     ValidationError,
 )
-from ..services.odoo_order_reader import OdooOrderReader
-from ..services.order_lookup import MAX_RESULTS, mask_name, search_orders
+from ..services.odoo_order_reader import OdooOrderReader, to_invoice
+from ..services.order_lookup import MAX_RESULTS, OrderLookupSession, mask_name, search_orders
 from ..services.ticket_intake import ReturnChoice, available_quantity, check_choices
 
 
@@ -64,6 +65,7 @@ class RefundOrderLookup(models.TransientModel):
 
     def action_catalog(self) -> dict[str, object]:
         self.ensure_one()
+        self._reader()
         product_ids = set()
         for model, conditions in (
             ("sale.order.line", [("order_id.state", "=", "sale"), ("product_uom_qty", ">", 0),
@@ -107,6 +109,7 @@ class RefundOrderLookup(models.TransientModel):
     def _browse_orders(self) -> dict[str, object]:
         if self.matched_by == "product_name" and not self.filter_product_id:
             return self.action_catalog()
+        self._reader()
         limit = 5 if self.matched_by == "recent" else MAX_RESULTS
         rows = []
         for source, model, domain in (
@@ -140,10 +143,10 @@ class RefundOrderLookup(models.TransientModel):
                 }
                 if self.matched_by == "invoice":
                     invoices = order.invoice_ids if source == "sales" else order.account_move
-                    names = [inv.name for inv in invoices if inv.name and inv.name != "/"]
+                    names = [_invoice_label(to_invoice(inv)) for inv in invoices if inv.name and inv.name != "/"]
                     if not names:
                         continue
-                    row["invoice_names"] = ", ".join(names)
+                    row["invoice_names"] = "\n".join(names)
                 rows.append(row)
         rows.sort(key=lambda row: row["purchased_at"], reverse=True)
         if self.filter_product_id:
@@ -161,6 +164,25 @@ class RefundOrderLookup(models.TransientModel):
     def _session(self) -> SessionContext:
         """Người dùng và công ty lấy từ phiên Odoo, không lấy từ ô nhập."""
         return self.env["refund.order.source"]._session()
+
+    @api.model
+    def _lookup_session(self) -> OrderLookupSession:
+        """Phiên để module khác gọi ``refund_services.lookup_order``."""
+        return OrderLookupSession(
+            user_id=self.env.uid,
+            company_id=self.env.company.id,
+            is_authenticated=not self.env.user._is_public(),
+            order_reader=OdooOrderReader(self.env),
+        )
+
+    def _reader(self) -> OdooOrderReader:
+        """Nguồn đọc đơn theo quyền của người đang tìm."""
+        reader = OdooOrderReader(self.env)
+        if not reader.sources():
+            raise AccessError(
+                "Bạn chưa có quyền xem đơn Sales hoặc POS. Hãy nhờ quản trị cấp quyền."
+            )
+        return reader
 
     def _reopen(self) -> dict[str, object]:
         """Mở lại chính màn hình này để hiện dữ liệu mới."""
@@ -184,7 +206,7 @@ class RefundOrderLookup(models.TransientModel):
         try:
             # Lấy dư một đơn để biết còn kết quả chưa hiện hay không.
             results = search_orders(
-                OdooOrderReader(self.env),
+                self._reader(),
                 self._session(),
                 self.query or "",
                 self.matched_by,
@@ -205,7 +227,7 @@ class RefundOrderLookup(models.TransientModel):
                     "source": result.source,
                     "order_id": result.order_id,
                     "order_name": result.order_name,
-                    "invoice_names": ", ".join(result.invoice_names),
+                    "invoice_names": "\n".join(map(_invoice_label, result.invoices)),
                     # Odoo chỉ nhận giờ UTC không gắn múi giờ.
                     "purchased_at": result.purchased_at
                     and result.purchased_at.replace(tzinfo=None),
@@ -335,9 +357,9 @@ class RefundOrderLookup(models.TransientModel):
                 fields.Command.create({
                     "order_line_id": line.line_ref.line_id,
                     "product_code": line.product_code,
-                    "product_name": (line.product_name if line.delivered_qty else
-                                     f"{line.product_name} · Chưa xác nhận giao hàng"),
+                    "product_name": line.product_name,
                     "ordered_qty": line.ordered_qty,
+                    "delivered_qty": "Chưa rõ" if line.delivered_qty is None else str(line.delivered_qty),
                     "returned_qty": line.returned_qty,
                     "held_qty": line.held_qty,
                     "available_qty": available_quantity(line),
@@ -400,6 +422,15 @@ class RefundOrderLookup(models.TransientModel):
         return {**action, "res_id": cases.id, "views": [(False, "form")]}
 
     def _not_found_message(self) -> str:
+        """Báo không có đơn, kèm nguồn chưa tìm được vì thiếu quyền."""
+        message = self._no_match_message()
+        sources = self._reader().sources()
+        if len(sources) == 1:
+            seen, missing = ("Sales", "POS") if sources == ("sales",) else ("POS", "Sales")
+            message += f" Mới tìm trong đơn {seen}, tài khoản chưa có quyền xem đơn {missing}."
+        return message
+
+    def _no_match_message(self) -> str:
         """Nêu lại nội dung vừa tìm để người dùng tự đối chiếu."""
         text = self.query.strip()
         # Nội dung quá dài thì cắt bớt cho dễ đọc.
@@ -413,6 +444,20 @@ class RefundOrderLookup(models.TransientModel):
             )
         label = "mã hóa đơn" if self.matched_by == "invoice" else "mã đơn"
         return f"Không tìm thấy đơn nào với {label} {text}. Kiểm tra lại mã hoặc đổi kiểu tìm."
+
+
+def _invoice_label(invoice: InvoiceInfo) -> str:
+    """Mã kèm loại và trạng thái, ví dụ ``INV/2026/00001 (đã hủy)``."""
+    notes = [
+        note
+        for note, shown in (
+            ("phiếu hoàn tiền", invoice.is_credit_note),
+            ("nháp", invoice.status == "draft"),
+            ("đã hủy", invoice.status == "cancelled"),
+        )
+        if shown
+    ]
+    return f"{invoice.name} ({', '.join(notes)})" if notes else invoice.name
 
 
 def _format_amount(amount: int | None) -> str:
@@ -431,7 +476,8 @@ class RefundOrderLookupLine(models.TransientModel):
     # Chỉ là số ID, phải đi cùng source vì Sales và POS có thể trùng ID.
     order_id = fields.Integer(string="ID đơn", required=True)
     order_name = fields.Char(string="Mã đơn")
-    invoice_names = fields.Char(string="Mã hóa đơn")
+    # Mỗi mã một dòng để không bị cắt mất phần ghi chú đã hủy hay phiếu hoàn.
+    invoice_names = fields.Text(string="Mã hóa đơn")
     purchased_at = fields.Datetime(string="Ngày mua")
     masked_customer = fields.Char(string="Khách hàng")
 
@@ -469,6 +515,8 @@ class RefundOrderLookupProduct(models.TransientModel):
     product_code = fields.Char(string="Mã", readonly=True)
     product_name = fields.Char(string="Sản phẩm", readonly=True)
     ordered_qty = fields.Integer(string="SL mua", readonly=True)
+    # Để dạng chữ vì chưa rõ số đã giao khác với đã giao 0.
+    delivered_qty = fields.Char(string="Đã giao", readonly=True)
     returned_qty = fields.Integer(string="Đã trả", readonly=True)
     held_qty = fields.Integer(string="Đang xử lý", readonly=True)
     available_qty = fields.Integer(string="SL có thể trả", readonly=True)

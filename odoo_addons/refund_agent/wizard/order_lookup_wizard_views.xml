@@ -117,6 +117,7 @@
                             <field name="product_name" width="230px"/>
                             <field name="paid_amount" width="110px"/>
                             <field name="ordered_qty" width="70px"/>
+                            <field name="delivered_qty" width="75px"/>
                             <field name="returned_qty" width="85px"/>
                             <field name="held_qty" width="95px"/>
                             <field name="available_qty" width="90px"/>
@@ -136,6 +137,28 @@
                 </footer>
             </form>
         </field>
+    </record>
+
+    <!-- Kết quả tra cứu là của riêng từng người, người khác đoán số ID cũng không đọc được -->
+    <record id="rule_refund_order_lookup_own" model="ir.rule">
+        <field name="name">Tra cứu đơn: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_refund_order_lookup_line_own" model="ir.rule">
+        <field name="name">Đơn tìm được: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup_line"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_refund_lookup_item_own" model="ir.rule">
+        <field name="name">Sản phẩm tìm được: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_lookup_item"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_refund_order_lookup_product_own" model="ir.rule">
+        <field name="name">Sản phẩm trong đơn: chỉ người đang tra cứu</field>
+        <field name="model_id" ref="model_refund_order_lookup_product"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
     </record>
 
     <record id="refund_order_lookup_action" model="ir.actions.act_window">
