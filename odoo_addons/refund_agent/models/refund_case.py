@@ -545,6 +545,8 @@ class RefundCase(models.Model):
         if new_state in ("cancelled", "closed"):
             if (self.return_method == "ghn" and self.shipping_status not in ("cancelled", "delivered")):
                 raise UserError("Cần xử lý xong vận đơn GHN trước khi kết thúc Ticket.")
+            if current_state in ("cancelled", "closed"):
+                raise UserError("Ticket đã kết thúc.")
             if new_state == "cancelled" and self.env["refund.order.source"]._ticket_paid(self):
                 raise UserError("Không hủy Ticket đã chi hoàn.")
             if self.cancel_hold != "none" and (not settlement or settlement.cancel_hold != self.cancel_hold):
