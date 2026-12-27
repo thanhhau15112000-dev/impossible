@@ -4,7 +4,7 @@ Phân công theo [backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/s
 
 ## Sprint 1 · 16/12–27/12/2026
 
-Tính đến 27/12, trong 21 việc chính có 12 việc đã xong, 7 việc đang chờ review và 2 việc đang làm.
+Sprint 1 đã đóng trên Jira ngày 27/12. Trong 21 việc chính có 12 việc đã xong, liệt kê ở bảng dưới. Chín việc còn lại chuyển sang Sprint 2, gồm 7 việc đang chờ review và 2 việc đang làm.
 
 | Người | Việc | Hạn trên Jira |
 |---|---|---|
@@ -14,12 +14,21 @@ Tính đến 27/12, trong 21 việc chính có 12 việc đã xong, 7 việc đa
 | Tân | Danh sách và chi tiết Ticket ([ITCP-146](https://thanhtanto1208.atlassian.net/browse/ITCP-146)) | 26/12, đã xong |
 | Tân | Tra cứu đơn ([ITCP-149](https://thanhtanto1208.atlassian.net/browse/ITCP-149)), lập Ticket từ đơn vừa tìm ([ITCP-208](https://thanhtanto1208.atlassian.net/browse/ITCP-208)), luồng chuyển trạng thái ([ITCP-150](https://thanhtanto1208.atlassian.net/browse/ITCP-150)) | 27/12, đã xong |
 | Quỳnh | Đối chiếu quy tắc nghiệp vụ ([ITCP-99](https://thanhtanto1208.atlassian.net/browse/ITCP-99)), bộ chính sách mẫu và ca tính tay ([ITCP-152](https://thanhtanto1208.atlassian.net/browse/ITCP-152)) | 20/12, đã xong |
-| Quỳnh | Phiên bản chính sách ([ITCP-92](https://thanhtanto1208.atlassian.net/browse/ITCP-92)), kiểm điều kiện hoàn ([ITCP-155](https://thanhtanto1208.atlassian.net/browse/ITCP-155)) | 23/12 và 26/12 |
-| Quỳnh | Voucher và trả cả nhóm ([ITCP-97](https://thanhtanto1208.atlassian.net/browse/ITCP-97)), lưu kết quả đánh giá ([ITCP-161](https://thanhtanto1208.atlassian.net/browse/ITCP-161)), phạm vi chính sách và tách người duyệt, người chi ([ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171)) | 27/12 |
-| Phong | Kiểm điều kiện theo nhóm hàng và tình trạng sản phẩm ([ITCP-207](https://thanhtanto1208.atlassian.net/browse/ITCP-207)), kiểm thử chung Sprint 1 ([ITCP-157](https://thanhtanto1208.atlassian.net/browse/ITCP-157)) | 26–27/12 |
-| Phong | Ghi nhận kho đã nhận hàng ([ITCP-95](https://thanhtanto1208.atlassian.net/browse/ITCP-95)), ghi kết quả kiểm hàng ([ITCP-160](https://thanhtanto1208.atlassian.net/browse/ITCP-160)) | Bắt đầu từ Sprint 1, hạn 03/01 |
 
 ## Sprint 2 · 28/12/2026–10/01/2027
+
+Sprint 2 đã mở trên Jira từ tối 27/12.
+
+### Việc chuyển từ Sprint 1
+
+| Người | Việc | Tình trạng | Hạn trên Jira |
+|---|---|---|---|
+| Quỳnh | Phiên bản chính sách ([ITCP-92](https://thanhtanto1208.atlassian.net/browse/ITCP-92)), kiểm điều kiện hoàn ([ITCP-155](https://thanhtanto1208.atlassian.net/browse/ITCP-155)) | Chờ review | 23/12 và 26/12 |
+| Quỳnh | Voucher và trả cả nhóm ([ITCP-97](https://thanhtanto1208.atlassian.net/browse/ITCP-97)), lưu kết quả đánh giá ([ITCP-161](https://thanhtanto1208.atlassian.net/browse/ITCP-161)), phạm vi chính sách và tách người duyệt, người chi ([ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171)) | Chờ review | 27/12 |
+| Phong | Kiểm điều kiện theo nhóm hàng và tình trạng sản phẩm ([ITCP-207](https://thanhtanto1208.atlassian.net/browse/ITCP-207)), kiểm thử chung Sprint 1 ([ITCP-157](https://thanhtanto1208.atlassian.net/browse/ITCP-157)) | Chờ review | 26–27/12 |
+| Phong | Ghi nhận kho đã nhận hàng ([ITCP-95](https://thanhtanto1208.atlassian.net/browse/ITCP-95)), ghi kết quả kiểm hàng ([ITCP-160](https://thanhtanto1208.atlassian.net/browse/ITCP-160)) | Đang làm | 03/01 |
+
+### Việc của Sprint 2
 
 | Người | Việc | Hạn trên Jira |
 |---|---|---|

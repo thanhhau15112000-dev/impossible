@@ -2,7 +2,7 @@
 
 **Retail Refund Agent** là đề tài xây dựng module Odoo 19 Community có chatbot AI hỗ trợ nhân viên xử lý đổi trả và hoàn tiền cho đơn online và đơn tại quầy.
 
-Dự án đang ở Sprint 1 (16/12–27/12/2026). Code được gộp vào nhánh `staging`, nhánh `main` giữ tài liệu yêu cầu, kế hoạch và báo cáo tiến độ.
+Sprint 1 đã kết thúc ngày 27/12/2026, dự án đang ở Sprint 2 (đến 10/01/2027). Code được gộp vào nhánh `staging`, nhánh `main` giữ tài liệu yêu cầu, kế hoạch và báo cáo tiến độ.
 
 ![status: in development](https://img.shields.io/badge/status-in%20development-2f81f7?style=flat&labelColor=21262d)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-30363d?style=flat&logo=python&logoColor=white&labelColor=21262d)
@@ -24,7 +24,7 @@ Cách chạy Odoo và cài addon xem ở [README nhánh staging](https://github.
 
 Khi khách muốn trả một sản phẩm trong đơn hàng, cửa hàng cần đối chiếu đúng món cần trả, số lượng, lý do, giá thực trả sau giảm giá và kết quả kiểm hàng. Các thông tin này thường nằm tách biệt giữa đơn hàng, kho/cửa hàng và bộ phận kế toán, khiến nhân viên hỗ trợ phải hỏi chéo từng bên mỗi khi khách liên hệ.
 
-Dự án gom toàn bộ thông tin trên vào một hồ sơ hoàn tiền gắn trực tiếp với từng dòng sản phẩm trong đơn gốc. Agent chịu trách nhiệm tra cứu đơn hàng, lịch sử thanh toán và chính sách đổi trả để đề xuất số tiền hoàn hoặc nêu phần dữ liệu còn thiếu. Việc phê duyệt thuộc về người có thẩm quyền, còn việc tính lại số tiền và tạo chứng từ chi do module Odoo thực hiện.
+Dự án gom toàn bộ thông tin trên vào một hồ sơ hoàn tiền gắn với đúng các dòng sản phẩm khách muốn trả trong đơn gốc. Agent chịu trách nhiệm tra cứu đơn hàng, lịch sử thanh toán và chính sách đổi trả để đề xuất số tiền hoàn hoặc nêu phần dữ liệu còn thiếu. Việc phê duyệt thuộc về người có thẩm quyền, còn việc tính lại số tiền và tạo chứng từ chi do module Odoo thực hiện.
 
 ## Luồng xử lý dự kiến
 
