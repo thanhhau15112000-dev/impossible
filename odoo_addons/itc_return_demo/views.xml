@@ -29,7 +29,7 @@
                 <field name="has_rejected" invisible="1"/>
                 <field name="checking_payment" invisible="1"/>
                 <group>
-                    <field name="approval_level" invisible="not approval_level"/>
+                    <field name="approval_level" invisible="not approval_level or amount_breakdown"/>
                     <field name="customer_choice" invisible="not customer_choice"/>
                     <field name="customer_feedback" invisible="not customer_feedback"/>
                 </group>

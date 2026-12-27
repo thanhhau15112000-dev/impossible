@@ -124,9 +124,10 @@
                         <field name="flow_amount" class="fs-2 fw-bold text-success"/>
                     </div>
                     <h4 invisible="flow_step != 'resolve'">Xử lý chênh lệch khi kiểm hàng</h4>
+                    <field name="amount_breakdown" nolabel="1" class="d-block w-100 mb-2" invisible="not amount_breakdown"/>
                     <field name="flow_message" class="w-100 mb-2" style="white-space: pre-line; line-height: 1.7"
-                           invisible="not flow_message or state in ('paid', 'closed', 'cancelled')"/>
-                    <details class="mb-2" invisible="not flow_message or state not in ('paid', 'closed', 'cancelled')">
+                           invisible="not flow_message or amount_breakdown or state in ('paid', 'closed', 'cancelled')"/>
+                    <details class="mb-2" invisible="not flow_message or amount_breakdown or state not in ('paid', 'closed', 'cancelled')">
                         <summary>Cách tính</summary>
                         <field name="flow_message" class="w-100 mb-0" style="white-space: pre-line; line-height: 1.7"/>
                     </details>
