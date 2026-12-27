@@ -230,6 +230,34 @@ class TestSerialCheck(TransactionCase):
         self.assertEqual(case.state, "received")
         self.assertEqual(case.line_ids.mapped("serial_status"), ["matched", "matched"])
 
+    def test_intake_picks_one_serial_on_the_reserve_form(self) -> None:
+        product = self.env["product.product"].create({
+            "name": "Chuột hai chiếc", "is_storable": True, "tracking": "serial", "categ_id": self.category.id,
+        })
+        for name in ("SN-10", "SN-11"):
+            lot = self.env["stock.lot"].create({"name": name, "product_id": product.id})
+            self.env["stock.quant"]._update_available_quantity(product, self.stock, 1, lot_id=lot)
+        order = self.env["sale.order"].create({
+            "partner_id": self.partner.id, "pricelist_id": self.pricelist.id,
+            "order_line": [Command.create({"product_id": product.id, "product_uom_qty": 2, "price_unit": PRICE})],
+        })
+        order.action_confirm()
+        order.picking_ids.action_assign()
+        order.picking_ids.move_ids.picked = True
+        order.picking_ids.with_context(skip_sms=True, skip_backorder=True).button_validate()
+        case = self.env["refund.case"].create({"line_vals": {
+            "sale_line_id": order.order_line.id, "requested_qty": 1, "reason_code": "damaged",
+        }})
+        case._mark_order_verified(order, order.date_order)
+        action = case.with_user(self.intake).action_flow()
+        form = Form(self.env["refund.flow"].with_user(self.intake).with_context(action["context"]),
+                    view="refund_agent.view_return_flow")
+        form.method = "counter"
+        form.selected_lots.clear()  # Bản demo có thể đã chọn sẵn một sê-ri.
+        form.selected_lots.add(self.env["stock.lot"].search([("name", "=", "SN-11"), ("product_id", "=", product.id)]))
+        form.save().action_apply()
+        self.assertEqual((case.state, case.line_id.reserved_serials), ("waiting_return", "SN-11"))
+
     def _proposal_after_manager_accepts(self, paid: int) -> Any:
         """Đi hết từ báo sê-ri đến tính tiền trên đơn đã thu `paid` đồng."""
         order = self._sale(("SN-9",))
