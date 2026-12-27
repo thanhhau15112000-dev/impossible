@@ -29,7 +29,8 @@ flowchart LR
     end
     subgraph B["Tiếp nhận và kho"]
         e["2. Xác minh, giữ đúng món"]
-        f["4. Nhận và kiểm hàng"]
+        f["4a. Nhận hàng trả"]
+        kiem["4b. Kiểm từng dòng hàng"]
         g["5. Đối chiếu chính sách và đề xuất"]
         h["10. Kiểm tra bàn giao và đóng"]
     end
@@ -37,8 +38,8 @@ flowchart LR
         i["7. Người có quyền duyệt"]
         j["8. Kế toán kiểm tra và chi mô phỏng"]
     end
-    a --> e --> b --> f --> g --> c --> i -->|Bản mới sau rút hủy cần quản lý gỡ giữ trước| j --> d --> h
-    f -->|Chưa thấy lỗi| x["Kho kiểm lại"] --> f
+    a --> e --> b --> f --> kiem --> g --> c --> i -->|Bản mới sau rút hủy cần quản lý gỡ giữ trước| j --> d --> h
+    kiem -->|Chưa thấy lỗi| x["Kho kiểm lại"] --> kiem
     i -->|Khách xin hủy trước khi chi| y["Chặn duyệt và chi, quản lý xét hủy"]
     y -->|Đồng ý hủy| r["Kho bàn giao, xử lý phí, quản lý kết thúc hủy"] --> h
     y -->|Rút hoặc bác khi kho còn giữ hàng| s["Lập bản mới, vẫn chặn chi"] --> c

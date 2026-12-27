@@ -28,9 +28,15 @@ Khách dùng tài khoản và giao diện của cửa hàng trên Odoo. Từ l�
 4. **Xét hoàn tiền.** Ghi nhận lý do hàng hỏng, giao sai, không đúng mô tả, khách đổi ý hoặc lý do khác kèm mô tả. Khi khách đổi ý, đối chiếu yêu cầu nguyên seal của chính sách áp dụng nếu sản phẩm vốn có seal. Với hàng vốn không có seal, áp dụng D11b.
 5. **Theo dõi đến kết quả cuối.** Giữ nguyên phiếu hỗ trợ (Ticket) gốc khi chuyển hướng xử lý. Agent và nhân viên tra lại được các bước đã qua, lý do đổi hướng, trạng thái hiện tại và bên đang xử lý để khách không phải trình bày lại.
 
-### Một Ticket cho mỗi dòng hàng trong từng lần yêu cầu
+### Một Ticket cho mỗi lần yêu cầu trên một đơn
 
-Khách chọn hai dòng hàng thì tạo hai Ticket xử lý độc lập. Cùng một dòng mua ba chiếc, hôm nay trả một, lần sau trả hai thì mỗi lần có mã Ticket riêng. Mỗi Ticket có số lượng, trạng thái và lịch sử riêng. Hệ thống cộng dồn số lượng và tiền theo dòng bán gốc để tránh hoàn trùng.
+Ticket hoàn gồm các dòng hàng khách chọn trong một lần yêu cầu trên cùng một đơn. Mỗi dòng bán xuất hiện tối đa một lần trong Ticket, có số lượng, lý do, kết quả kiểm hàng và số tiền riêng. Cùng một dòng mua ba chiếc, hôm nay trả một, lần sau trả hai thì mỗi lần có mã Ticket riêng. Hệ thống cộng dồn số lượng và tiền theo dòng bán gốc để tránh hoàn trùng.
+
+Trạng thái và lịch sử thuộc về Ticket. Khách xác nhận phương án, người có quyền duyệt và xác nhận chi một lần cho cả Ticket. Hủy áp dụng cho cả Ticket. Khi trả qua GHN, hàng của Ticket đi chung một vận đơn.
+
+- **Dòng còn vướng:** Một dòng chưa kiểm xong hoặc cần đối chiếu thì cả Ticket dừng ở bước đó.
+- **Dòng không được hoàn:** Dòng không đủ điều kiện theo chính sách được bàn giao lại cho khách, các dòng còn lại tiếp tục được hoàn, trừ khi D21a yêu cầu trả cả nhóm ưu đãi.
+- **Khách không đồng ý phương án:** Khách yêu cầu xem xét lại hoặc nhận lại toàn bộ hàng của Ticket.
 
 **D31 · Chống trùng từ lúc tạo Ticket hoàn.** Yêu cầu hỗ trợ chưa xác minh chỉ ghi nhận nhu cầu. Khi xác minh được quyền đối với đơn, mới cho chuyển sang yêu cầu hoàn và giữ số lượng. Số lượng khả dụng bằng số đã mua trừ số đã hoàn và số đang yêu cầu hoàn trên dòng gốc. Không chọn lại cùng đơn vị hoặc serial đang có Ticket hoàn hay đã hoàn. Các đơn vị khác cùng mã sản phẩm vẫn được chọn. Tư vấn không giữ số lượng. Khi chuyển từ tư vấn sang hoàn, kiểm tra như lúc tạo mới. Hủy hoặc từ chối hợp lệ thì giải phóng phần chưa hoàn nếu đủ điều kiện. Đang chi hoặc chưa rõ kết quả vẫn giữ. Máy chủ kiểm tra và ghi trong cùng giao dịch để chặn hai yêu cầu đồng thời.
 
@@ -80,7 +86,7 @@ Khi thiết lập, merchant chọn cách xử lý theo chương trình. Khi xét
 
 **Ví dụ.** A giá 950.000đ, B giá 50.000đ, voucher giảm 100.000đ. Trả riêng B thiếu 50.000đ để bù ưu đãi. Khách phải trả cả A và B. Nếu cả hai đủ điều kiện và không có khấu trừ khác, tổng hoàn là 900.000đ. Các món ngoài nhóm không bị yêu cầu trả.
 
-Ticket vẫn có tiến độ riêng. Khi đề xuất, duyệt và chi, đối chiếu các lần hoàn cùng nhóm, các khoản đang xử lý và giá trị hàng giữ lại. Nếu Ticket khác làm thay đổi phép tính, tính lại và áp dụng D26 trước khi chi. Không đồng thời quyết toán hai Ticket trên cùng số dư cũ.
+Các dòng cùng nhóm ưu đãi nằm trên một Ticket được tính chung một lượt. Khi đề xuất, duyệt và chi, đối chiếu thêm các lần hoàn cùng nhóm ở Ticket khác, các khoản đang xử lý và giá trị hàng giữ lại. Nếu Ticket khác làm thay đổi phép tính, tính lại và áp dụng D26 trước khi chi. Không đồng thời quyết toán hai Ticket trên cùng số dư cũ.
 
 - **Cách tính khi cho phép khấu trừ.** Nếu điều khoản voucher yêu cầu thu hồi khi đơn còn lại mất điều kiện, chỉ trừ phần ưu đãi mất hiệu lực trên hàng giữ lại, loại trừ khoản đã thu hồi. Không trừ lại ưu đãi đã phản ánh trong giá thực trả của món trả. Ghi rõ từng khoản trên Ticket.
   - Nếu hóa đơn chỉ có một voucher bị thu hồi toàn bộ lần đầu, khoản thu hồi bằng tổng trước voucher trừ thực trả trên cùng phần hàng. Lấy giá hàng trả **trước voucher** trừ khoản thu hồi này. Nếu dùng giá sau phân bổ, chỉ trừ phần mất hiệu lực trên hàng giữ lại. Không áp dụng cả hai cách. Tách phí vận chuyển và ưu đãi khác khi đối chiếu.

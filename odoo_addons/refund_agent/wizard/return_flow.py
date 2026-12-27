@@ -1,0 +1,666 @@
+from datetime import UTC
+from types import SimpleNamespace
+
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, UserError
+from odoo.tools import SQL
+
+from ..services import read_order_lines, read_order_snapshot
+from ..services.eligibility import inspection_mismatch
+from ..services.ticket_intake import available_quantity
+from ..services.contracts import InspectionResult, RefundServiceError, TicketSnapshot
+
+
+CONDITIONS = [
+    ("giao_sai", "Giao sai sản phẩm"),
+    ("loi_nsx", "Lỗi nhà sản xuất"),
+    ("khong_loi", "Không phát hiện lỗi"),
+]
+SEALS = [("intact", "Còn nguyên"), ("broken", "Đã mở"), ("not_applicable", "Không có niêm phong")]
+DESTINATIONS = [
+    ("stock", "Kho bán"), ("fault", "Kho lỗi"),
+    ("warranty", "Chờ bảo hành"), ("liquidation", "Chờ thanh lý"),
+]
+STEPS = {
+    "resolve": ("Xử lý chênh lệch", "intake"),
+    "reserve": ("Chọn phương thức trả hàng", "intake"),
+    "receive": ("Nhận hàng trả", "inspection"),
+    "inspect": ("Kiểm hàng", "inspection"),
+    "calculate": ("Tính tiền hoàn", "intake"),
+    "cancel": ("Hủy yêu cầu", "intake"),
+}
+
+
+_CORRECTION = object()
+
+
+def lock_source_lines(cr, channel: str, ids: list[int]) -> None:
+    """Khóa dòng bán trước khi đọc số lượng còn lại, để hai yêu cầu không cùng giữ một chiếc."""
+    table = "sale_order_line" if channel == "sales" else "pos_order_line"
+    cr.execute(SQL("UPDATE %s SET id=id WHERE id IN %s", SQL.identifier(table), tuple(ids)))
+
+
+def clean_reasons(explanation: str, seal: str | bool = False) -> list[str]:
+    """Bỏ mã điều khoản và ghi chú nội bộ khỏi phần giải thích hiển thị cho người dùng."""
+    reasons = []
+    for entry in explanation.splitlines():
+        if entry.startswith("D11a · Nhóm hàng:") or entry.startswith("D31 · Có thể xét"):
+            continue
+        if entry.startswith("D19 · Khách khai"):
+            return [entry.split(" · ", 1)[1]]
+        if entry.startswith(("D", "CS-")) and " · " in entry:
+            entry = entry.split(" · ", 1)[1]
+        if entry.startswith("Tình trạng niêm phong:"):
+            code = seal or entry.split(":", 1)[1].strip(" .")
+            entry = "Niêm phong · " + dict(SEALS).get(code, "Chưa rõ")
+        if entry.startswith("Trừ "):
+            entry = entry.replace(",", ".")
+        reasons.append(entry)
+    return reasons
+
+
+class ReturnLine(models.Model):
+    _inherit = "refund.case.line"
+
+    return_product = fields.Char(compute="_product_name", string="Sản phẩm")
+
+    def _product_name(self):
+        for line in self:
+            line.conclusion = dict(CONDITIONS).get(line.condition_code, "Chưa kiểm")
+            line.return_product = (line.sale_line_id or line.pos_line_id).product_id.display_name
+
+    inspection_photo = fields.Image(string="Ảnh kiểm hàng", max_width=1600, max_height=1600, copy=False)
+    inspection_note = fields.Text(string="Ghi chú kiểm hàng", copy=False)
+    disposition = fields.Selection(DESTINATIONS, string="Kho nhận hàng nếu chấp nhận trả", copy=False)
+    conclusion = fields.Char(compute="_product_name", string="Kết luận")
+    reserved_serials = fields.Text(string="Số sê-ri đăng ký trả", readonly=True, copy=False)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any(vals.get("reserved_serials") for vals in vals_list):
+            raise UserError("Chỉ ghi sê-ri khi tiếp nhận.")
+        return super().create(vals_list)
+
+    edit_info = fields.Json(compute="_edit_info", string="Cập nhật")
+    review_error = fields.Char(compute="_review_error")
+
+    def _own_hold(self, source_id: int) -> int:
+        """Số chiếc chính Ticket này đang giữ trên dòng bán, để không tự chặn mình."""
+        source = self.sale_line_id or self.pos_line_id
+        return self.requested_qty if self.case_id.state == "verified" and source.id == source_id else 0
+
+    def _source_options(self):
+        source = self.sale_line_id or self.pos_line_id
+        lines = read_order_lines(self.env["refund.order.source"]._session(),
+                                 "sales" if self.sale_line_id else "pos", source.order_id.id)
+        key = "sale_line_id" if self.sale_line_id else "pos_line_id"
+        taken = (self.case_id.line_ids - self).mapped(key).ids
+        return {str(x.line_ref.line_id): x for x in lines if x.line_ref.line_id not in taken}
+
+    @api.depends("case_id.state", "case_id.version", "customer_note", "reason_code", "requested_qty",
+                 "condition_code", "return_seal", "disposition", "case_id.cancel_hold")
+    @api.depends_context("uid", "company")
+    def _edit_info(self):
+        for line in self:
+            case = line.case_id
+            info = {}
+            if (case.state in ("draft", "verified", "waiting_return", "received", "inspected",
+                               "waiting_confirm", "waiting_approval", "approved")
+                    and case.cancel_hold == "none" and case.company_id == self.env.company
+                    and not getattr(case, "checking_payment", False)
+                    and not case.payment_id and not case.credit_id and not case.pos_refund_id):
+                keys = []
+                if self.env.user.has_group("refund_agent.group_refund_intake"):
+                    keys.extend(["reason_code", "customer_note"])
+                    if case.state in ("draft", "verified") and not case.return_picking_id:
+                        keys.append("requested_qty")
+                        source = line.sale_line_id or line.pos_line_id
+                        options = [[key, x.product_name] for key, x in line._source_options().items()
+                                   if available_quantity(x) or key == str(source.id)]
+                        if len(options) > 1:
+                            info["product"] = {"value": str(source.id), "label": "Sản phẩm cùng đơn", "options": options}
+                if (self.env.user.has_group("refund_agent.group_refund_inspection")
+                        and line.inspected_at and line.inspection_state == "inspected"):
+                    keys.extend(["condition_code", "return_seal", "disposition"])
+                for key in keys:
+                    field = line._fields[key]
+                    options = CONDITIONS if key == "condition_code" else (
+                        field._description_selection(self.env) if field.type == "selection" else [])
+                    info[key] = {"value": line[key] or "", "label": field.string, "options": options}
+            line.edit_info = info
+
+    @api.depends("case_id.current_assessment_id", "case_id.version", "case_id.state",
+                 "condition_code", "inspection_state", "reason_code")
+    def _review_error(self):
+        for line in self:
+            case = line.case_id
+            row = case.current_assessment_id
+            conflict = inspection_mismatch(SimpleNamespace(
+                reason_code=line.reason_code,
+                inspection=SimpleNamespace(state=line.inspection_state, condition_code=line.condition_code),
+            ))
+            if row and row.sudo().case_version == case.version:
+                conflict = line.id in case._mismatch_ids()
+            line.review_error = False
+            if conflict and case.state in ("inspected", "received"):
+                reason = dict(line._fields["reason_code"].selection)[line.reason_code]
+                line.review_error = f"Khách báo «{reason}», kho ghi «{line.conclusion}». Đối chiếu lại kết luận."
+
+    def apply_correction(self, revision: int, original: dict, changes: dict, reason: str) -> bool:
+        self.ensure_one()
+        self.check_access("write")
+        case = self.case_id
+        case.check_access("read")
+        self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [case.id])
+        case.invalidate_recordset()
+        self.invalidate_recordset()
+        allowed = self.edit_info
+        if (revision != case.version or not isinstance(changes, dict) or not changes
+                or not isinstance(original, dict) or not changes.keys() <= allowed.keys()
+                or any(original.get(k) != allowed[k]["value"] for k in changes)):
+            raise UserError("Ticket đã thay đổi hoặc trường này đã khóa. Hãy tải lại trang.")
+        if not isinstance(reason, str) or not reason.strip():
+            raise UserError("Cần ghi lý do chỉnh sửa.")
+        if "product" in changes or "requested_qty" in changes:
+            source = self.sale_line_id or self.pos_line_id
+            item = self._source_options().get(str(changes.get("product", source.id)))
+            qty = changes.get("requested_qty", self.requested_qty)
+            if (not item or type(qty) is not int
+                    or not 0 < qty <= available_quantity(item, self._own_hold(item.line_ref.line_id))):
+                raise UserError("Sản phẩm đã chọn hoặc số lượng vượt mức còn có thể trả.")
+        for key, value in changes.items():
+            if key != "requested_qty" and (
+                not isinstance(value, str) or (key != "customer_note" and value not in dict(allowed[key]["options"]))
+            ):
+                raise UserError("Giá trị cập nhật không hợp lệ.")
+        updates = {k: v for k, v in changes.items() if v != allowed[k]["value"]}
+        if "product" in updates:
+            updates["sale_line_id" if self.sale_line_id else "pos_line_id"] = int(updates.pop("product"))
+        if not updates:
+            raise UserError("Chưa thay đổi dữ liệu.")
+        if {"condition_code", "return_seal", "disposition"} & updates.keys():
+            if (updates.get("condition_code", self.condition_code) == "loi_nsx"
+                    and updates.get("disposition", self.disposition) == "stock"):
+                raise UserError("Hàng lỗi không thể chuyển vào kho bán.")
+            updates.update(inspected_by_id=self.env.uid, inspected_at=fields.Datetime.now())
+        if case.state in ("waiting_approval", "approved") and getattr(case, "outbound_tracking", False):
+            raise UserError("Cần đối chiếu vận đơn gửi trả trước khi điều chỉnh.")
+        self.with_context(correction=_CORRECTION, refund_creating_case=False,
+                          refund_change_reason=reason.strip()).write(updates)
+        if set(updates) == {"customer_note"}:
+            return True
+        if case.state in ("waiting_confirm", "waiting_approval", "approved", "inspected"):
+            case.sudo()._reset_after_correction(reason.strip())
+            if updates.get("condition_code") == "loi_nsx" and not self.inspection_photo:
+                # Lỗi nhà sản xuất cần ảnh: trả dòng về bước kiểm hàng để chụp bổ sung.
+                self.sudo().write({"inspected_at": False, "inspection_state": "not_inspected"})
+                case.sudo()._transition_state("inspected", "received", reason=reason.strip(), rule_code="D18")
+                return True
+            if case.has_access("write") and self.env.user.has_group("refund_agent.group_refund_intake"):
+                flow = self.env["refund.flow"].new({"step": "calculate"})
+                rows = [(x, flow._evaluate(case, x, x.sale_line_id or x.pos_line_id))
+                        for x in case.line_ids.sorted(lambda x: (x.sale_line_id or x.pos_line_id).id)]
+                flow._finish(case, rows)
+            case.invalidate_recordset(["review_summary"])
+            case._log_event("correction", reason=f"{self.return_product} · {reason.strip()} · {self.review_error or 'Đánh giá lại phương án'}")
+        return True
+
+    def write(self, vals):
+        if self.env.context.get("correction") is _CORRECTION:
+            return super().write(vals)
+        if not self.env.su and any(x.case_id.state != "draft" for x in self):
+            if {"reason_code", "customer_note"} & vals.keys():
+                raise UserError("Hãy dùng Chỉnh sửa và ghi lý do.")
+            if ({"condition_code", "return_seal", "received_qty", "eligible_qty"} & vals.keys()
+                    and any(x.case_id.state not in ("received", "waiting_return") for x in self)):
+                raise UserError("Kết quả đã ghi nhận. Hãy dùng Chỉnh sửa.")
+
+        if {"inspection_photo", "inspection_note", "disposition"} & vals.keys() and not self.env.su:
+            if (not self.env.user.has_group("refund_agent.group_refund_inspection")
+                    or any(x.case_id.state != "received" for x in self)):
+                raise AccessError("Chỉ ghi bằng chứng ở bước kiểm hàng.")
+        if "reserved_serials" in vals and not self.env.su:
+            raise UserError("Không được sửa sê-ri đã giữ.")
+        if {"sale_line_id", "pos_line_id", "requested_qty"} & vals.keys():
+            if any(line.case_id.state != "draft" for line in self):
+                raise UserError("Không đổi dòng hoặc số lượng sau khi xác minh.")
+        return super().write(vals)
+
+    return_seal = fields.Selection(SEALS, string="Niêm phong", copy=False)
+
+
+class ReturnCase(models.Model):
+    _inherit = "refund.case"
+
+    can_cancel = fields.Boolean(compute="_can_cancel")
+    flow_step = fields.Char(compute="_flow_display")
+    flow_product = fields.Char(compute="_flow_display")
+    flow_order = fields.Char(compute="_flow_display")
+    flow_amount = fields.Char(compute="_flow_display")
+    amount_label = fields.Char(compute="_flow_display")
+    flow_message = fields.Text(compute="_flow_display")
+    received_count = fields.Integer(compute="_flow_display")
+    finding = fields.Char(compute="_flow_display")
+    request_note = fields.Text(compute="_flow_display")
+
+    no_collection = fields.Char(compute="_payment_hint")
+
+    @api.depends("current_assessment_id", "version")
+    def _payment_hint(self):
+        for case in self:
+            case.no_collection = False
+            row = case.current_assessment_id.sudo()
+            if not row or row.case_version != case.version:
+                continue
+            facts = case._assessment_facts()
+            if facts and all(x.get("collected") == 0 for x in facts.values()):
+                order = case.line_id.sale_line_id.order_id
+                cod = order and (order.client_order_ref or "").split("/")[0].strip().lower() == "cod"
+                case.no_collection = ("Đơn COD chưa thu tiền" if cod else "Đơn chưa thu tiền") + " · Không phát sinh hoàn tiền"
+
+    def _assessment_facts(self):
+        row = self.current_assessment_id.sudo()
+        evidence = row.evidence or {}
+        if "parts" in evidence:
+            return {part["line"]: row.browse(part["assessment"]).evidence for part in evidence["parts"]}
+        return {self.line_id.id: evidence}
+
+    review_summary = fields.Json(compute="_compute_review_summary")
+
+    @api.depends("line_ids.review_error", "state", "version")
+    def _compute_review_summary(self):
+        for case in self:
+            changed = case.state == "waiting_confirm" and bool(self.env["refund.event"].search_count([
+                ("case_id", "=", case.id), ("version", "=", case.version), ("event_type", "=", "correction")
+            ], limit=1))
+            case.review_summary = {"errors": len(case.line_ids.filtered("review_error")), "confirm": changed}
+
+    def _reset_after_correction(self, reason):
+        if self.state != "inspected":
+            self._transition_state(self.state, "inspected", reason=reason, rule_code="D26")
+        self.write({"current_assessment_id": False, "approved_assessment_id": False})
+
+    def _mismatch_ids(self):
+        return [key for key, data in self._assessment_facts().items()
+                if data.get("calculation", {}).get("blocked_reason") == "inspection_mismatch"]
+
+    def _next_step(self):
+        row = self.current_assessment_id
+        if self.state == "inspected" and row and row.case_version == self.version:
+            if row.route in ("reject", "unpaid"):
+                return False
+            if self._mismatch_ids():
+                return "resolve"
+        if self.state == "waiting_confirm" and self.current_assessment_id.case_version != self.version:
+            return "calculate"
+        if self.state == "received":
+            return "inspect"
+        if self.state == "waiting_return":
+            if self.line_id.received_qty:
+                return "inspect"
+            if self.return_method == "ghn" and self.shipping_status != "delivered":
+                return "shipping"
+            return "receive"
+        return {"draft": "verify", "verified": "reserve", "inspected": "calculate"}.get(self.state)
+
+    def _hold_problem(self) -> str | None:
+        """Lý do không thể giữ hàng cho bản nháp này, hoặc None nếu còn đủ số lượng."""
+        self.ensure_one()
+        channel = "sales" if self.line_ids.sale_line_id else "pos"
+        sources = self.line_ids.sale_line_id or self.line_ids.pos_line_id
+        if not sources:
+            return None
+        lock_source_lines(self.env.cr, channel, sources.ids)
+        session = self.env["refund.order.source"]._session()
+        items = {x.line_ref.line_id: x
+                 for x in read_order_lines(session, channel, sources.order_id.id)}
+        for line in self.line_ids:
+            item = items.get((line.sale_line_id or line.pos_line_id).id)
+            # Chỉ chặn khi Ticket khác đã giữ hoặc hàng đã trả; giao hàng được kiểm ở bước tiếp nhận.
+            if item and (item.held_qty or item.returned_qty) and line.requested_qty > available_quantity(item):
+                return f"{item.product_name}: số lượng này đã có yêu cầu trả khác."
+        return None
+
+    @api.depends("state", "version", "shipping_status", "return_method", "current_assessment_id", "line_ids.received_qty",
+                 "line_ids.condition_code", "line_ids.customer_note", "payment_id", "pos_refund_id")
+    def _flow_display(self):
+        for case in self:
+            line = case.line_id
+            source = line.sale_line_id or line.pos_line_id
+            case.received_count = sum(case.line_ids.mapped("received_qty"))
+            case.flow_step = case._next_step() if line else False
+            case.flow_product = ", ".join(case.line_ids.mapped("return_product"))
+            case.flow_order = source.order_id.name if source else False
+            case.request_note = "\n".join(filter(None, case.line_ids.mapped("customer_note")))
+            case.finding = ", ".join(dict(CONDITIONS).get(x.condition_code, "Chưa kiểm") for x in case.line_ids)
+            case.flow_amount = case.flow_message = False
+            case.amount_label = "Số tiền đề xuất hoàn"
+            row = case.current_assessment_id
+            if not row or not row.has_access("read"):
+                continue
+            if row.case_version != case.version:
+                case.flow_message = "Thông tin đã thay đổi. Cần tính lại."
+                continue
+            if case.flow_step == "resolve":
+                continue
+            paid = bool(case.payment_id or case.pos_refund_id) and not getattr(case, "checking_payment", False)
+            if paid:
+                case.amount_label = "Số tiền đã hoàn"
+            refused = (case.state == "cancelled" or row.route == "reject"
+                       or getattr(case, "customer_choice", False) == "decline")
+            if row.amount_status == "known" and (paid or not refused):
+                case.flow_amount = row.amount_display.replace(",", ".")
+            if len(case.line_ids) > 1:
+                case.flow_message = "\n".join(clean_reasons(row.explanation))
+                continue
+            case.flow_message = "\n".join(clean_reasons(row.explanation, line.return_seal))
+
+    @api.depends("state", "cancel_hold", "return_method", "shipping_status", "return_picking_id",
+                 "line_ids.received_qty")
+    @api.depends_context("company")
+    def _can_cancel(self):
+        """Chỉ hủy khi cửa hàng chưa nhận hàng và không còn vận đơn đang chạy."""
+        for case in self:
+            case.can_cancel = (
+                case.state in ("draft", "verified", "waiting_return")
+                and case.cancel_hold == "none" and case.company_id == self.env.company
+                and not any(case.line_ids.mapped("received_qty"))
+                and case.return_picking_id.sudo().state != "done"
+                and not (case.return_method == "ghn" and case.shipping_status != "cancelled"))
+
+    def action_cancel_request(self) -> dict:
+        self.ensure_one()
+        self.check_access("write")
+        if not self.env.user.has_group("refund_agent.group_refund_intake") or not self.can_cancel:
+            raise UserError("Không thể hủy yêu cầu này. Hãy tải lại Ticket.")
+        return {
+            "type": "ir.actions.act_window", "res_model": "refund.flow",
+            "view_mode": "form", "target": "new", "name": STEPS["cancel"][0],
+            "context": {"default_case_id": self.id, "default_step": "cancel",
+                        "default_revision": self.version, "dialog_size": "medium"},
+        }
+
+    def action_flow(self) -> dict:
+        self.ensure_one()
+        self.check_access("read")
+        step = self._next_step()
+        if step not in STEPS or not self.line_ids:
+            raise UserError("Cần một dòng yêu cầu hợp lệ.")
+        if step == "calculate":
+            # Không có gì để nhập: tính ngay, action_apply vẫn kiểm quyền và khóa hồ sơ.
+            return self.env["refund.flow"].create(
+                {"case_id": self.id, "step": step, "revision": self.version}).action_apply()
+        partner = (self.line_id.sale_line_id or self.line_id.pos_line_id).order_id.partner_id
+        defaults = {"default_quantity": self.requested_qty} if step == "receive" else {}
+        if step == "resolve":
+            defaults = {"default_resolution": self.env.context.get("resolution"),
+                        "default_assessment": self.current_assessment_id.id}
+        if step == "reserve":
+            source = self.line_id.sale_line_id or self.line_id.pos_line_id
+            address = source.order_id.partner_shipping_id if self.line_id.sale_line_id else partner
+            products = self.line_ids.sale_line_id.product_id or self.line_ids.pos_line_id.product_id
+            defaults = {
+                "default_pickup_name": address.name or partner.name,
+                "default_pickup_phone": address.phone or partner.phone,
+                "default_pickup_address": address.street,
+                "default_pickup_ward": address.street2,
+                "default_pickup_province": address.state_id.name or address.city,
+                "default_grams": round(sum((x.sale_line_id or x.pos_line_id).product_id.weight * x.requested_qty for x in self.line_ids) * 1000),
+                "default_length": max(products.mapped("return_length")),
+                "default_width": max(products.mapped("return_width")),
+                "default_height": sum((x.sale_line_id or x.pos_line_id).product_id.return_height * x.requested_qty for x in self.line_ids),
+            }
+        return {
+            "type": "ir.actions.act_window", "res_model": "refund.flow",
+            "view_mode": "form", "target": "new", "name": STEPS[step][0],
+            "context": {"default_case_id": self.id, "default_step": step,
+                        "default_revision": self.version, "dialog_size": "medium", **defaults},
+        }
+
+
+class ReturnFlow(models.TransientModel):
+    _name = "refund.flow"
+    _description = "Xử lý yêu cầu trả hàng"
+
+    case_id = fields.Many2one("refund.case", required=True, ondelete="cascade")
+    step = fields.Selection([(key, item[0]) for key, item in STEPS.items()], required=True)
+    revision = fields.Integer(required=True)
+    assessment = fields.Integer()
+    resolution = fields.Selection([("accept", "Xác nhận theo kết quả kho"),
+                                   ("recheck", "Yêu cầu kiểm tra lại"),
+                                   ("reject", "Từ chối yêu cầu")])
+    decision_note = fields.Text(string="Lý do quyết định")
+    product = fields.Char(compute="_show_products")
+    inspection_line = fields.Many2one("refund.case.line", compute="_show_products")
+
+    @api.depends("case_id", "step", "case_id.version")
+    def _show_products(self):
+        for w in self:
+            lines = w.case_id.line_ids
+            line = lines.filtered(lambda x: not x.inspected_at)[:1] if w.step == "inspect" else lines[:1]
+            w.inspection_line = line
+            w.product = (f"{line.return_product} × {line.requested_qty}" if w.step == "inspect" and line
+                         else w.case_id.flow_product)
+
+    order_code = fields.Char(related="case_id.flow_order")
+    requested = fields.Integer(related="case_id.requested_qty")
+    reason = fields.Selection(related="inspection_line.reason_code")
+    serials = fields.Char(string="Sê-ri trả hàng")
+    quantity = fields.Integer(string="Số lượng thực nhận")
+    condition = fields.Selection(CONDITIONS, string="Kết quả kiểm hàng")
+    seal = fields.Selection(SEALS, string="Niêm phong")
+    inspection_photo = fields.Image(string="Ảnh kiểm hàng", max_width=1600, max_height=1600)
+    inspection_note = fields.Text(string="Ghi chú kiểm hàng")
+    disposition = fields.Selection(DESTINATIONS, string="Kho nhận hàng nếu chấp nhận trả", default="fault")
+    missing_box = fields.Boolean(string="Thiếu hộp")
+    complete = fields.Boolean(string="Đã đối chiếu phụ kiện, quà tặng và số sê-ri, không có sai lệch")
+
+    available_lots = fields.Many2many("stock.lot", compute="_lot_options")
+    selected_lots = fields.Many2many("stock.lot", "refund_flow_selected_lot_rel", string="Sê-ri cần trả")
+    serial_required = fields.Boolean(compute="_lot_options")
+    choose_serial = fields.Boolean(compute="_lot_options")
+
+    @api.depends("case_id", "step")
+    def _lot_options(self):
+        for w in self:
+            lots = self.env["stock.lot"]
+            for line in w.case_id.line_ids:
+                if w.step == "reserve":
+                    options = w.case_id._available_lots(line)
+                    if len(options) > line.requested_qty:
+                        lots |= options
+            w.available_lots = lots
+            w.choose_serial = bool(lots)
+            w.serial_required = w.step == "receive" and any(w.case_id.line_ids.mapped("reserved_serials"))
+
+    def action_apply(self) -> dict:
+        self.ensure_one()
+        self.check_access("read")
+        case = self.case_id
+        case.check_access("read")
+        if not self.env.user.has_group("refund_agent.group_refund_" + STEPS[self.step][1]):
+            raise AccessError("Thiếu quyền thực hiện bước này.")
+        self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [case.id])
+        case.invalidate_recordset()
+        if (case.company_id != self.env.company or case.cancel_hold != "none"
+                or case.version != self.revision or not case.line_ids
+                or (self.step != "cancel" and case._next_step() != self.step)):
+            raise UserError("Hồ sơ đã thay đổi hoặc đang chờ hủy. Hãy tải lại Ticket.")
+        if self.step == "cancel":
+            return self._cancel(case)
+        line = self.inspection_line
+        line.check_access("read")
+        source = line.sale_line_id or line.pos_line_id
+        source.check_access("read")
+        order = source.order_id
+        order.check_access("read")
+        if order.company_id != case.company_id or (case.partner_id and case.partner_id != order.partner_id):
+            raise UserError("Khách hàng hoặc công ty không khớp với đơn gốc.")
+        if self.step in ("reserve", "calculate"):
+            case.check_access("write")
+        if (not case.verified_by_id or not case.verified_at
+                or case.verification_ref != order.name):
+            raise UserError("Cần đối chiếu lại đơn gốc và thông tin xác minh.")
+        if self.step == "resolve":
+            return self._resolve(case)
+        if self.step == "receive":
+            if self.quantity != case.requested_qty:
+                raise UserError("Cần nhận đủ số lượng từng sản phẩm.")
+            actual = sorted(s.strip() for s in (self.serials or "").split(",") if s.strip())
+            expected = sorted(sn for x in case.line_ids for sn in (x.reserved_serials or "").splitlines())
+            if actual != expected:
+                raise UserError("Sê-ri thực nhận chưa khớp với Ticket.")
+            case.sudo()._validate_receipt()
+            for x in case.line_ids:
+                values = {"received_qty": x.requested_qty}
+                if x.sale_line_id:
+                    values["return_move_id"] = case.sudo()._receipt_move(x).id
+                if x.reserved_serials:
+                    values["serial_status"] = "matched"
+                x.write(values)
+            case.sudo()._transition_state("waiting_return", "received", rule_code="D17")
+        elif self.step == "inspect":
+            if not self.condition or not self.seal or not self.complete or line.received_qty != line.requested_qty:
+                raise UserError("Cần kiểm đủ hàng, niêm phong và đối chiếu phụ kiện trước khi tiếp tục.")
+            if not self.disposition or (self.condition == "loi_nsx" and self.disposition == "stock"):
+                raise UserError("Chọn nơi nhận hàng. Sản phẩm lỗi không được nhập kho bán.")
+            if self.condition == "loi_nsx" and not self.inspection_photo:
+                raise UserError("Hàng lỗi cần có ảnh kiểm hàng.")
+            line.write({"inspection_photo": self.inspection_photo, "inspection_note": self.inspection_note,
+                        "disposition": self.disposition, "condition_code": self.condition, "return_seal": self.seal,
+                        "box_missing": self.missing_box, "inspected_by_id": self.env.uid,
+                        "inspected_at": fields.Datetime.now(), "inspection_state": "inspected",
+                        "eligible_qty": line.received_qty})
+            # Inspection has write access to the line only. Limit elevation to the fixed transition.
+            if all(case.line_ids.mapped("inspected_at")):
+                case.sudo()._transition_state(case.state, "inspected", rule_code="D18")
+            else:
+                return case.action_flow()
+        else:
+            try:
+                rows = []
+                for x in case.line_ids.sorted(lambda x: (x.sale_line_id or x.pos_line_id).id):
+                    rows.append((x, self._evaluate(case, x, x.sale_line_id or x.pos_line_id)))
+                if self.step == "reserve":
+                    case.sudo()._prepare_receipt()
+                    case._start_return(self)
+                    case._transition_state("verified", "waiting_return", rule_code="D31")
+                else:
+                    self._finish(case, rows)
+            except RefundServiceError as error:
+                raise UserError(str(error)) from error
+        return {"type": "ir.actions.client", "tag": "reload"}
+
+    def _reserve_serials(self, line, source, returned):
+        if source.product_id.tracking != "serial":
+            return
+        available = line.case_id._available_lots(line)
+        selected = available if len(available) == line.requested_qty else self.selected_lots & available
+        if len(selected) != line.requested_qty or selected - available:
+            raise UserError("Chọn đúng số sê-ri còn được trả từ phiếu xuất.")
+        line.sudo().write({"reserved_serials": "\n".join(selected.mapped("name"))})
+
+    def _cancel(self, case):
+        case.check_access("write")
+        if not case.can_cancel:
+            raise UserError("Cửa hàng đã nhận hàng hoặc vận đơn còn hiệu lực. Không thể hủy yêu cầu.")
+        reason = (self.decision_note or "").strip()
+        if not reason:
+            raise UserError("Cần ghi lý do hủy.")
+        # Trạng thái đã hủy không còn giữ số lượng; phiếu nhập trả chưa nhận bị hủy theo.
+        case._transition_state(case.state, "cancelled", reason=reason, rule_code="D31")
+        return {"type": "ir.actions.client", "tag": "reload"}
+
+    def _resolve(self, case):
+        case.check_access("write")
+        row = case.current_assessment_id
+        if row.id != self.assessment or case.state != "inspected" or row.case_version != case.version:
+            raise UserError("Kết quả đã thay đổi. Mở lại Ticket.")
+        rejected = self.resolution == "reject"
+        if rejected and not self.env.user.has_group("refund_agent.group_refund_approval"):
+            raise AccessError("Cần quyền duyệt để từ chối yêu cầu.")
+        note = (self.decision_note or "").strip()
+        if not self.resolution or (rejected and not note):
+            raise UserError("Cần ghi lý do từ chối.")
+        ids = case._mismatch_ids()
+        if not ids or not set(ids).issubset(case.line_ids.ids):
+            raise UserError("Không còn dòng cần đối chiếu.")
+        label = dict(self._fields["resolution"].selection)[self.resolution]
+        case._log_event("inspection_resolution", reason=f"{label} · {note or case.finding}", rule_code="D19")
+        if self.resolution == "recheck":
+            case.sudo().write({"current_assessment_id": False, "approved_assessment_id": False})
+            case.line_ids.filtered(lambda x: x.id in ids).sudo().write(
+                {"inspected_at": False, "inspection_state": "not_inspected"})
+            case._transition_state("inspected", "received", reason=label, rule_code="D19")
+        elif rejected:
+            result = self.env["refund.assessment"].sudo().create({
+                "company_id": case.company_id.id, "case_id": case.id, "case_name": case.name,
+                "case_version": case.version, "evaluated_at": fields.Datetime.now(),
+                "route": "reject", "amount_status": "not_applicable",
+                "explanation": "Từ chối yêu cầu · " + note,
+                "evidence": {"previous": row.id, "collected": row.sudo().evidence.get("collected"),
+                             "settlement": {"total": 0, "methods": [], "approver": None}},
+            })
+            result.with_env(self.env)._attach_to_case(case)
+        else:
+            rows = []
+            for line in case.line_ids.sorted(lambda x: (x.sale_line_id or x.pos_line_id).id):
+                reason = line.reason_code
+                if line.id in ids:
+                    reason = {"loi_nsx": "damaged", "giao_sai": "wrong_item"}.get(line.condition_code)
+                    if not reason:
+                        raise UserError("Cần kiểm tra lại kết luận kho.")
+                rows.append((line, self._evaluate(case, line, line.sale_line_id or line.pos_line_id, reason)))
+            self._finish(case, rows)
+        return {"type": "ir.actions.client", "tag": "reload"}
+
+    def _evaluate(self, case, line, source, effective_reason=None):
+        # REPEATABLE READ: tạo phiên bản dòng mới để giao dịch giữ đồng thời
+        # phải đọc lại trên lần retry của Odoo, kể cả khi hai Ticket khác nhau.
+        if self.step == "reserve":
+            if line.sale_line_id:
+                self.env.cr.execute("UPDATE sale_order_line SET id=id WHERE id=%s", [source.id])
+            else:
+                self.env.cr.execute("UPDATE pos_order_line SET id=id WHERE id=%s", [source.id])
+        elif line.sale_line_id:
+            self.env.cr.execute("SELECT id FROM sale_order_line WHERE id=%s FOR UPDATE", [source.id])
+        else:
+            self.env.cr.execute("SELECT id FROM pos_order_line WHERE id=%s FOR UPDATE", [source.id])
+        session = self.env["refund.order.source"]._session()
+        order = read_order_snapshot(session, "sales" if line.sale_line_id else "pos", source.order_id.id)
+        item = next((x for x in order.lines if x.line_ref.line_id == source.id), None)
+        if not item or not item.delivered_qty:
+            raise UserError("Chưa có xác nhận giao hàng. Hãy kiểm tra phiếu giao của đơn gốc.")
+        if self.step == "reserve":
+            available = available_quantity(item, line._own_hold(source.id))
+            if not 0 < line.requested_qty <= available:
+                raise UserError("Số lượng còn lại không đủ cho yêu cầu này.")
+            self._reserve_serials(line, source, item.returned_qty)
+            return
+        if (not line.inspected_at or not line.return_seal or line.missing_accessories
+                or line.serial_status == "mismatched" or line.gift_evidence
+                or line.inspection_state != "inspected" or item.held_qty < line.requested_qty):
+            raise UserError("Cần đối chiếu kết quả kiểm hàng và số lượng trước khi tính.")
+        if case.state == "waiting_confirm":
+            case._transition_state("waiting_confirm", "inspected", reason="Tính lại phương án", rule_code="D26")
+        ticket = TicketSnapshot(
+            ticket_id=case.id, ticket_name=case.name, company_id=case.company_id.id,
+            partner_id=order.partner_id, version=case.version, line_ref=item.line_ref,
+            requested_qty=line.requested_qty, received_qty=line.received_qty,
+            eligible_qty=line.eligible_qty, reason_code=effective_reason or line.reason_code, state=case.state,
+            requested_at=case.requested_at.replace(tzinfo=UTC), held_by_ticket=line.requested_qty,
+            missing_box=line.box_missing,
+            inspection=InspectionResult("inspected", line.condition_code, line.return_seal,
+                                        inspected_at=line.inspected_at.replace(tzinfo=UTC)),
+        )
+        return self.env["refund.assessment"]._record_from_snapshots(ticket, order)
+
+    def _finish(self, case, rows):
+        result = rows[0][1] if len(rows) == 1 else self.env["refund.assessment"]._combine(case, rows)
+        result._attach_to_case(case)
+        case._log_event("assessment", reason=result.amount_display, rule_code="D24")
+        plan = result.sudo().evidence["settlement"]
+        if (result.route == "refund" and result.amount_status == "known"
+                and plan["approver"] and plan["methods"] and (plan["total"] or 0) > 0):
+            if case.state == "inspected":
+                case._transition_state("inspected", "waiting_confirm", rule_code="D26")

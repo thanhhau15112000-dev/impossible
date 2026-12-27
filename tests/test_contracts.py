@@ -12,6 +12,7 @@ from refund_agent.services import (
     InspectionResult,
     OrderLineData,
     OrderLineRef,
+    PermissionDeniedError,
     OrderSnapshot,
     PaymentEvidence,
     PayoutResult,
@@ -333,7 +334,7 @@ def test_claimed_condition_preserved_when_not_inspected_and_seal_distinct() -> N
         inspection=None,
     )
     inspected = InspectionResult(
-        state="no_fault_found",
+        state="fault_not_reproduced",
         condition_code="clean",
         seal_status="broken",
         warranty_seal_status="intact",
@@ -346,7 +347,7 @@ def test_claimed_condition_preserved_when_not_inspected_and_seal_distinct() -> N
     assert no_seal_ticket.claimed_seal_status == "not_applicable"
     assert unknown_seal_ticket.claimed_seal_status == "unknown"
     assert len({no_seal_ticket.claimed_seal_status, unknown_seal_ticket.claimed_seal_status}) == 2
-    assert inspected.state == "no_fault_found"
+    assert inspected.state == "fault_not_reproduced"
     assert inspected.seal_status == "broken"
     assert inspected.warranty_seal_status == "intact"
     assert inspected.misuse_detected is False
@@ -675,7 +676,7 @@ def test_payout_result_rejects_reconciling_flag() -> None:
         PayoutResult(**bad_kwargs)
 
 
-def test_all_service_stubs_raise_not_implemented() -> None:
+def test_service_boundaries() -> None:
     session = make_session()
     sales_ref, order = make_sales_order_sample()
     ticket = make_ticket_sample(sales_ref)
@@ -686,18 +687,15 @@ def test_all_service_stubs_raise_not_implemented() -> None:
         policy_version=policy.version,
     )
 
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(PermissionDeniedError):
         read_order_lines(session, "sales", 1)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(PermissionDeniedError):
         read_order_snapshot(session, "sales", 1)
     with pytest.raises(NotImplementedError):
         lookup_order(session, "SO001", "order_code")
-    with pytest.raises(NotImplementedError):
-        get_policy(session, sales_ref, "defect", order.purchased_at)
-    with pytest.raises(NotImplementedError):
-        check_eligibility(ticket, order, policy, UTC_NOW)
-    with pytest.raises(NotImplementedError):
-        calculate_refund(ticket, order, policy, eligibility)
+    assert get_policy(session, sales_ref, "defect", order.purchased_at).missing_data
+    assert check_eligibility(ticket, order, policy, UTC_NOW).criteria
+    assert calculate_refund(ticket, order, policy, eligibility).blocked_reason == "stale_context"
     with pytest.raises(NotImplementedError):
         reserve_quantity(session, ticket.ticket_id, ticket.version, sales_ref, 1)
     with pytest.raises(NotImplementedError):

@@ -1,9 +1,11 @@
 """Khung chữ ký hàm cho các dịch vụ hoàn tiền (H01).
 
-Tất cả hàm hiện chỉ khai báo giao diện và báo ``NotImplementedError``.
+Các điểm tích hợp chưa triển khai báo ``NotImplementedError``.
 Chi tiết chủ sở hữu, quyền đọc/ghi và xử lý lỗi xem tại ``docs/contracts.md``.
 """
 
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from .contracts import (
@@ -20,8 +22,21 @@ from .contracts import (
     RefundMethod,
     ReservationResult,
     SessionContext,
+    PermissionDeniedError,
     TicketSnapshot,
 )
+
+
+@dataclass(frozen=True, kw_only=True)
+class OrderReadSession(SessionContext):
+    """Phiên do Odoo tạo, gắn với hàm đọc của chính người đang đăng nhập."""
+
+    reader: Callable[[SessionContext, OrderSource, int], tuple[OrderLineData, ...]] = field(
+        repr=False, compare=False
+    )
+    snapshot_reader: Callable[[SessionContext, OrderSource, int], OrderSnapshot] | None = field(
+        default=None, repr=False, compare=False
+    )
 
 
 def read_order_lines(
@@ -33,7 +48,9 @@ def read_order_lines(
 
     Quyền: chỉ đọc. Kiểm tra công ty và quyền trên phiên Odoo trước khi trả dữ liệu.
     """
-    raise NotImplementedError("H05-A chưa triển khai read_order_lines.")
+    if not isinstance(session, OrderReadSession) or not session.is_authenticated:
+        raise PermissionDeniedError("Cần phiên Odoo có quyền đọc đơn hàng.")
+    return session.reader(session, source, order_id)
 
 
 def read_order_snapshot(
@@ -45,7 +62,10 @@ def read_order_snapshot(
 
     Quyền: chỉ đọc. Phân biệt tiền chưa rõ (``None``) với ``0`` đồng đã xác minh.
     """
-    raise NotImplementedError("H05 chưa triển khai read_order_snapshot.")
+    if (source not in ("sales", "pos") or not isinstance(session, OrderReadSession)
+            or not session.is_authenticated or session.snapshot_reader is None):
+        raise PermissionDeniedError("Cần phiên Odoo có quyền đọc đơn hàng.")
+    return session.snapshot_reader(session, source, order_id)
 
 
 def lookup_order(
@@ -72,7 +92,9 @@ def get_policy(
     Quyền: chỉ đọc. Báo thiếu dữ liệu trong kết quả khi không xác định được
     phiên bản lúc mua; không tự dùng chính sách hiện hành thay thế.
     """
-    raise NotImplementedError("Q02 chưa triển khai get_policy.")
+    from .policy import lookup
+
+    return lookup(session, line_ref, reason_code, purchased_at)
 
 
 def check_eligibility(
@@ -85,7 +107,9 @@ def check_eligibility(
 
     Không truy cập ORM. Tách trạng thái thiếu dữ liệu khỏi không đủ điều kiện.
     """
-    raise NotImplementedError("Q03 chưa triển khai check_eligibility.")
+    from .eligibility import evaluate
+
+    return evaluate(ticket, order, policy, evaluated_at)
 
 
 def calculate_refund(
@@ -99,7 +123,9 @@ def calculate_refund(
     Tách ``extra_refund`` khỏi trần hoàn hàng. Không tự làm tròn nghìn hoặc
     tự suy ra ``0`` đồng khi thiếu căn cứ thanh toán.
     """
-    raise NotImplementedError("Q05 chưa triển khai calculate_refund.")
+    from .refund_calc import calculate
+
+    return calculate(ticket, order, policy, eligibility)
 
 
 def reserve_quantity(
