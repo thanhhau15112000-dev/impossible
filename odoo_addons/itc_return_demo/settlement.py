@@ -593,6 +593,13 @@ class DemoFlow(models.TransientModel):
 
     demo_prefill = fields.Boolean(readonly=True)
 
+    @api.onchange("serial_escalate")
+    def _onchange_serial_escalate(self):
+        # Sê-ri điền sẵn là đúng số đã giữ; khi báo Quản lý thì phải nhập theo hàng thật.
+        if self.serial_escalate and self.demo_prefill:
+            self.serials = False
+            self.demo_prefill = False
+
     def _receive_note(self):
         if self.demo_prefill:
             return "Sê-ri điền sẵn để demo, chưa đọc trên hàng"

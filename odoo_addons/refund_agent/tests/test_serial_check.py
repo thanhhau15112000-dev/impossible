@@ -5,7 +5,7 @@ from typing import Any
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tests import Form, TransactionCase, new_test_user, tagged
 
 # Ảnh PNG 1x1 đủ để Odoo nhận là ảnh.
 PHOTO = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
@@ -95,6 +95,16 @@ class TestSerialCheck(TransactionCase):
             "step": "serial", "serial_decision": decision,
             "decision_note": "Đối chiếu hóa đơn và hộp", **values})
 
+    def _manager_form(self, case: Any, decision: str) -> Any:
+        """Mở form Ticket rồi form quyết định đúng như Quản lý thao tác trên giao diện."""
+        ticket = Form(case.with_user(self.manager), view="refund_agent.view_refund_case_form")
+        self.assertEqual((ticket.flow_step, ticket.serial_expected), ("serial", case.serial_expected))
+        action = case.with_user(self.manager).with_context(serial_decision=decision).action_flow()
+        form = Form(self.env["refund.flow"].with_user(self.manager).with_context(action["context"]),
+                    view="refund_agent.view_return_flow")
+        self.assertEqual((form.serial_decision, form.serial_expected), (decision, case.serial_expected))
+        return form
+
     def _assert_nothing_received(self, case: Any) -> None:
         self.assertEqual(case.state, "waiting_return")
         self.assertNotEqual(case.return_picking_id.state, "done")
@@ -122,12 +132,12 @@ class TestSerialCheck(TransactionCase):
         for user in (self.inspector, self.approver, self.intake):
             with self.assertRaises(AccessError), self.env.cr.savepoint():
                 self._decide(case, "accept", user=user)
-        action = case.with_user(self.manager).with_context(serial_decision="accept").action_flow()
-        self.assertEqual(action["context"]["default_serial_decision"], "accept")
         with self.assertRaisesRegex(UserError, "ghi căn cứ"), self.env.cr.savepoint():
             self._decide(case, "accept", decision_note=" ")
 
-        self._decide(case, "accept")
+        form = self._manager_form(case, "accept")
+        form.decision_note = "Đối chiếu hóa đơn và hộp"
+        form.save().action_apply()
         self.assertEqual(case.state, "received")
         self.assertEqual(case.line_id.serial_status, "matched")
         self.assertEqual(case.return_picking_id.state, "done")
@@ -143,6 +153,12 @@ class TestSerialCheck(TransactionCase):
         order = self._sale(("SN-2",))
         case = self._waiting_case(order)
         receipt = case.return_picking_id
+        typed = self.env["refund.flow"].with_user(self.inspector).create({
+            "case_id": case.id, "step": "receive", "revision": case.version,
+            "serials": "SN-X", "serial_escalate": True})
+        self.assertIn("Sẽ báo sê-ri khác", typed.serial_hint)
+        typed.serials = False
+        self.assertIn("Sẽ báo tem không đọc được", typed.serial_hint)
         self._report(case, "SN-X", serial_note="Mã trên hàng khác mã đã giữ")
         self._assert_nothing_received(case)
         self.assertEqual(case.line_id.serial_status, "mismatched")
@@ -155,7 +171,10 @@ class TestSerialCheck(TransactionCase):
             self._decide(case, "reject")
         self._assert_nothing_received(case)
 
-        self._decide(case, "reject", handed_back=True)
+        form = self._manager_form(case, "reject")
+        form.decision_note = "Đối chiếu hóa đơn và hộp"
+        form.handed_back = True
+        form.save().action_apply()
         self.assertEqual(case.state, "cancelled")
         self.assertEqual(receipt.state, "cancel")
         self.assertFalse(case.return_picking_id)

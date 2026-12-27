@@ -553,7 +553,8 @@ class ReturnFlow(models.TransientModel):
                     options = w.case_id._available_lots(line)
                     if len(options) > line.requested_qty:
                         lots |= options
-            w.available_lots = lots
+            # Gán cả tập rỗng cũng đòi quyền đọc lô; người không có quyền kho vẫn phải lưu được các bước khác.
+            (w if lots else w.sudo()).available_lots = lots
             w.choose_serial = bool(lots)
             w.serial_required = w.step == "receive" and any(w.case_id.line_ids.mapped("reserved_serials"))
 
@@ -582,7 +583,12 @@ class ReturnFlow(models.TransientModel):
             hint = need and (f"Mỗi mã một dòng hoặc cách nhau bằng dấu phẩy. "
                              f"Đã nhập {len(w._entered_serials())}/{need} mã.")
             if need and w.serial_escalate:
-                hint = f"{hint} {w._gap_text(*w._serial_gap())}".strip()
+                missing, extra = w._serial_gap()
+                outcome = ("Sẽ báo sê-ri khác, Quản lý chỉ được từ chối." if extra
+                           else "Sẽ báo tem không đọc được." if missing else "")
+                hint = " ".join(filter(None, [
+                    hint, w._gap_text(missing, extra), outcome,
+                    "Mã không đọc trọn thì để trống, ghi phần đọc được vào ghi chú."]))
             w.serial_hint = hint
 
     def _receive_note(self) -> str | None:
@@ -679,7 +685,8 @@ class ReturnFlow(models.TransientModel):
         """Cửa hàng tạm giữ hàng, chưa nhập kho, chờ Quản lý quyết định."""
         missing, extra = self._serial_gap()
         if not missing:
-            raise UserError("Không thiếu sê-ri nào đã giữ. Kiểm tra lại mã đã nhập rồi xác nhận nhận hàng.")
+            raise UserError("Không thiếu sê-ri nào đã giữ. Xóa mã không đọc được khỏi ô sê-ri, "
+                            "hoặc bỏ chọn chuyển Quản lý nếu hàng khớp.")
         if set(extra) & set(self._expected_serials()):
             raise UserError("Một mã sê-ri được nhập nhiều lần. Kiểm tra lại trước khi chuyển Quản lý.")
         note = (self.serial_note or "").strip()

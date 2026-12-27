@@ -128,7 +128,7 @@
                     <div invisible="flow_step != 'serial'" class="mb-2">
                         <group>
                             <field name="serial_expected"/>
-                            <field name="serial_report_read"/>
+                            <field name="serial_report_read" invisible="not serial_report_read"/>
                             <field name="serial_report_note"/>
                             <field name="serial_report_photo" widget="image" options="{'size': [160, 160]}"/>
                         </group>
@@ -346,8 +346,9 @@
                 <field name="choose_serial" invisible="1"/>
                 <field name="serial_required" invisible="1"/>
                 <group invisible="not choose_serial">
+                    <!-- Chỉ gửi khi phải chọn: người không có quyền kho vẫn lưu được các bước khác. -->
                     <field name="selected_lots" widget="many2many_tags" domain="[('id','in',available_lots)]"
-                           options="{'no_create': True, 'no_open': True}" required="choose_serial"/>
+                           options="{'no_create': True, 'no_open': True}" required="choose_serial" readonly="not choose_serial"/>
                 </group>
                 <group invisible="not serial_required">
                     <field name="serials" string="Số sê-ri trên hàng nhận lại" required="serial_required and not serial_escalate" placeholder="Quét hoặc nhập mã trên sản phẩm"/>
@@ -367,7 +368,7 @@
                 <div invisible="step != 'serial'">
                     <group>
                         <field name="serial_expected"/>
-                        <field name="serial_report_read"/>
+                        <field name="serial_report_read" invisible="not serial_report_read"/>
                         <field name="serial_report_note"/>
                         <field name="serial_report_photo" widget="image" options="{'size': [160, 160]}"/>
                         <field name="serial_decision" readonly="1" force_save="1"/>
