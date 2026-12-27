@@ -29,6 +29,9 @@ class Settlement(models.Model):
     demo_approver_id = fields.Many2one("res.users", readonly=True, copy=False)
     demo_confirmed_id = fields.Many2one("refund.assessment", readonly=True, copy=False)
     demo_unpaid = fields.Boolean(compute="_is_unpaid")
+    can_close = fields.Boolean(compute="_can_close")
+    waiting_approver_close = fields.Boolean(compute="_can_close")
+    can_choose_return = fields.Boolean(compute="_can_close")
 
     @api.depends("partner_id", "customer_display")
     def _payee_info(self):
@@ -57,6 +60,23 @@ class Settlement(models.Model):
             case.approval_level = {"manager": "Quản lý", "shift_lead": "Trưởng ca"}.get(
                 evidence.get("settlement", {}).get("approver"))
             case.demo_unpaid = case.customer_choice == "decline" or row.route in ("unpaid", "reject")
+
+    def _close_role(self):
+        """Trả lại toàn bộ hàng, không chi: người duyệt đóng. Còn lại: tiếp nhận đóng."""
+        self.ensure_one()
+        returns_all = self.customer_choice == "decline" or self.current_assessment_id.sudo().route == "reject"
+        return "approval" if self.state == "inspected" and returns_all else "intake"
+
+    @api.depends("state", "demo_unpaid", "current_assessment_id", "customer_choice")
+    @api.depends_context("uid")
+    def _can_close(self):
+        for case in self:
+            ready = case.state == "paid" or (case.state == "inspected" and case.demo_unpaid)
+            role = case._close_role()
+            allowed = self.env.user.has_group("refund_agent.group_refund_" + role)
+            case.can_close = ready and allowed
+            case.waiting_approver_close = ready and role == "approval" and not allowed
+            case.can_choose_return = self.env.user.has_group("refund_agent.group_refund_intake")
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -378,14 +398,15 @@ class Settlement(models.Model):
 
     def action_demo_close(self):
         unpaid = self.state == "inspected"
-        row = self._demo_lock("inspected" if unpaid else "paid", "intake")
+        row = self._demo_lock("inspected" if unpaid else "paid")
+        role = self._close_role()
+        if not self.env.user.has_group("refund_agent.group_refund_" + role):
+            raise AccessError("Cần người có quyền duyệt xác nhận trả lại hàng bị từ chối."
+                              if role == "approval" else "Thiếu quyền xử lý.")
         if unpaid:
-            if row.route == "reject" or self.customer_choice == "decline":
-                if not self.env.user.has_group("refund_agent.group_refund_approval"):
-                    raise AccessError("Cần người có quyền duyệt xác nhận trả lại hàng bị từ chối.")
-            elif row.route != "unpaid":
-                raise UserError("Chưa xử lý xong đề xuất.")
-            else:
+            if role == "intake":
+                if row.route != "unpaid":
+                    raise UserError("Chưa xử lý xong đề xuất.")
                 self.sudo()._check_balance(0)
         elif not (self.payment_id or self.pos_refund_id):
             raise UserError("Thiếu chứng từ chi.")
@@ -433,6 +454,9 @@ class Settlement(models.Model):
                                                 product_uom_qty=origin.quantity))],
             })
             picking.action_confirm()
+            # Xác nhận phiếu có thể tự giữ hàng. Nhả ra trước khi ghi đúng dòng đã nhận,
+            # nếu không số giữ còn sót và lần trả sau của cùng sản phẩm không đóng được.
+            picking.do_unreserve()
             move = picking.move_ids
             move.move_line_ids = [Command.clear()] + [
                 Command.create(dict(vals, product_uom_id=x.product_uom_id.id,
