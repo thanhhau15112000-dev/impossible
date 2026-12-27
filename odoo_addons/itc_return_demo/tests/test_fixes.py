@@ -2,7 +2,7 @@ from io import BytesIO
 from types import SimpleNamespace
 
 from odoo import Command, fields
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 
 from odoo.addons.refund_agent.services import read_order_snapshot
@@ -42,7 +42,7 @@ class TestReturnFixes(TransactionCase):
             "name": "Kiểm hàng thử", "login": "inspector_receipt_test",
             "group_ids": [Command.set([self.env.ref(name).id for name in (
                 "base.group_user", "refund_agent.group_refund_inspection",
-                "sales_team.group_sale_salesman_all_leads",
+                "sales_team.group_sale_salesman", "stock.group_stock_user",
             )])],
         })
         product = self.env["product.product"].create({"name": "Chuột thử", "is_storable": True})
@@ -53,7 +53,9 @@ class TestReturnFixes(TransactionCase):
         order = self.env["sale.order"].create({"partner_id": partner.id, "pricelist_id": pricelist.id, "order_line": [Command.create({
             "product_id": product.id, "product_uom_qty": 1, "price_unit": 100000,
         })]})
+        order.user_id = self.env.ref("base.user_admin")
         order.action_confirm()
+        self.assertFalse(order.with_user(inspector).has_access("read"))
         order.picking_ids.move_ids.write({"quantity": 1, "picked": True})
         order.picking_ids.with_context(skip_sms=True, skip_backorder=True).button_validate()
         case = self.env["refund.case"].create({"line_vals": {
@@ -70,3 +72,25 @@ class TestReturnFixes(TransactionCase):
         self.assertEqual(event.audit_stage, 1)
         item = read_order_snapshot(self.env["refund.order.source"]._session(), "sales", order.id).lines[0]
         self.assertEqual((item.returned_qty, item.held_qty), (0, 1))
+
+        ticket = case.with_user(inspector)
+        self.assertEqual(ticket.flow_order, order.name)
+        self.assertEqual(ticket.action_flow()["context"]["default_step"], "inspect")
+        values = {
+            "case_id": case.id, "step": "inspect", "revision": case.version,
+            "condition": "khong_loi", "seal": "broken", "complete": True,
+            "account_logout_status": "logged_out",
+            "missing_accessory_count": 1, "missing_accessories": "Cáp",
+        }
+        with self.assertRaises(AccessError):
+            self.env["refund.flow"].with_user(self.env.ref("base.public_user")).create(values).action_apply()
+        wizard = self.env["refund.flow"].with_user(inspector).create(values)
+        with self.assertRaisesRegex(UserError, "đối chiếu lại đơn gốc"), self.env.cr.savepoint():
+            case.verification_ref = "WRONG"
+            wizard.revision = case.version
+            wizard.action_apply()
+        wizard.action_apply()
+        self.assertEqual(case.state, "inspected")
+        self.assertEqual(case.line_id.inspected_by_id, inspector)
+        self.assertEqual(case.line_id.missing_accessory_count, 1)
+        self.assertFalse(order.with_user(inspector).has_access("read"))

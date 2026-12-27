@@ -43,7 +43,7 @@ class CorrectionDialog extends Component {
         if (this.form.busy) return;
         const changes = {};
         for (const [key, value] of Object.entries(this.form.values)) {
-            const next = key === "requested_qty" ? Number(value) : value;
+            const next = ["requested_qty", "missing_accessory_count"].includes(key) ? Number(value) : value;
             if (this.original[key] !== next) changes[key] = next;
         }
         if (!Object.keys(changes).length || !this.form.reason.trim()) {
@@ -69,7 +69,7 @@ class CorrectionDialog extends Component {
                 <select t-if="info[key].options.length" class="form-select mt-1" t-att-name="key" t-model="form.values[key]">
                     <option t-foreach="info[key].options" t-as="opt" t-key="opt[0]" t-att-value="opt[0]" t-esc="opt[1]"/>
                 </select>
-                <input t-else="" class="form-control mt-1" t-att-name="key" t-att-type="key === 'requested_qty' ? 'number' : 'text'" t-model="form.values[key]"/>
+                <input t-else="" class="form-control mt-1" t-att-name="key" t-att-type="['requested_qty', 'missing_accessory_count'].includes(key) ? 'number' : 'text'" t-model="form.values[key]"/>
             </label>
             <p class="text-muted" t-if="!info.requested_qty">Đã nhận hàng, sửa số lượng qua chứng từ kho.</p>
             <label class="d-block fw-bold">Lý do chỉnh sửa

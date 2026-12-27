@@ -16,6 +16,11 @@ CONDITIONS = [
     ("loi_nsx", "Lỗi nhà sản xuất"),
     ("khong_loi", "Không phát hiện lỗi"),
 ]
+FINDINGS = {
+    **dict(CONDITIONS),
+    "khong_loi_da_mo": "Không phát hiện lỗi, đã mở hộp",
+    "activated": "Đã kích hoạt",
+}
 SEALS = [("intact", "Còn nguyên"), ("broken", "Đã mở"), ("not_applicable", "Không có niêm phong")]
 DESTINATIONS = [
     ("stock", "Kho bán"), ("fault", "Kho lỗi"),
@@ -32,6 +37,14 @@ STEPS = {
 
 
 _CORRECTION = object()
+INSPECTION_DETAILS = (
+    "account_logout_status", "activation_status", "missing_accessory_count", "missing_accessories",
+)
+
+
+def _check_accessories(count: int, names: str | bool) -> None:
+    if type(count) is not int or count < 0 or bool(count) != bool(names and str(names).strip()):
+        raise UserError("Kiểm tra số loại và tên phụ kiện thiếu.")
 
 
 def lock_source_lines(cr, channel: str, ids: list[int]) -> None:
@@ -66,7 +79,7 @@ class ReturnLine(models.Model):
 
     def _product_name(self):
         for line in self:
-            line.conclusion = dict(CONDITIONS).get(line.condition_code, "Chưa kiểm")
+            line.conclusion = FINDINGS.get(line.condition_code, "Chưa kiểm")
             line.return_product = (line.sale_line_id or line.pos_line_id).product_id.display_name
 
     inspection_photo = fields.Image(string="Ảnh kiểm hàng", max_width=1600, max_height=1600, copy=False)
@@ -98,7 +111,7 @@ class ReturnLine(models.Model):
         return {str(x.line_ref.line_id): x for x in lines if x.line_ref.line_id not in taken}
 
     @api.depends("case_id.state", "case_id.version", "customer_note", "reason_code", "requested_qty",
-                 "condition_code", "return_seal", "disposition", "case_id.cancel_hold")
+                 "condition_code", "return_seal", "disposition", "case_id.cancel_hold", *INSPECTION_DETAILS)
     @api.depends_context("uid", "company")
     def _edit_info(self):
         for line in self:
@@ -121,12 +134,12 @@ class ReturnLine(models.Model):
                             info["product"] = {"value": str(source.id), "label": "Sản phẩm cùng đơn", "options": options}
                 if (self.env.user.has_group("refund_agent.group_refund_inspection")
                         and line.inspected_at and line.inspection_state == "inspected"):
-                    keys.extend(["condition_code", "return_seal", "disposition"])
+                    keys.extend(["condition_code", "return_seal", "disposition", *INSPECTION_DETAILS])
                 for key in keys:
                     field = line._fields[key]
                     options = CONDITIONS if key == "condition_code" else (
                         field._description_selection(self.env) if field.type == "selection" else [])
-                    info[key] = {"value": line[key] or "", "label": field.string, "options": options}
+                    info[key] = {"value": line[key] if field.type == "integer" else line[key] or "", "label": field.string, "options": options}
             line.edit_info = info
 
     @api.depends("case_id.current_assessment_id", "case_id.version", "case_id.state",
@@ -169,8 +182,8 @@ class ReturnLine(models.Model):
                     or not 0 < qty <= available_quantity(item, self._own_hold(item.line_ref.line_id))):
                 raise UserError("Sản phẩm đã chọn hoặc số lượng vượt mức còn có thể trả.")
         for key, value in changes.items():
-            if key != "requested_qty" and (
-                not isinstance(value, str) or (key != "customer_note" and value not in dict(allowed[key]["options"]))
+            if key not in ("requested_qty", "missing_accessory_count") and (
+                not isinstance(value, str) or (key not in ("customer_note", "missing_accessories") and value not in dict(allowed[key]["options"]))
             ):
                 raise UserError("Giá trị cập nhật không hợp lệ.")
         updates = {k: v for k, v in changes.items() if v != allowed[k]["value"]}
@@ -178,7 +191,11 @@ class ReturnLine(models.Model):
             updates["sale_line_id" if self.sale_line_id else "pos_line_id"] = int(updates.pop("product"))
         if not updates:
             raise UserError("Chưa thay đổi dữ liệu.")
-        if {"condition_code", "return_seal", "disposition"} & updates.keys():
+        if {"condition_code", "return_seal", "disposition", *INSPECTION_DETAILS} & updates.keys():
+            _check_accessories(
+                updates.get("missing_accessory_count", self.missing_accessory_count),
+                updates.get("missing_accessories", self.missing_accessories),
+            )
             if (updates.get("condition_code", self.condition_code) == "loi_nsx"
                     and updates.get("disposition", self.disposition) == "stock"):
                 raise UserError("Hàng lỗi không thể chuyển vào kho bán.")
@@ -211,10 +228,14 @@ class ReturnLine(models.Model):
         if not self.env.su and any(x.case_id.state != "draft" for x in self):
             if {"reason_code", "customer_note"} & vals.keys():
                 raise UserError("Hãy dùng Chỉnh sửa và ghi lý do.")
-            if ({"condition_code", "return_seal", "received_qty", "eligible_qty"} & vals.keys()
+            if ({"condition_code", "return_seal", "received_qty", "eligible_qty",
+                 *INSPECTION_DETAILS} & vals.keys()
                     and any(x.case_id.state not in ("received", "waiting_return") for x in self)):
                 raise UserError("Kết quả đã ghi nhận. Hãy dùng Chỉnh sửa.")
 
+        if set(INSPECTION_DETAILS).intersection(vals) and not self.env.su:
+            if not self.env.user.has_group("refund_agent.group_refund_inspection"):
+                raise AccessError("Chỉ nhân viên kiểm định được ghi kết quả kiểm hàng.")
         if {"inspection_photo", "inspection_note", "disposition"} & vals.keys() and not self.env.su:
             if (not self.env.user.has_group("refund_agent.group_refund_inspection")
                     or any(x.case_id.state != "received" for x in self)):
@@ -255,7 +276,7 @@ class ReturnCase(models.Model):
             facts = case._assessment_facts()
             if facts and all(x.get("collected") == 0 for x in facts.values()):
                 order = case.line_id.sale_line_id.order_id
-                cod = order and (order.client_order_ref or "").split("/")[0].strip().lower() == "cod"
+                cod = order and order.has_access("read") and (order.client_order_ref or "").split("/")[0].strip().lower() == "cod"
                 case.no_collection = ("Đơn COD chưa thu tiền" if cod else "Đơn chưa thu tiền") + " · Không phát sinh hoàn tiền"
 
     def _assessment_facts(self):
@@ -322,7 +343,9 @@ class ReturnCase(models.Model):
         return None
 
     @api.depends("state", "version", "shipping_status", "return_method", "current_assessment_id", "line_ids.received_qty",
-                 "line_ids.condition_code", "line_ids.customer_note", "payment_id", "pos_refund_id")
+                 "line_ids.condition_code", "line_ids.customer_note", "payment_id", "pos_refund_id",
+                 "verification_ref", "verified_at")
+    @api.depends_context("uid")
     def _flow_display(self):
         for case in self:
             line = case.line_id
@@ -330,9 +353,9 @@ class ReturnCase(models.Model):
             case.received_count = sum(case.line_ids.mapped("received_qty"))
             case.flow_step = case._next_step() if line else False
             case.flow_product = ", ".join(case.line_ids.mapped("return_product"))
-            case.flow_order = source.order_id.name if source else False
+            case.flow_order = case.verification_ref if case.verified_at else (source.order_id.name if source else False)
             case.request_note = "\n".join(filter(None, case.line_ids.mapped("customer_note")))
-            case.finding = ", ".join(dict(CONDITIONS).get(x.condition_code, "Chưa kiểm") for x in case.line_ids)
+            case.finding = ", ".join(FINDINGS.get(x.condition_code, "Chưa kiểm") for x in case.line_ids)
             case.flow_amount = case.flow_message = False
             case.amount_label = "Số tiền đề xuất hoàn"
             row = case.current_assessment_id
@@ -390,13 +413,13 @@ class ReturnCase(models.Model):
             # Không có gì để nhập: tính ngay, action_apply vẫn kiểm quyền và khóa hồ sơ.
             return self.env["refund.flow"].create(
                 {"case_id": self.id, "step": step, "revision": self.version}).action_apply()
-        partner = (self.line_id.sale_line_id or self.line_id.pos_line_id).order_id.partner_id
         defaults = {"default_quantity": self.requested_qty} if step == "receive" else {}
         if step == "resolve":
             defaults = {"default_resolution": self.env.context.get("resolution"),
                         "default_assessment": self.current_assessment_id.id}
         if step == "reserve":
             source = self.line_id.sale_line_id or self.line_id.pos_line_id
+            partner = source.order_id.partner_id
             address = source.order_id.partner_shipping_id if self.line_id.sale_line_id else partner
             products = self.line_ids.sale_line_id.product_id or self.line_ids.pos_line_id.product_id
             defaults = {
@@ -453,7 +476,17 @@ class ReturnFlow(models.TransientModel):
     inspection_note = fields.Text(string="Ghi chú kiểm hàng")
     disposition = fields.Selection(DESTINATIONS, string="Kho nhận hàng nếu chấp nhận trả", default="fault")
     missing_box = fields.Boolean(string="Thiếu hộp")
-    complete = fields.Boolean(string="Đã đối chiếu phụ kiện, quà tặng và số sê-ri, không có sai lệch")
+    account_logout_status = fields.Selection(
+        selection=lambda self: self.env["refund.case.line"].fields_get(["account_logout_status"])["account_logout_status"]["selection"],
+        string="Đăng xuất tài khoản", default="unknown",
+    )
+    activation_status = fields.Selection(
+        selection=lambda self: self.env["refund.case.line"].fields_get(["activation_status"])["activation_status"]["selection"],
+        string="Trạng thái kích hoạt", default="unknown",
+    )
+    missing_accessory_count = fields.Integer(string="Số loại phụ kiện thiếu")
+    missing_accessories = fields.Text(string="Phụ kiện thiếu")
+    complete = fields.Boolean(string="Đã ghi nhận phụ kiện và xác nhận quà tặng, số sê-ri khớp")
 
     available_lots = fields.Many2many("stock.lot", compute="_lot_options")
     selected_lots = fields.Many2many("stock.lot", "refund_flow_selected_lot_rel", string="Sê-ri cần trả")
@@ -493,7 +526,13 @@ class ReturnFlow(models.TransientModel):
         source = line.sale_line_id or line.pos_line_id
         source.check_access("read")
         order = source.order_id
-        order.check_access("read")
+        if self.step in ("receive", "inspect") and line.sale_line_id:
+            # Kho chỉ đối chiếu đơn gắn với dòng đã xác minh. Không cấp quyền xem đơn Sales.
+            if not case.verified_at or not case.verified_by_id or not case.verification_ref:
+                raise UserError("Cần xác minh đơn trước khi nhận hoặc kiểm hàng.")
+            order = order.sudo()
+        else:
+            order.check_access("read")
         if order.company_id != case.company_id or (case.partner_id and case.partner_id != order.partner_id):
             raise UserError("Khách hàng hoặc công ty không khớp với đơn gốc.")
         if self.step in ("reserve", "calculate"):
@@ -526,7 +565,12 @@ class ReturnFlow(models.TransientModel):
                 raise UserError("Chọn nơi nhận hàng. Sản phẩm lỗi không được nhập kho bán.")
             if self.condition == "loi_nsx" and not self.inspection_photo:
                 raise UserError("Hàng lỗi cần có ảnh kiểm hàng.")
-            line.write({"inspection_photo": self.inspection_photo, "inspection_note": self.inspection_note,
+            _check_accessories(self.missing_accessory_count, self.missing_accessories)
+            line.write({"missing_accessory_count": self.missing_accessory_count,
+                        "missing_accessories": self.missing_accessories,
+                        "account_logout_status": self.account_logout_status,
+                        "activation_status": self.activation_status,
+                        "inspection_photo": self.inspection_photo, "inspection_note": self.inspection_note,
                         "disposition": self.disposition, "condition_code": self.condition, "return_seal": self.seal,
                         "box_missing": self.missing_box, "inspected_by_id": self.env.uid,
                         "inspected_at": fields.Datetime.now(), "inspection_state": "inspected",
@@ -637,7 +681,10 @@ class ReturnFlow(models.TransientModel):
                 raise UserError("Số lượng còn lại không đủ cho yêu cầu này.")
             self._reserve_serials(line, source, item.returned_qty)
             return
-        if (not line.inspected_at or not line.return_seal or line.missing_accessories
+        if (line.condition_code or "").strip().lower() in ("", "unknown"):
+            raise UserError("Thiếu kết quả kiểm hàng.")
+        _check_accessories(line.missing_accessory_count, line.missing_accessories)
+        if (not line.inspected_at or not line.return_seal
                 or line.serial_status == "mismatched" or line.gift_evidence
                 or line.inspection_state != "inspected" or item.held_qty < line.requested_qty):
             raise UserError("Cần đối chiếu kết quả kiểm hàng và số lượng trước khi tính.")
@@ -650,6 +697,9 @@ class ReturnFlow(models.TransientModel):
             eligible_qty=line.eligible_qty, reason_code=effective_reason or line.reason_code, state=case.state,
             requested_at=case.requested_at.replace(tzinfo=UTC), held_by_ticket=line.requested_qty,
             missing_box=line.box_missing,
+            missing_accessories=line.missing_accessory_count,
+            activated={"activated": True, "not_activated": False}.get(line.activation_status),
+            logged_out={"logged_out": True, "not_logged_out": False}.get(line.account_logout_status),
             inspection=InspectionResult("inspected", line.condition_code, line.return_seal,
                                         inspected_at=line.inspected_at.replace(tzinfo=UTC)),
         )

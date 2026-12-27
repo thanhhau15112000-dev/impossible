@@ -101,6 +101,10 @@ class RefundAssessment(models.Model):
             messages = {
                 "inspection_mismatch": "Cần xác minh lại với khách trước khi tính tiền.",
                 "inspection": "Cần xác minh lại kết quả kiểm hàng.",
+                "activated": "Từ chối hoàn vì mã phần mềm đã kích hoạt.",
+                "hygiene": "Từ chối hoàn theo quy định vệ sinh cá nhân.",
+                "activation": "Cần xác minh trạng thái kích hoạt phần mềm.",
+                "logout": "Cần xác nhận đã đăng xuất tài khoản.",
                 "unpaid": "Đơn chưa thu tiền.",
                 "expired": "Đã quá thời hạn trả hàng.",
                 "category": "Chưa xác định được nhóm sản phẩm.",
