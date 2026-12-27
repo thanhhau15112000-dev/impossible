@@ -8,6 +8,9 @@
                 <field name="demo_unpaid" invisible="1"/>
                 <field name="has_rejected" invisible="1"/>
                 <field name="checking_payment" invisible="1"/>
+                <field name="can_close" invisible="1"/>
+                <field name="waiting_approver_close" invisible="1"/>
+                <field name="can_choose_return" invisible="1"/>
                 <group>
                     <field name="approval_level" invisible="not approval_level"/>
                     <field name="customer_choice" invisible="not customer_choice"/>
@@ -15,11 +18,12 @@
                 </group>
                 <div class="mb-2 fw-bold" invisible="state != 'inspected' or not demo_unpaid or not has_rejected">
                     Bàn giao lại hàng bị từ chối trước khi đóng.
+                    <span invisible="not waiting_approver_close">Chọn cách trả lại hàng, sau đó người duyệt đóng Ticket.</span>
                 </div>
                 <group invisible="not has_rejected or state not in ('paid', 'inspected', 'closed')"
-                       groups="refund_agent.group_refund_intake">
-                    <field name="return_channel" widget="radio" readonly="state == 'closed'"/>
-                    <field name="outbound_tracking" invisible="return_channel != 'carrier'" readonly="state == 'closed'"
+                       groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval">
+                    <field name="return_channel" widget="radio" readonly="state == 'closed' or not can_choose_return"/>
+                    <field name="outbound_tracking" invisible="return_channel != 'carrier'" readonly="state == 'closed' or not can_choose_return"
                            placeholder="Mã vận đơn đã tạo bên ngoài"/>
                 </group>
                 <group invisible="state not in ('approved', 'paid')" groups="refund_agent.group_refund_payout,refund_agent.group_refund_approval">
@@ -51,8 +55,7 @@
                                 class="btn-link" confirm="Lập chứng từ thử và chuyển sang chờ đối soát?"/>
                     </span>
                     <button name="action_demo_close" string="Đóng Ticket" type="object"
-                            groups="refund_agent.group_refund_intake"
-                            invisible="state != 'paid' and not (state == 'inspected' and demo_unpaid)"
+                            invisible="not can_close"
                             class="btn-primary" confirm="Xác nhận đã bàn giao lại hàng bị từ chối (nếu có) và hoàn tất mọi nghĩa vụ? Hệ thống sẽ ghi phiếu xuất hàng bị từ chối."/>
                 </div>
             </xpath>
