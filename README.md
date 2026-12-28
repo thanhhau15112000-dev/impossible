@@ -158,7 +158,7 @@ Bảng dưới gồm tài liệu yêu cầu, nghiên cứu và kế hoạch. Fil
 |---|---|
 | Python | 3.12 |
 | Odoo Community | 19 |
-| PostgreSQL | 16 (theo `docker-compose.yml`) |
+| PostgreSQL | 16 (theo `compose.yaml`) |
 | uv | bản mới nhất |
 | AI API key | OpenAI hoặc Anthropic (mỗi nhóm tự lo) |
 

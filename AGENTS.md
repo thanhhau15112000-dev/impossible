@@ -2,11 +2,11 @@
 
 > Quy trình nghiệp vụ đang áp dụng là [business-baseline](docs/design/business-baseline.md). Chính sách trong `docs/business/` và `tools/refund_rules.py` theo bản D3, còn quy tắc tự duyệt đã bỏ.
 
-Impossible là đồ án môn Chuyên đề Python của nhóm, về xử lý đổi trả và hoàn tiền cho cửa hàng bán lẻ đồ công nghệ. Nhóm dự kiến xây module `refund_agent` trên Odoo 19 Community để AI hỗ trợ nhân viên tìm đơn, phân loại yêu cầu, tra chính sách và đề xuất số tiền hoàn. Khi thay đổi nghiệp vụ, đối chiếu yêu cầu trong [quy trình hoàn tiền](docs/refund-workflow.md), [nghiệm thu](docs/acceptance-and-demo.md) và [SRS](docs/requirements/srs.md).
+Impossible là đồ án môn Chuyên đề Python của nhóm, về xử lý đổi trả và hoàn tiền cho cửa hàng bán lẻ đồ công nghệ. Module `refund_agent` chạy trên Odoo 19 Community, hướng tới việc AI hỗ trợ nhân viên tìm đơn, phân loại yêu cầu, tra chính sách và đề xuất số tiền hoàn. Khi thay đổi nghiệp vụ, đối chiếu yêu cầu trong [quy trình hoàn tiền](docs/refund-workflow.md), [nghiệm thu](docs/acceptance-and-demo.md) và [SRS](docs/requirements/srs.md).
 
 ## Công nghệ và phiên bản
 
-Python 3.12, Odoo 19 Community, PostgreSQL 17, OpenAI hoặc Claude API (chốt sau POC), quản lý môi trường bằng `uv`, kiểm thử bằng `pytest` và bộ test của Odoo.
+Python 3.12, Odoo 19 Community, PostgreSQL 16, OpenAI hoặc Claude API (chốt sau POC), quản lý môi trường bằng `uv`, kiểm thử bằng `pytest` và bộ test của Odoo.
 
 ## Cấu trúc thư mục
 
@@ -30,7 +30,7 @@ Python 3.12, Odoo 19 Community, PostgreSQL 17, OpenAI hoặc Claude API (chốt 
 - Tính tiền, kiểm quyền và đổi trạng thái hồ sơ chỉ viết bằng code Python cố định. Mô hình AI không được quyết định các việc này, không được duyệt hồ sơ và không được tạo chứng từ chi.
 - Mọi công cụ của agent chạy bằng quyền của người dùng hiện tại, không dùng `sudo()`. Kiểm tra tham số trước khi gọi ORM.
 - Khi thêm hoặc gỡ thư viện, cập nhật tệp khai báo phụ thuộc. Tách công cụ kiểm thử khỏi thư viện cần khi chạy.
-- Với thay đổi liên quan đến tiền hoàn, kiểm tra cả đơn chưa thu tiền, trường hợp số tiền vượt số đã thu, và trường hợp bấm tạo chứng từ chi hai lần. Khi đổi chính sách, sửa code trong `refund_agent`, cập nhật test và tài liệu liên quan.
+- Với thay đổi liên quan đến tiền hoàn, kiểm tra cả đơn chưa thu tiền, trường hợp số tiền vượt số đã thu, và trường hợp bấm tạo chứng từ chi hai lần. Với thao tác chi hoàn, kiểm tra thêm tình huống gửi lại yêu cầu khi giao dịch trước chưa rõ kết quả. Khi đổi chính sách, sửa code trong `refund_agent`, cập nhật test và tài liệu liên quan.
 
 ## Bảo mật
 
