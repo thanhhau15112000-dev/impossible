@@ -1,0 +1,1 @@
+{"name":"ITC Returns Demo","version":"19.0.1.0.0","license":"LGPL-3","depends":["gocsetup_demo","refund_agent"],"data":["views.xml"],"assets":{"web.assets_frontend":["itc_return_demo/static/src/portal.scss"]},"installable":True}

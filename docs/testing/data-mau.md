@@ -88,10 +88,10 @@ Theo bàn giao, script được thử với bộ dữ liệu mô phỏng trên O
 
 ## 5. Kiểm tra kết quả
 
-File `tests/test_refund_rules_ref.py` kiểm tra rằng các kết quả mong đợi khớp với chính sách và script sinh dữ liệu luôn cho ra cùng một kết quả. Cách chạy:
+File `tools/test_refund_rules_ref.py` kiểm tra rằng các kết quả mong đợi khớp với chính sách và script sinh dữ liệu luôn cho ra cùng một kết quả. Cách chạy:
 
 ```bash
-uv run pytest tests/test_refund_rules_ref.py -q
+uv run pytest tools/test_refund_rules_ref.py -q
 ```
 
 Khi module Odoo có code thật, nhóm viết thêm test đọc `refund_cases_expected.csv` và so sánh kết quả, số tiền, hình thức chi với kết quả của module. Với bước phân loại, nhóm cho agent chạy qua 80 phiếu mẫu rồi xuất bảng đúng sai và tỉ lệ chính xác.
