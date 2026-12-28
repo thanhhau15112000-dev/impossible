@@ -248,6 +248,38 @@ class TestSerialCheck(TransactionCase):
             self._apply(case, self.inspector, step="receive", quantity=1, serials="SN-X")
         self.assertEqual((case.line_id.serial_status, case.flow_step), ("unknown", "receive"))
 
+    def test_warehouse_without_sales_rights(self) -> None:
+        warehouse = new_test_user(
+            self.env, "serial_warehouse",
+            "base.group_user,sales_team.group_sale_salesman,stock.group_stock_user,"
+            "refund_agent.group_refund_inspection")
+
+        def someone_elses_order(serial: str) -> Any:
+            order = self._sale((serial,))
+            order.user_id = self.env.ref("base.user_admin")
+            self.assertFalse(order.with_user(warehouse).has_access("read"))
+            return order
+
+        def receive_form(case: Any) -> Any:
+            Form(case.with_user(warehouse), view="refund_agent.view_refund_case_form")
+            action = case.with_user(warehouse).action_flow()
+            return Form(self.env["refund.flow"].with_user(warehouse).with_context(action["context"]),
+                        view="refund_agent.view_return_flow")
+
+        case = self._waiting_case(someone_elses_order("SN-7"))
+        form = receive_form(case)
+        form.serial_escalate = True
+        form.serial_photo = PHOTO
+        form.serial_note = "Tem bị mờ"
+        form.save().action_apply()
+        self.assertEqual((case.flow_step, case.line_id.serial_status), ("serial", "unreadable"))
+
+        other = self._waiting_case(someone_elses_order("SN-8"))
+        form = receive_form(other)
+        form.serials = "SN-8"
+        form.save().action_apply()
+        self.assertEqual((other.state, other.line_id.serial_status), ("received", "matched"))
+
     def test_serial_status_is_not_editable(self) -> None:
         case = self._waiting_case(self._sale(("SN-5",)))
         self._report(case)
