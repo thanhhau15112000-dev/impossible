@@ -5,10 +5,10 @@ import requests
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 
-METHODS = [("counter", "Tự mang đến cửa hàng"), ("ghn", "GHN đến lấy hàng")]
+METHODS = [("counter", "Tự mang đến cửa hàng"), ("ghn", "Đơn vị vận chuyển đến lấy hàng")]
 MODES = [("mock", "Mô phỏng"), ("sandbox", "GHN Sandbox")]
 STATUS = [
-    ("unknown", "Chờ đối soát GHN"), ("ready", "Chờ GHN lấy hàng"),
+    ("unknown", "Chờ đối soát vận đơn"), ("ready", "Chờ lấy hàng"),
     ("failed", "Lấy hàng thất bại"), ("picked", "Đã lấy hàng"),
     ("transit", "Đang vận chuyển"), ("delivered", "Giao thành công"),
     ("cancelled", "Đã hủy vận đơn"), ("issue", "Cần kiểm tra vận chuyển"),
@@ -99,7 +99,7 @@ class ReturnShipping(models.Model):
                 or self.shipping_mode != self._setting("mode")):
             raise UserError("Không thể cập nhật vận đơn này. Hãy tải lại Ticket.")
         if operation == "cancel" and old not in ("ready", "failed"):
-            raise UserError("Chỉ được hủy trước khi GHN lấy hàng.")
+            raise UserError("Chỉ được hủy trước khi đơn vị vận chuyển lấy hàng.")
         code = self.tracking_code
         if self.shipping_mode not in dict(MODES):
             raise UserError("Chưa xác định được môi trường của vận đơn.")
@@ -129,7 +129,7 @@ class ReturnShipping(models.Model):
                                        reason=code, rule_code="D15")
         if status == "cancelled":
             self.line_ids.sudo().write({"reserved_serials": False})
-            self._transition_state("waiting_return", "verified", reason="GHN đã hủy vận đơn", rule_code="D15")
+            self._transition_state("waiting_return", "verified", reason="Đơn vị vận chuyển đã hủy vận đơn", rule_code="D15")
         return {"type": "ir.actions.client", "tag": "reload"}
 
     def action_shipping_sync(self):
@@ -156,7 +156,7 @@ class PickupDetails(models.TransientModel):
     length = fields.Integer(string="Dài (cm)")
     width = fields.Integer(string="Rộng (cm)")
     height = fields.Integer(string="Cao (cm)")
-    confirm_pickup = fields.Boolean(string="Khách đã xác nhận địa chỉ và đồng ý đặt GHN")
+    confirm_pickup = fields.Boolean(string="Khách xác nhận địa chỉ lấy hàng trên là đúng và đồng ý đặt đơn vị vận chuyển")
 
     @api.onchange("pickup_name", "pickup_phone", "pickup_address", "pickup_ward", "pickup_province", "method")
     def _reset_confirmation(self):

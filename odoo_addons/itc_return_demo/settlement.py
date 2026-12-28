@@ -1,9 +1,41 @@
 """Chỉ ghi chứng từ trong database thử, không gọi cổng thanh toán."""
+import base64
+
 from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import file_open
 from odoo.addons.refund_agent.services import read_order_snapshot
 from odoo.addons.refund_agent.services.settlement import SettlementState
 from odoo.addons.gocsetup_demo.seed_data import _get_or_open_pos_session
+
+DEMO_DATABASE = "gocsetup_demo"
+
+
+class CompensationEdit(models.TransientModel):
+    _name = "refund.compensation.edit"
+    _description = "Sửa bồi thường trước khi chi"
+
+    case_id = fields.Many2one("refund.case", required=True, readonly=True)
+    revision = fields.Integer(required=True, readonly=True)
+    assessment_id = fields.Many2one("refund.assessment", required=True, readonly=True)
+    amount = fields.Integer(string="Bồi thường mới (đồng)", required=True)
+    reason = fields.Text(string="Lý do điều chỉnh", required=True)
+
+    def action_apply(self) -> dict:
+        self.ensure_one()
+        self.check_access("read")
+        case = self.case_id
+        case._check_correction()
+        if self.revision != case.version or self.assessment_id != case.current_assessment_id:
+            raise UserError("Phương án đã thay đổi. Hãy mở lại Ticket.")
+        reason = (self.reason or "").strip()
+        if not reason or self.amount < 0 or self.amount == case.extra_refund:
+            raise UserError("Nhập số tiền mới không âm và lý do sửa.")
+        case.sudo()._reset_after_correction(reason)
+        case.with_context(refund_change_reason=reason).write({
+            "extra_refund": self.amount, "extra_refund_reason": reason if self.amount else False,
+        })
+        return {"type": "ir.actions.client", "tag": "reload"}
 
 
 class Settlement(models.Model):
@@ -23,13 +55,27 @@ class Settlement(models.Model):
     has_rejected = fields.Boolean(compute="_is_unpaid")
     approval_level = fields.Char(compute="_is_unpaid", string="Cấp duyệt")
     checking_payment = fields.Boolean(string="Đang đối soát", readonly=True, copy=False)
+    compensation_payment_id = fields.Many2one(
+        "account.payment", string="Phiếu chi bồi thường", readonly=True, copy=False,
+        check_company=True, ondelete="restrict",
+    )
+    _unique_compensation = models.Constraint(
+        "UNIQUE(compensation_payment_id)", "Phiếu bồi thường đã thuộc Ticket khác."
+    )
     demo_approver_id = fields.Many2one("res.users", readonly=True, copy=False)
     demo_confirmed_id = fields.Many2one("refund.assessment", readonly=True, copy=False)
     demo_unpaid = fields.Boolean(compute="_is_unpaid")
+    can_close = fields.Boolean(compute="_can_close")
+    waiting_approver_close = fields.Boolean(compute="_can_close")
+    can_choose_return = fields.Boolean(compute="_can_close")
 
-    @api.depends("partner_id")
+    @api.depends("partner_id", "customer_display")
     def _payee_info(self):
         for case in self:
+            # D05: khách bị thay hoặc xóa sau khi xác minh thì không hiện tên và tài khoản.
+            if not case._has_customer_verification():
+                case.payee_info = case.customer_display
+                continue
             banks = case.partner_id.sudo().bank_ids
             account = ", ".join(f"{b.bank_id.name or 'Ngân hàng chưa rõ'} {b.acc_number}" for b in banks)
             case.payee_info = f"{case.partner_id.name} · {account or 'Hồ sơ chưa có tài khoản nhận tiền'}"
@@ -51,10 +97,27 @@ class Settlement(models.Model):
                 evidence.get("settlement", {}).get("approver"))
             case.demo_unpaid = case.customer_choice == "decline" or row.route in ("unpaid", "reject")
 
+    def _close_role(self):
+        """Trả lại toàn bộ hàng, không chi: người duyệt đóng. Còn lại: tiếp nhận đóng."""
+        self.ensure_one()
+        returns_all = self.customer_choice == "decline" or self.current_assessment_id.sudo().route == "reject"
+        return "approval" if self.state == "inspected" and returns_all else "intake"
+
+    @api.depends("state", "demo_unpaid", "current_assessment_id", "customer_choice")
+    @api.depends_context("uid")
+    def _can_close(self):
+        for case in self:
+            ready = case.state == "paid" or (case.state == "inspected" and case.demo_unpaid)
+            role = case._close_role()
+            allowed = self.env.user.has_group("refund_agent.group_refund_" + role)
+            case.can_close = ready and allowed
+            case.waiting_approver_close = ready and role == "approval" and not allowed
+            case.can_choose_return = self.env.user.has_group("refund_agent.group_refund_intake")
+
     @api.model_create_multi
     def create(self, vals_list):
         protected = {"checking_payment", "customer_choice", "customer_feedback",
-                     "demo_approver_id", "demo_confirmed_id"}
+                     "demo_approver_id", "demo_confirmed_id", "compensation_payment_id"}
         if not self.env.su and any(protected & v.keys() or any(self.env.context.get("default_" + k)
                                                             for k in protected) for v in vals_list):
             raise AccessError("Không đặt trước kết quả xử lý.")
@@ -67,7 +130,7 @@ class Settlement(models.Model):
                 raise AccessError("Chỉ chọn bàn giao cho hàng bị từ chối trước khi đóng.")
         if not self.env.su and {"checking_payment", "customer_choice", "customer_feedback"} & vals.keys():
             raise AccessError("Không sửa trực tiếp phản hồi hoặc trạng thái đối soát.")
-        if not self.env.su and {"demo_approver_id", "demo_confirmed_id"} & vals.keys():
+        if not self.env.su and {"demo_approver_id", "demo_confirmed_id", "compensation_payment_id"} & vals.keys():
             raise AccessError("Không sửa trực tiếp xác nhận.")
         return super().write(vals)
 
@@ -78,7 +141,7 @@ class Settlement(models.Model):
 
     def _demo_lock(self, state, role=None):
         self.ensure_one()
-        if self.env.cr.dbname != "gocsetup_demo":
+        if self.env.cr.dbname != DEMO_DATABASE:
             raise UserError("Chức năng mô phỏng chỉ dùng trong gocsetup_demo.")
         self.check_access("read")
         if role and not self.env.user.has_group("refund_agent.group_refund_" + role):
@@ -86,9 +149,10 @@ class Settlement(models.Model):
         self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [self.id])
         self.invalidate_recordset()
         row = self.current_assessment_id
+        # Người duyệt, người chi không có quyền kho nên đọc phiếu nhận bằng quyền nội bộ.
         if (self.state != state or self.company_id != self.env.company or self.cancel_hold != "none"
                 or not row or row.case_version != self.version or row.case_id != self.id
-                or self.return_picking_id.state != "done" or any(x.received_qty != x.requested_qty for x in self.line_ids)):
+                or self.return_picking_id.sudo().state != "done" or any(x.received_qty != x.requested_qty for x in self.line_ids)):
             raise UserError("Ticket đã thay đổi hoặc chưa hoàn tất kiểm hàng.")
         return row.sudo()
 
@@ -107,6 +171,49 @@ class Settlement(models.Model):
             self.line_ids.write({"inspected_at": False, "inspection_state": "not_inspected"})
             self._transition_state("inspected", "received", reason="Khách yêu cầu kiểm lại", rule_code="D26")
 
+    def action_simulate_verification(self):
+        # Chỉ có ở module demo. Hồ sơ ghi rõ là giả lập, không được tính là OTP.
+        order = self._verify_context(self.version)
+        self._mark_order_verified(order, fields.Datetime.now(), method="Giả lập (demo)",
+                                  reason="Giả lập xác minh, khách không nhập mã")
+
+    def action_flow(self):
+        # Bản demo mở form là đã điền sẵn, người dùng chỉ bấm xác nhận.
+        action = super().action_flow()
+        context = action.get("context", {})
+        if context.get("default_step"):
+            action["context"] = {**context, **self._demo_defaults(context["default_step"])}
+        return action
+
+    def _demo_defaults(self, step):
+        if step == "reserve":
+            chosen = self.env["stock.lot"]
+            for line in self.line_ids:
+                options = self._available_lots(line)
+                if len(options) > line.requested_qty:
+                    chosen |= options[:line.requested_qty]
+            return {"default_method": "counter", "default_selected_lots": chosen.ids}
+        if step == "receive":
+            serials = [code for line in self.line_ids for code in (line.reserved_serials or "").splitlines()]
+            return {"default_serials": "\n".join(serials), "default_demo_prefill": True} if serials else {}
+        if step == "inspect":
+            reason = self.line_ids.filtered(lambda x: not x.inspected_at)[:1].reason_code
+            condition = {"wrong_item": "giao_sai", "change_of_mind": "khong_loi"}.get(reason, "loi_nsx")
+            values = {"default_condition": condition, "default_complete": True, "default_demo_prefill": True,
+                      "default_seal": "intact" if condition == "khong_loi" else "broken",
+                      "default_disposition": "stock" if condition == "khong_loi" else "fault",
+                      "default_inspection_note": "Điền sẵn để demo, chưa kiểm hàng thật."}
+            if condition == "loi_nsx":
+                with file_open("itc_return_demo/static/sim_inspection.png", "rb") as image:
+                    values["default_inspection_photo"] = base64.b64encode(image.read()).decode()
+            return values
+        return {}
+
+    def _next_hint(self):
+        if self.checking_payment:
+            return "Đối soát chứng từ chi trước khi chi lại."
+        return super()._next_hint()
+
     def _next_step(self):
         if self.customer_choice == "decline" and self.state == "inspected":
             return False
@@ -114,6 +221,7 @@ class Settlement(models.Model):
 
     def _confirm_customer(self, assessment_id):
         row = self._demo_lock("waiting_confirm")
+        self._verify_vouchers()
         if row.id != assessment_id or "bank_transfer" not in row.evidence["settlement"]["methods"]:
             raise UserError("Phương án đã thay đổi. Vui lòng kiểm tra lại.")
         self.write({"demo_confirmed_id": row.id, "customer_choice": "accept"})
@@ -123,7 +231,7 @@ class Settlement(models.Model):
         row = self._demo_lock("waiting_approval", "approval")
         if row != self.demo_confirmed_id:
             raise UserError("Chưa có xác nhận cho đúng phương án.")
-        if row.evidence["settlement"]["approver"] == "manager" and not self.env.user.has_group("refund_agent.group_refund_admin"):
+        if row.evidence["settlement"]["approver"] == "manager" and not self.env.user.has_group("refund_agent.group_refund_manager"):
             raise AccessError("Phương án này cần quản lý duyệt.")
         row.with_env(self.env)._attach_to_case(self, approved=True)
         self.sudo().write({"demo_approver_id": self.env.uid})
@@ -152,14 +260,17 @@ class Settlement(models.Model):
                 or snap.already_refunded_amount is None or snap.pending_refund_amount != 0
                 or snap.total_collected_amount - snap.already_refunded_amount < amount):
             raise UserError("Cần đối chiếu số dư đơn.")
+        self._verify_vouchers(snap)
         amounts = {x.id: v for x, v in self._allocations(amount)}
         for x in self.line_ids:
             source = x.sale_line_id or x.pos_line_id
             item = next((i for i in snap.lines if i.line_ref.line_id == source.id), None)
             if not item or item.held_qty < x.requested_qty:
                 raise UserError("Số lượng giữ không khớp.")
+            promo = self._line_evidence(x).get("promotion") or {}
+            released = max(0, -(promo.get("adjustment") or 0))
             if x.id in amounts and (item.net_paid_amount is None or
-                    item.net_paid_amount - sum(h.refund_amount for h in snap.refund_history
+                    item.net_paid_amount + released - sum(h.refund_amount for h in snap.refund_history
                                                if h.line_ref == item.line_ref) < amounts[x.id]):
                 raise UserError("Cần đối chiếu số dư dòng bán.")
         if not amount and snap.total_collected_amount != 0:
@@ -236,30 +347,81 @@ class Settlement(models.Model):
             raise UserError("Phải đối soát giao dịch trước khi chuyển trạng thái.")
         return super()._transition_state(expected_state, new_state, *args, **kwargs)
 
+    def _payment_amounts(self, row):
+        """D24/C7: chỉ tiền hàng được trừ vào số dư đơn gốc."""
+        total = row.evidence["settlement"]["total"]
+        self._check_payout_assessment(row.id, total)
+        calculation = row.evidence.get("calculation", {})
+        extra = calculation.get("extra_refund") or 0
+        if (type(extra) is not int or not 0 <= extra < total or extra != self.extra_refund
+                or row.route != "refund" or self.refund_approver_id != self.demo_approver_id
+                or (extra and (len(self.line_ids) != 1 or not row.evidence.get("compensation_reason")))
+                or (not row.evidence.get("parts") and calculation.get("refund_amount") != total - extra)):
+            raise UserError("Tiền hàng và bồi thường không khớp phương án đã duyệt.")
+        return total - extra, extra
+
+    def _pay_compensation(self, amount):
+        """Phiếu chi nội bộ độc lập, không phân bổ vào dòng bán hoặc hóa đơn."""
+        journal = self.env["account.journal"].search([
+            ("company_id", "=", self.company_id.id), ("type", "=", "bank"),
+            ("currency_id", "in", [False, self.company_id.currency_id.id]),
+        ])
+        method = journal.outbound_payment_method_line_ids.filtered(
+            lambda line: line.code == "manual"
+        )[:1]
+        if not method:
+            raise UserError("Thiếu phương thức chi thủ công trong sổ ngân hàng.")
+        payment = self.env["account.payment"].create({
+            "payment_type": "outbound", "partner_type": "customer",
+            "partner_id": self.partner_id.id, "amount": amount,
+            "currency_id": self.company_id.currency_id.id,
+            "journal_id": method.journal_id.id, "payment_method_line_id": method.id,
+            "memo": f"Bồi thường {self.name} · {self.extra_refund_reason}",
+        })
+        payment.action_post()
+        # Mô phỏng ngân hàng xác nhận phiếu thủ công trong database demo.
+        if payment.state == "in_process":
+            payment.action_validate()
+        self.compensation_payment_id = payment
+        self._check_compensation_payment(amount)
+        self._log_event("compensation_issued", reason=f"{payment.name} · {amount}đ", rule_code="C7")
+
+    def _check_compensation_payment(self, amount):
+        payment = self.compensation_payment_id
+        if not amount and not payment:
+            return
+        if (not payment or not amount or payment == self.payment_id
+                or payment.state != "paid" or payment.payment_type != "outbound"
+                or payment.partner_id != self.partner_id or payment.company_id != self.company_id
+                or payment.currency_id != self.company_id.currency_id or payment.amount != amount):
+            raise UserError("Cần đối chiếu phiếu chi bồi thường của Ticket.")
+
     def _post_payment(self, uncertain):
         row = self._demo_lock("approved", "payout")
         if self.checking_payment:
             raise UserError("Lần chi trước chưa rõ kết quả. Hãy đối soát chứng từ, không chi lại.")
-        if self.credit_id or self.pos_refund_id:
+        if self.credit_id or self.pos_refund_id or self.payment_id or self.compensation_payment_id:
             raise UserError("Ticket đã có chứng từ hoàn. Không chi lại.")
         if row != self.demo_confirmed_id or row != self.approved_assessment_id or not self.demo_approver_id:
             raise UserError("Phương án chưa được khách xác nhận và phê duyệt.")
         if self.demo_approver_id == self.env.user:
             raise UserError("Người chi phải khác người duyệt.")
-        amount = row.evidence["settlement"]["total"]
-        if not amount or amount < 0 or row.route != "refund":
-            raise UserError("Không có khoản hoàn hợp lệ.")
+        amount, extra = self._payment_amounts(row)
         case = self.sudo()
         case._check_balance(amount)
-        if case.line_id.sale_line_id:
-            case._credit_sale(amount)
-        else:
-            case._credit_pos(amount)
-        if uncertain:
-            case.checking_payment = True
-            case._log_event("reconciling", reason="Mất phản hồi chi, khóa gửi lại", rule_code="D32")
-        else:
-            case._finish_payment()
+        # Không để lại chứng từ lẻ nếu bên gọi bắt lỗi rồi tiếp tục giao dịch.
+        with self.env.cr.savepoint():
+            if case.line_id.sale_line_id:
+                case._credit_sale(amount)
+            else:
+                case._credit_pos(amount)
+            if extra:
+                case._pay_compensation(extra)
+            if uncertain:
+                case.checking_payment = True
+                case._log_event("reconciling", reason="Mất phản hồi chi, khóa gửi lại", rule_code="D32")
+            else:
+                case._finish_payment()
         return {"type": "ir.actions.client", "tag": "reload"}
 
     def action_demo_reconcile(self):
@@ -268,7 +430,8 @@ class Settlement(models.Model):
                 or row != self.approved_assessment_id or row != self.demo_confirmed_id):
             raise UserError("Không có giao dịch phù hợp để đối soát.")
         case = self.sudo()
-        amount = row.evidence["settlement"]["total"]
+        amount, extra = self._payment_amounts(row)
+        case._check_compensation_payment(extra)
         payment, pos = case.payment_id, case.pos_refund_id
         sales_ok = (payment and payment.state == "paid" and payment.amount == amount
                     and case.credit_id.state == "posted" and case.credit_id.amount_total == amount
@@ -280,6 +443,28 @@ class Settlement(models.Model):
         case.checking_payment = False
         case._finish_payment()
         return {"type": "ir.actions.client", "tag": "reload"}
+
+    def action_correct_compensation(self) -> dict:
+        self.ensure_one()
+        self._check_correction()
+        return {
+            "type": "ir.actions.act_window", "name": "Sửa bồi thường trước khi chi",
+            "res_model": "refund.compensation.edit", "view_mode": "form", "target": "new",
+            "context": {"default_case_id": self.id, "default_revision": self.version,
+                        "default_assessment_id": self.current_assessment_id.id,
+                        "default_amount": self.extra_refund},
+        }
+
+    def _check_correction(self):
+        self.check_access("write")
+        if not self.env.user.has_group("refund_agent.group_refund_intake"):
+            raise AccessError("Chỉ nhân viên tiếp nhận được đề nghị sửa bồi thường.")
+        self._lock_decision()
+        if (self.state not in ("waiting_confirm", "waiting_approval", "approved")
+                or self.cancel_hold != "none" or self.checking_payment
+                or self.credit_id or self.pos_refund_id or self.payment_id or self.compensation_payment_id
+                or len(self.line_ids) != 1 or not self.current_assessment_id):
+            raise UserError("Chỉ sửa trước khi chi, khi không có yêu cầu hủy hoặc đối soát.")
 
     def _finish_payment(self):
         self._transition_state("approved", "paid", reason="Đã đối chiếu chứng từ chi mô phỏng",
@@ -327,14 +512,15 @@ class Settlement(models.Model):
 
     def action_demo_close(self):
         unpaid = self.state == "inspected"
-        row = self._demo_lock("inspected" if unpaid else "paid", "intake")
+        row = self._demo_lock("inspected" if unpaid else "paid")
+        role = self._close_role()
+        if not self.env.user.has_group("refund_agent.group_refund_" + role):
+            raise AccessError("Cần người có quyền duyệt xác nhận trả lại hàng bị từ chối."
+                              if role == "approval" else "Thiếu quyền xử lý.")
         if unpaid:
-            if row.route == "reject" or self.customer_choice == "decline":
-                if not self.env.user.has_group("refund_agent.group_refund_approval"):
-                    raise AccessError("Cần người có quyền duyệt xác nhận trả lại hàng bị từ chối.")
-            elif row.route != "unpaid":
-                raise UserError("Chưa xử lý xong đề xuất.")
-            else:
+            if role == "intake":
+                if row.route != "unpaid":
+                    raise UserError("Chưa xử lý xong đề xuất.")
                 self.sudo()._check_balance(0)
         elif not (self.payment_id or self.pos_refund_id):
             raise UserError("Thiếu chứng từ chi.")
@@ -382,6 +568,9 @@ class Settlement(models.Model):
                                                 product_uom_qty=origin.quantity))],
             })
             picking.action_confirm()
+            # Xác nhận phiếu có thể tự giữ hàng. Nhả ra trước khi ghi đúng dòng đã nhận,
+            # nếu không số giữ còn sót và lần trả sau của cùng sản phẩm không đóng được.
+            picking.do_unreserve()
             move = picking.move_ids
             move.move_line_ids = [Command.clear()] + [
                 Command.create(dict(vals, product_uom_id=x.product_uom_id.id,
@@ -393,3 +582,14 @@ class Settlement(models.Model):
             if picking.state != "done" or move.quantity != origin.quantity:
                 raise UserError("Chưa chuyển đủ hàng khỏi khu chờ kiểm.")
             self._log_event("stock_disposition", reason=f"{picking.name} · {dest.display_name}", rule_code="D33")
+
+
+class DemoFlow(models.TransientModel):
+    _inherit = "refund.flow"
+
+    demo_prefill = fields.Boolean(readonly=True)
+
+    def _receive_note(self):
+        if self.demo_prefill:
+            return "Sê-ri điền sẵn để demo, chưa đọc trên hàng"
+        return super()._receive_note()

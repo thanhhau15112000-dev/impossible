@@ -1,31 +1,61 @@
 <odoo>
+    <record id="view_return_flow_prefill" model="ir.ui.view">
+        <field name="name">refund.flow.form.demo</field>
+        <field name="model">refund.flow</field>
+        <field name="inherit_id" ref="refund_agent.view_return_flow"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='assessment']" position="after">
+                <field name="demo_prefill" invisible="1" force_save="1"/>
+                <div class="d-flex align-items-center gap-2 mb-2" invisible="not demo_prefill">
+                    <span class="rf_sim">SIM</span>
+                    <span class="text-muted">Điền sẵn để demo, chưa đối chiếu trên hàng thật.</span>
+                </div>
+            </xpath>
+        </field>
+    </record>
     <record id="case_demo_form" model="ir.ui.view">
         <field name="name">refund.case.demo</field>
         <field name="model">refund.case</field>
         <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='masked_email']" position="after">
+                <div class="d-flex align-items-center gap-2 mb-3" invisible="flow_step != 'verify'" groups="refund_agent.group_refund_intake">
+                    <button name="action_simulate_verification" type="object" string="Giả lập xác minh" class="btn-secondary"/>
+                    <span class="rf_sim" title="Mô phỏng, khách không nhập mã">SIM</span>
+                </div>
+            </xpath>
             <xpath expr="//div[@name='step_actions']" position="after">
                 <field name="demo_unpaid" invisible="1"/>
                 <field name="has_rejected" invisible="1"/>
                 <field name="checking_payment" invisible="1"/>
+                <field name="can_close" invisible="1"/>
+                <field name="waiting_approver_close" invisible="1"/>
+                <field name="can_choose_return" invisible="1"/>
                 <group>
-                    <field name="approval_level" invisible="not approval_level"/>
+                    <field name="approval_level" invisible="not approval_level or amount_breakdown"/>
                     <field name="customer_choice" invisible="not customer_choice"/>
                     <field name="customer_feedback" invisible="not customer_feedback"/>
                 </group>
                 <div class="mb-2 fw-bold" invisible="state != 'inspected' or not demo_unpaid or not has_rejected">
                     Bàn giao lại hàng bị từ chối trước khi đóng.
+                    <span invisible="not waiting_approver_close">Chọn cách trả lại hàng, sau đó người duyệt đóng Ticket.</span>
                 </div>
                 <group invisible="not has_rejected or state not in ('paid', 'inspected', 'closed')"
-                       groups="refund_agent.group_refund_intake">
-                    <field name="return_channel" widget="radio" readonly="state == 'closed'"/>
-                    <field name="outbound_tracking" invisible="return_channel != 'carrier'" readonly="state == 'closed'"
+                       groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval">
+                    <field name="return_channel" widget="radio" readonly="state == 'closed' or not can_choose_return"/>
+                    <field name="outbound_tracking" invisible="return_channel != 'carrier'" readonly="state == 'closed' or not can_choose_return"
                            placeholder="Mã vận đơn đã tạo bên ngoài"/>
                 </group>
                 <group invisible="state not in ('approved', 'paid')" groups="refund_agent.group_refund_payout,refund_agent.group_refund_approval">
                     <field name="payee_info"/>
                     <field name="refund_method" readonly="1"/>
                 </group>
+                <group invisible="not compensation_payment_id">
+                    <field name="compensation_payment_id" options="{'no_open': True}"/>
+                </group>
+                <button name="action_correct_compensation" type="object" string="Sửa bồi thường"
+                        groups="refund_agent.group_refund_intake"
+                        invisible="state not in ('waiting_confirm', 'waiting_approval', 'approved') or checking_payment"/>
                 <field name="evidence_ids" invisible="1"/>
                 <div invisible="not evidence_ids" class="mb-3">
                     <div class="text-muted">Bằng chứng của khách</div>
@@ -37,6 +67,7 @@
                             groups="refund_agent.group_refund_payout" class="btn-secondary"/>
                 </div>
                 <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                    <span class="rf_sim" title="Chi mô phỏng" invisible="state != 'approved'">SIM</span>
                     <span class="text-muted" invisible="state != 'approved'">Không chuyển tiền thật</span>
                     <button name="action_demo_approve" string="Duyệt phương án" type="object"
                             groups="refund_agent.group_refund_approval" invisible="state != 'waiting_approval'"
@@ -51,11 +82,38 @@
                                 class="btn-link" confirm="Lập chứng từ thử và chuyển sang chờ đối soát?"/>
                     </span>
                     <button name="action_demo_close" string="Đóng Ticket" type="object"
-                            groups="refund_agent.group_refund_intake"
-                            invisible="state != 'paid' and not (state == 'inspected' and demo_unpaid)"
+                            invisible="not can_close"
                             class="btn-primary" confirm="Xác nhận đã bàn giao lại hàng bị từ chối (nếu có) và hoàn tất mọi nghĩa vụ? Hệ thống sẽ ghi phiếu xuất hàng bị từ chối."/>
                 </div>
             </xpath>
+        </field>
+    </record>
+    <record id="compensation_edit_access" model="ir.model.access">
+        <field name="name">Sửa bồi thường</field>
+        <field name="model_id" ref="model_refund_compensation_edit"/>
+        <field name="group_id" ref="refund_agent.group_refund_intake"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_write" eval="True"/>
+    </record>
+    <record id="compensation_edit_form" model="ir.ui.view">
+        <field name="name">refund.compensation.edit.form</field>
+        <field name="model">refund.compensation.edit</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="case_id"/>
+                    <field name="revision" invisible="1"/>
+                    <field name="assessment_id" invisible="1"/>
+                    <field name="amount"/>
+                    <field name="reason"/>
+                </group>
+                <p>Ticket sẽ về Đã kiểm hàng. Hãy tính lại để khách xác nhận và duyệt lại.</p>
+                <footer>
+                    <button name="action_apply" string="Lưu và trả về Đã kiểm hàng" type="object" class="btn-primary"/>
+                    <button string="Bỏ qua" special="cancel"/>
+                </footer>
+            </form>
         </field>
     </record>
     <template id="portal_return_link" inherit_id="portal.portal_my_home">
@@ -79,6 +137,7 @@
                     <div t-if="card['amount']" class="rf_money">
                         <span class="rf_label" t-out="card['amount_label']"/>
                         <strong t-out="card['amount']"/>
+                        <small t-if="card.get('breakdown')" t-out="card['breakdown']"/>
                     </div>
                     <ul class="rf_lines">
                         <li t-foreach="c.line_ids" t-as="line">

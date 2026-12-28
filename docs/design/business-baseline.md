@@ -64,7 +64,7 @@ Khách có thể mang hàng đến quầy hoặc đặt GHN đến lấy ngay tr
 2. Khi khách xác nhận, hệ thống tạo vận đơn trả hàng trên GHN với điểm lấy là địa chỉ của khách và điểm nhận là địa chỉ nhận hàng trả của cửa hàng.
 3. Khi GHN trả mã vận đơn, hệ thống lưu mã vào Ticket và hiển thị cho khách để theo dõi. Khách không cần tự tạo hay nhập mã.
 
-Nếu chưa rõ GHN đã tạo vận đơn hay chưa, kiểm tra yêu cầu cũ trước khi gửi lại để tránh đặt lấy hàng hai lần. Phí vận chuyển vẫn chờ quyết định tại D16.
+Nếu chưa rõ GHN đã tạo vận đơn hay chưa, kiểm tra yêu cầu cũ trước khi gửi lại để tránh đặt lấy hàng hai lần. D16 áp dụng [quyết định C3 của bản demo](refund-policies.md#chot) cho từng loại phí.
 
 ### Chính sách và giới hạn hoàn tiền
 
@@ -115,6 +115,8 @@ Các dòng cùng nhóm ưu đãi nằm trên một Ticket được tính chung m
 - **D32 · Chi tiền.** Người có quyền kiểm tra người nhận, số tiền, phương thức và xác nhận chuyển tiền. Tách việc duyệt khỏi xác nhận chi. Chỉ ghi đã hoàn khi có kết quả thành công. Nếu chưa rõ kết quả thì đối soát giao dịch cũ, không tự chuyển lại.
 - **D33 · Đóng Ticket.** Hoàn tất nghĩa vụ về hàng và tiền hoặc bàn giao có xác nhận. Nếu còn giữ hàng chờ trả khách thì giữ mở. COD chưa thu không tạo giao dịch 0đ để đóng Ticket.
 - **D35 · Dashboard trong module Refund trên Odoo.** Hiển thị Ticket theo trạng thái, thời gian xử lý, tỷ lệ trả theo sản phẩm và lý do, tiền đã hoàn, bồi thường, khoản chờ chi và khoản cần đối soát. Người dùng mở danh sách liên quan hoặc hỏi agent theo cùng quyền truy cập.
+
+**Quy ước demo cho D26, D28 và D31–D34.** Khi chủ đơn yêu cầu hủy, phân biệt đã chuyển đề nghị cho kế toán với đã bắt đầu chi. Xem [các thời điểm xin hủy, trách nhiệm bàn giao và quyết định cho bản demo](refund-policies.md#huy). Tiếp nhận yêu cầu hủy chưa đồng nghĩa với đã hủy xong.
 
 ## Vòng đời Ticket
 

@@ -2,7 +2,7 @@
 
 import json
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
@@ -259,6 +259,11 @@ class TestRefundCase(TransactionCase):
             case.with_user(self.intake_user).write({"version": 99})
 
         # Chuyển trạng thái qua helper có kiểm tra trạng thái kỳ vọng
+        case.with_user(self.intake_user).write({
+            "verification_method": "invoice",
+            "verified_by_id": self.intake_user.id,
+            "verified_at": fields.Datetime.now(),
+        })
         case.with_user(self.intake_user)._transition_state(
             expected_state="draft",
             new_state="verified",

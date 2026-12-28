@@ -8,7 +8,13 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from .contracts import OrderLookupMatchBy, OrderSource
+from .contracts import (
+    InvoiceInfo,
+    InvoiceStatus,
+    OrderLookupMatchBy,
+    OrderSource,
+    PermissionDeniedError,
+)
 from .order_lookup import OrderRecord
 
 # Tên trường dùng để tìm theo từng kiểu, tách riêng cho Sales và POS.
@@ -22,6 +28,8 @@ _POS_FIELDS: dict[str, tuple[str, ...]] = {
     "invoice": ("account_move.name",),
 }
 
+_ORDER_MODELS: dict[OrderSource, str] = {"sales": "sale.order", "pos": "pos.order"}
+
 
 class OdooOrderReader:
     """Nguồn đơn thật, truyền vào ``search_orders``."""
@@ -29,23 +37,40 @@ class OdooOrderReader:
     def __init__(self, env: Any) -> None:
         self._env = env
 
+    def sources(self) -> tuple[OrderSource, ...]:
+        """Các nguồn người này được xem. Chỉ có quyền POS thì vẫn tìm được đơn POS."""
+        return tuple(
+            source for source, model in _ORDER_MODELS.items()
+            if self._env[model].has_access("read")
+        )
+
+    def _require_sources(self) -> tuple[OrderSource, ...]:
+        """Không xem được nguồn nào thì báo thiếu quyền, không trả danh sách rỗng."""
+        if sources := self.sources():
+            return sources
+        raise PermissionDeniedError("Bạn chưa có quyền xem đơn Sales hoặc POS.")
+
     def find_orders(
         self, company_id: int, value: str, matched_by: OrderLookupMatchBy, by_tail: bool
     ) -> tuple[OrderRecord, ...]:
         """Tìm đơn đã bán ở cả hai nguồn, chỉ trong công ty được truyền vào."""
-        # Sales: chỉ lấy đơn đã xác nhận, bỏ báo giá và đơn hủy.
-        sales = self._env["sale.order"].search([
-            ("company_id", "=", company_id),
-            ("state", "=", "sale"),
-            *_match_domain(value, matched_by, _SALES_FIELDS, by_tail),
-        ])
-        # POS: bỏ đơn nháp, đơn hủy và phiếu trả hàng.
-        pos = self._env["pos.order"].search([
-            ("company_id", "=", company_id),
-            ("state", "in", ("paid", "done")),
-            ("is_refund", "=", False),
-            *_match_domain(value, matched_by, _POS_FIELDS, by_tail),
-        ])
+        sources = self._require_sources()
+        sales, pos = self._env["sale.order"], self._env["pos.order"]
+        if "sales" in sources:
+            # Chỉ lấy đơn đã xác nhận, bỏ báo giá và đơn hủy.
+            sales = sales.search([
+                ("company_id", "=", company_id),
+                ("state", "=", "sale"),
+                *_match_domain(value, matched_by, _SALES_FIELDS, by_tail),
+            ])
+        if "pos" in sources:
+            # Bỏ đơn nháp, đơn hủy và phiếu trả hàng.
+            pos = pos.search([
+                ("company_id", "=", company_id),
+                ("state", "in", ("paid", "done")),
+                ("is_refund", "=", False),
+                *_match_domain(value, matched_by, _POS_FIELDS, by_tail),
+            ])
         if matched_by == "phone" and by_tail:
             # Odoo tìm số nằm ở bất kỳ đâu trong SĐT, nên giữ lại đơn có số ở cuối.
             sales = sales.filtered(lambda order: _phone_ends_with(order, value))
@@ -96,6 +121,16 @@ def _phone_ends_with(order: Any, tail: str) -> bool:
     return re.sub(r"[^0-9]", "", order.partner_id.phone or "").endswith(tail)
 
 
+def to_invoice(move: Any) -> InvoiceInfo:
+    """Giữ trạng thái và loại chứng từ để nhân viên không nhầm với hóa đơn còn hiệu lực."""
+    statuses: dict[str, InvoiceStatus] = {"draft": "draft", "cancel": "cancelled"}
+    return InvoiceInfo(
+        name=move.name,
+        status=statuses.get(move.state, "posted"),
+        is_credit_note=move.move_type == "out_refund",
+    )
+
+
 def _to_record(order: Any, source: OrderSource) -> OrderRecord:
     """Chuyển một bản ghi Odoo thành ``OrderRecord``, giữ đúng nguồn."""
     ordered_at: datetime | None = order.date_order or None
@@ -110,5 +145,5 @@ def _to_record(order: Any, source: OrderSource) -> OrderRecord:
         customer_name=order.partner_id.name or None,
         phone=order.partner_id.phone or None,
         # Hóa đơn nháp chưa có mã nên bỏ qua.
-        invoice_names=tuple(invoice.name for invoice in invoices if invoice.name),
+        invoices=tuple(to_invoice(move) for move in invoices if move.name and move.name != "/"),
     )

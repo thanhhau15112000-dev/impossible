@@ -64,6 +64,8 @@ class TestOrderToTicket(TransactionCase):
         super().setUp()
         # Số đã trả theo ID dòng Sales, từng test tự đổi.
         self.returned: dict[int, int] = {}
+        # Số đã giao theo ID dòng, không ghi thì coi như đã giao đủ.
+        self.delivered: dict[int, int | None] = {}
         reader = patch.object(refund_services, "read_order_lines", side_effect=self._fake_lines)
         self.reader = reader.start()
         self.addCleanup(reader.stop)
@@ -81,7 +83,9 @@ class TestOrderToTicket(TransactionCase):
                 product_code="SP25",
                 product_name="Chuột",
                 ordered_qty=int(line.product_uom_qty if source == "sales" else line.qty),
-                delivered_qty=int(line.product_uom_qty if source == "sales" else line.qty),
+                delivered_qty=self.delivered.get(
+                    line.id, int(line.product_uom_qty if source == "sales" else line.qty)
+                ),
                 returned_qty=self.returned.get(line.id, 0),
                 held_qty=0,
                 net_paid_amount=int(line.price_unit) if source == "sales" else None,
@@ -117,6 +121,21 @@ class TestOrderToTicket(TransactionCase):
             [(self.first.id, "450.000 ₫", 1), (self.second.id, "390.000 ₫", 2)],
         )
         self.assertEqual(self._open("T022-POS001").product_ids.paid_amount, "Chưa rõ")
+
+    def test_only_delivered_products_can_be_returned(self) -> None:
+        """Mua 2 mới giao 1 thì trả tối đa 1, dòng chưa giao thì báo hướng dẫn hủy đơn."""
+        self.delivered = {self.first.id: 1, self.second.id: 0}
+        lookup = self._open()
+        self.assertEqual(
+            [(p.delivered_qty, p.available_qty) for p in lookup.product_ids], [("1", 1), ("0", 0)]
+        )
+        for product, message in zip(lookup.product_ids, ("từ 1 đến 1", "hủy đơn"), strict=True):
+            lookup.product_ids.chosen = False
+            product.write({"chosen": True, "return_qty": 2, "reason_code": "damaged"})
+            with self.assertRaisesRegex(UserError, message):
+                lookup.action_create_tickets()
+        self.delivered = {self.first.id: None}
+        self.assertEqual(self._open().product_ids[0].delivered_qty, "Chưa rõ")
 
     def test_second_line_of_same_product(self) -> None:
         """P0-02: chọn dòng thứ hai thì Ticket gắn đúng dòng thứ hai."""

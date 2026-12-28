@@ -1,3 +1,6 @@
+import re
+from collections import Counter
+from dataclasses import replace
 from datetime import UTC
 from types import SimpleNamespace
 
@@ -9,6 +12,7 @@ from ..services import read_order_lines, read_order_snapshot
 from ..services.eligibility import inspection_mismatch
 from ..services.ticket_intake import available_quantity
 from ..services.contracts import InspectionResult, RefundServiceError, TicketSnapshot
+from ..models.order_source import _refund_category
 
 
 CONDITIONS = [
@@ -30,9 +34,26 @@ STEPS = {
     "resolve": ("Xử lý chênh lệch", "intake"),
     "reserve": ("Chọn phương thức trả hàng", "intake"),
     "receive": ("Nhận hàng trả", "inspection"),
-    "inspect": ("Kiểm hàng", "inspection"),
+    "inspect": ("Ghi nhận kết quả kiểm hàng", "inspection"),
     "calculate": ("Tính tiền hoàn", "intake"),
     "cancel": ("Hủy yêu cầu", "intake"),
+}
+
+
+# Việc nhân viên cần làm tiếp, hiện trên Ticket và phiếu nhập trả.
+STEP_HINTS = {
+    "verify": "Xác minh khách hàng.",
+    "reserve": "Chọn cách khách trả hàng.",
+    "shipping": "Chờ đơn vị vận chuyển giao hàng về kho.",
+    "receive": "Xác nhận nhận hàng.",
+    "inspect": "Ghi nhận kết quả kiểm hàng.",
+    "calculate": "Tính tiền hoàn.",
+    "resolve": "Chọn cách xử lý chênh lệch kiểm hàng.",
+}
+STATE_HINTS = {
+    "waiting_confirm": "Chờ khách xác nhận phương án.",
+    "waiting_approval": "Duyệt phương án hoàn.",
+    "approved": "Chi hoàn tiền.",
 }
 
 
@@ -65,7 +86,8 @@ def clean_reasons(explanation: str, seal: str | bool = False) -> list[str]:
             entry = entry.split(" · ", 1)[1]
         if entry.startswith("Tình trạng niêm phong:"):
             code = seal or entry.split(":", 1)[1].strip(" .")
-            entry = "Niêm phong · " + dict(SEALS).get(code, "Chưa rõ")
+            labels = {"còn nguyên": "Còn nguyên", "đã mở": "Đã mở", "không áp dụng": "Không có niêm phong"}
+            entry = "Niêm phong · " + dict(SEALS).get(code, labels.get(code, "Chưa rõ"))
         if entry.startswith("Trừ "):
             entry = entry.replace(",", ".")
         reasons.append(entry)
@@ -80,7 +102,9 @@ class ReturnLine(models.Model):
     def _product_name(self):
         for line in self:
             line.conclusion = FINDINGS.get(line.condition_code, "Chưa kiểm")
-            line.return_product = (line.sale_line_id or line.pos_line_id).product_id.display_name
+            # Nhóm Phê duyệt, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
+            source = line.sudo().sale_line_id or line.sudo().pos_line_id
+            line.return_product = source.product_id.display_name
 
     inspection_photo = fields.Image(string="Ảnh kiểm hàng", max_width=1600, max_height=1600, copy=False)
     inspection_note = fields.Text(string="Ghi chú kiểm hàng", copy=False)
@@ -255,6 +279,7 @@ class ReturnCase(models.Model):
 
     can_cancel = fields.Boolean(compute="_can_cancel")
     flow_step = fields.Char(compute="_flow_display")
+    next_hint = fields.Char(compute="_flow_display")
     flow_product = fields.Char(compute="_flow_display")
     flow_order = fields.Char(compute="_flow_display")
     flow_amount = fields.Char(compute="_flow_display")
@@ -324,6 +349,25 @@ class ReturnCase(models.Model):
             return "receive"
         return {"draft": "verify", "verified": "reserve", "inspected": "calculate"}.get(self.state)
 
+    def _next_hint(self) -> str | bool:
+        step = self._next_step()
+        if step == "calculate" and self.current_assessment_id:
+            row = self.current_assessment_id
+            if row.has_access("read") and row.case_version == self.version:
+                if row.route == "exchange":
+                    return "Xem điều kiện đổi hàng. Chỉ tính lại khi có thông tin mới."
+                if any(f.get("calculation", {}).get("blocked_reason") == "full_group"
+                       for f in self._assessment_facts().values()):
+                    return "Đối chiếu các món còn thiếu. Chưa được hoàn riêng."
+        if step in ("shipping", "receive") and self.return_picking_id.sudo().state == "done":
+            prefix = "Cập nhật vận đơn đến khi giao xong, rồi bấm" if step == "shipping" else "Bấm"
+            return f"{prefix} Xác nhận nhận hàng để đối chiếu sê-ri. Phiếu kho đã Done nhưng Ticket chưa ghi nhận."
+        if step:
+            return STEP_HINTS.get(step, False)
+        if self.state == "inspected":
+            return "Không phát sinh hoàn tiền. Bàn giao lại hàng bị từ chối (nếu có) rồi đóng Ticket."
+        return STATE_HINTS.get(self.state, False)
+
     def _hold_problem(self) -> str | None:
         """Lý do không thể giữ hàng cho bản nháp này, hoặc None nếu còn đủ số lượng."""
         self.ensure_one()
@@ -349,9 +393,10 @@ class ReturnCase(models.Model):
     def _flow_display(self):
         for case in self:
             line = case.line_id
-            source = line.sale_line_id or line.pos_line_id
+            source = line.sudo().sale_line_id or line.sudo().pos_line_id
             case.received_count = sum(case.line_ids.mapped("received_qty"))
             case.flow_step = case._next_step() if line else False
+            case.next_hint = case._next_hint() if line else False
             case.flow_product = ", ".join(case.line_ids.mapped("return_product"))
             case.flow_order = case.verification_ref if case.verified_at else (source.order_id.name if source else False)
             case.request_note = "\n".join(filter(None, case.line_ids.mapped("customer_note")))
@@ -372,7 +417,7 @@ class ReturnCase(models.Model):
             refused = (case.state == "cancelled" or row.route == "reject"
                        or getattr(case, "customer_choice", False) == "decline")
             if row.amount_status == "known" and (paid or not refused):
-                case.flow_amount = row.amount_display.replace(",", ".")
+                case.flow_amount = row._customer_total_display()
             if len(case.line_ids) > 1:
                 case.flow_message = "\n".join(clean_reasons(row.explanation))
                 continue
@@ -468,7 +513,8 @@ class ReturnFlow(models.TransientModel):
     order_code = fields.Char(related="case_id.flow_order")
     requested = fields.Integer(related="case_id.requested_qty")
     reason = fields.Selection(related="inspection_line.reason_code")
-    serials = fields.Char(string="Sê-ri trả hàng")
+    serials = fields.Text(string="Sê-ri trả hàng")
+    serial_hint = fields.Char(compute="_serial_hint")
     quantity = fields.Integer(string="Số lượng thực nhận")
     condition = fields.Selection(CONDITIONS, string="Kết quả kiểm hàng")
     seal = fields.Selection(SEALS, string="Niêm phong")
@@ -476,6 +522,7 @@ class ReturnFlow(models.TransientModel):
     inspection_note = fields.Text(string="Ghi chú kiểm hàng")
     disposition = fields.Selection(DESTINATIONS, string="Kho nhận hàng nếu chấp nhận trả", default="fault")
     missing_box = fields.Boolean(string="Thiếu hộp")
+    inspection_category = fields.Char(compute="_inspection_category")
     account_logout_status = fields.Selection(
         selection=lambda self: self.env["refund.case.line"].fields_get(["account_logout_status"])["account_logout_status"]["selection"],
         string="Đăng xuất tài khoản", default="unknown",
@@ -487,6 +534,14 @@ class ReturnFlow(models.TransientModel):
     missing_accessory_count = fields.Integer(string="Số loại phụ kiện thiếu")
     missing_accessories = fields.Text(string="Phụ kiện thiếu")
     complete = fields.Boolean(string="Đã ghi nhận phụ kiện và xác nhận quà tặng, số sê-ri khớp")
+
+    @api.depends("inspection_line", "inspection_line.sale_line_id.product_id.categ_id.name",
+                 "inspection_line.pos_line_id.product_id.categ_id.name")
+    def _inspection_category(self):
+        for wizard in self:
+            line = wizard.inspection_line
+            source = line.sudo().sale_line_id or line.sudo().pos_line_id
+            wizard.inspection_category = _refund_category(source.product_id) if source else False
 
     available_lots = fields.Many2many("stock.lot", compute="_lot_options")
     selected_lots = fields.Many2many("stock.lot", "refund_flow_selected_lot_rel", string="Sê-ri cần trả")
@@ -505,6 +560,24 @@ class ReturnFlow(models.TransientModel):
             w.available_lots = lots
             w.choose_serial = bool(lots)
             w.serial_required = w.step == "receive" and any(w.case_id.line_ids.mapped("reserved_serials"))
+
+    def _entered_serials(self) -> list[str]:
+        # Máy quét xuống dòng sau mỗi mã; gõ tay thường cách nhau bằng dấu phẩy.
+        return [code.strip() for code in re.split(r"[,\n]", self.serials or "") if code.strip()]
+
+    def _expected_serials(self) -> list[str]:
+        return [code for line in self.case_id.line_ids for code in (line.reserved_serials or "").splitlines()]
+
+    @api.depends("case_id", "serials")
+    def _serial_hint(self):
+        for w in self:
+            need = len(w._expected_serials())
+            w.serial_hint = need and (f"Mỗi mã một dòng hoặc cách nhau bằng dấu phẩy. "
+                                      f"Đã nhập {len(w._entered_serials())}/{need} mã.")
+
+    def _receive_note(self) -> str | None:
+        """Ghi chú kèm sự kiện nhận hàng."""
+        return None
 
     def action_apply(self) -> dict:
         self.ensure_one()
@@ -545,10 +618,13 @@ class ReturnFlow(models.TransientModel):
         if self.step == "receive":
             if self.quantity != case.requested_qty:
                 raise UserError("Cần nhận đủ số lượng từng sản phẩm.")
-            actual = sorted(s.strip() for s in (self.serials or "").split(",") if s.strip())
-            expected = sorted(sn for x in case.line_ids for sn in (x.reserved_serials or "").splitlines())
+            actual, expected = Counter(self._entered_serials()), Counter(self._expected_serials())
             if actual != expected:
-                raise UserError("Sê-ri thực nhận chưa khớp với Ticket.")
+                missing = ", ".join((expected - actual).elements())
+                extra = ", ".join((actual - expected).elements())
+                raise UserError(" ".join(filter(None, [
+                    "Sê-ri thực nhận chưa khớp với Ticket.",
+                    missing and f"Thiếu: {missing}.", extra and f"Thừa: {extra}."])))
             case.sudo()._validate_receipt()
             for x in case.line_ids:
                 values = {"received_qty": x.requested_qty}
@@ -557,7 +633,7 @@ class ReturnFlow(models.TransientModel):
                 if x.reserved_serials:
                     values["serial_status"] = "matched"
                 x.write(values)
-            case.sudo()._transition_state("waiting_return", "received", rule_code="D17")
+            case.sudo()._transition_state("waiting_return", "received", reason=self._receive_note(), rule_code="D17")
         elif self.step == "inspect":
             if not self.condition or not self.seal or not self.complete or line.received_qty != line.requested_qty:
                 raise UserError("Cần kiểm đủ hàng, niêm phong và đối chiếu phụ kiện trước khi tiếp tục.")
@@ -565,6 +641,11 @@ class ReturnFlow(models.TransientModel):
                 raise UserError("Chọn nơi nhận hàng. Sản phẩm lỗi không được nhập kho bán.")
             if self.condition == "loi_nsx" and not self.inspection_photo:
                 raise UserError("Hàng lỗi cần có ảnh kiểm hàng.")
+            category = _refund_category(source.sudo().product_id)
+            if category == "account_device" and self.account_logout_status not in ("logged_out", "not_logged_out"):
+                raise UserError("Chọn trạng thái đăng xuất tài khoản.")
+            if category == "software_key" and self.activation_status not in ("activated", "not_activated"):
+                raise UserError("Chọn trạng thái kích hoạt phần mềm.")
             _check_accessories(self.missing_accessory_count, self.missing_accessories)
             line.write({"missing_accessory_count": self.missing_accessory_count,
                         "missing_accessories": self.missing_accessories,
@@ -690,20 +771,35 @@ class ReturnFlow(models.TransientModel):
             raise UserError("Cần đối chiếu kết quả kiểm hàng và số lượng trước khi tính.")
         if case.state == "waiting_confirm":
             case._transition_state("waiting_confirm", "inspected", reason="Tính lại phương án", rule_code="D26")
+        if case.cancel_hold == "requested" or case.approved_assessment_id:
+            raise UserError("Không tính lại khi đang xét hủy hoặc còn bản đã duyệt.")
+        if case.extra_refund and len(case.line_ids) != 1:
+            raise UserError("Cần phân bổ bồi thường trước khi tính Ticket nhiều dòng.")
+        promotion = case._voucher_context(source, order)
+        if promotion:
+            order = replace(order, lines=tuple(
+                replace(x, promo_group_id=promotion.group_id) if x == item else x for x in order.lines
+            ))
         ticket = TicketSnapshot(
+            promotion=promotion,
+            unit_indices=tuple(range(item.returned_qty, item.returned_qty + line.requested_qty))
+            if promotion else (),
             ticket_id=case.id, ticket_name=case.name, company_id=case.company_id.id,
             partner_id=order.partner_id, version=case.version, line_ref=item.line_ref,
             requested_qty=line.requested_qty, received_qty=line.received_qty,
             eligible_qty=line.eligible_qty, reason_code=effective_reason or line.reason_code, state=case.state,
             requested_at=case.requested_at.replace(tzinfo=UTC), held_by_ticket=line.requested_qty,
-            missing_box=line.box_missing,
+            missing_box=line.box_missing, extra_refund=case.extra_refund,
             missing_accessories=line.missing_accessory_count,
+            refund_method=case.refund_method or None,
             activated={"activated": True, "not_activated": False}.get(line.activation_status),
             logged_out={"logged_out": True, "not_logged_out": False}.get(line.account_logout_status),
             inspection=InspectionResult("inspected", line.condition_code, line.return_seal,
                                         inspected_at=line.inspected_at.replace(tzinfo=UTC)),
         )
-        return self.env["refund.assessment"]._record_from_snapshots(ticket, order)
+        return self.env["refund.assessment"]._record_from_snapshots(
+            ticket, order, compensation_reason=case.extra_refund_reason if case.extra_refund else None,
+        )
 
     def _finish(self, case, rows):
         result = rows[0][1] if len(rows) == 1 else self.env["refund.assessment"]._combine(case, rows)

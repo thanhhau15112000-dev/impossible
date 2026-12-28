@@ -29,7 +29,10 @@ class RefundChallenge(models.Model):
 class RefundEmailVerification(models.Model):
     _inherit = "refund.case"
 
-    masked_email = fields.Char(compute="_compute_masked_email", groups="refund_agent.group_refund_intake")
+    # Đọc bằng quyền nội bộ vì có nhân viên Tiếp nhận không được mở đơn bán. Email đã che.
+    masked_email = fields.Char(
+        compute="_compute_masked_email", compute_sudo=True, groups="refund_agent.group_refund_intake"
+    )
 
     def _otp_order(self):
         source = self.line_id.sale_line_id or self.line_id.pos_line_id
@@ -53,7 +56,8 @@ class RefundEmailVerification(models.Model):
                     local, domain = email.rsplit("@", 1)
                     case.masked_email = local[:1] + "***@" + domain
 
-    def _otp_context(self, revision):
+    def _verify_context(self, revision):
+        """Quyền, trạng thái và đơn gốc phải khớp trước khi xác minh khách."""
         self.ensure_one()
         self.check_access("write")
         if not self.env.user.has_group("refund_agent.group_refund_intake"):
@@ -67,6 +71,10 @@ class RefundEmailVerification(models.Model):
         order.check_access("read")
         if order.company_id != self.company_id or (self.partner_id and self.partner_id != order.partner_id):
             raise UserError("Đơn hàng không khớp với Ticket.")
+        return order
+
+    def _otp_context(self, revision):
+        order = self._verify_context(revision)
         email = self._otp_address(order)
         if not email:
             raise UserError("Đơn chưa có email hợp lệ để nhận mã.")
@@ -145,14 +153,14 @@ class RefundEmailVerification(models.Model):
             request.session[session_key] = {"proof": self.id}
         return {"verified": True}
 
-    def _mark_order_verified(self, order, timestamp):
+    def _mark_order_verified(self, order, timestamp, method="OTP qua email", reason=None):
         problem = self._hold_problem()
         if problem:
             raise UserError(problem)
-        self.write({"verification_method": "OTP qua email", "verification_ref": order.name,
+        self.write({"verification_method": method, "verification_ref": order.name,
                     "verified_at": timestamp, "verified_by_id": self.env.uid,
                     "partner_id": order.partner_id.id})
-        self._transition_state("draft", "verified", rule_code="D05")
+        self._transition_state("draft", "verified", reason=reason, rule_code="D05")
 
     def _intake_key(self, order):
         if not request or request.session.uid != self.env.uid or not order:

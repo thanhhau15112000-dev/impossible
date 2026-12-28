@@ -241,7 +241,23 @@ def _calculate(
         ):
             return stop("group_balance")
         available = group.group_paid - group.group_used - group.prior_deductions
-        if not group.kept_lines:
+        if group.adjustment is not None:
+            delta = group.adjustment
+            lost = group.remaining_before_discount < group.threshold
+            if (type(delta) is not int or available < 0 or delta < -group.recovered
+                    or delta > group.discount_on_kept_items
+                    or p.voucher_rule not in ("return_full_group", "recover_difference")):
+                return stop("group_balance")
+            if group.kept_lines and (delta >= amount or
+                    (group.combo and not p.parameters.get("combo_allow_split")) or
+                    (lost and p.voucher_rule == "return_full_group")):
+                return RefundCalculation("not_applicable", None, missing_items=group.kept_lines,
+                                         blocked_reason="full_group")
+            if delta > 0:
+                fees += ((clause(p, "4.5", "D21a"), delta),)
+            amount -= delta
+            line_cap = min(line_cap + max(0, -delta), available, sum(source_limits.values()))
+        elif not group.kept_lines:
             if available < 0:
                 return stop("group_balance")
             if group.remaining_before_discount or group.discount_on_kept_items:

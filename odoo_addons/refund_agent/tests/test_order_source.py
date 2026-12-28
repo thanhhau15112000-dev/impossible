@@ -10,6 +10,11 @@ from odoo.tests import TransactionCase, tagged
 from ..services.settlement import SettlementState
 from ..services import NotFoundError, PermissionDeniedError, ValidationError, read_order_lines, read_order_snapshot
 
+# Kho đã kiểm xong một chiếc và đủ điều kiện hoàn.
+INSPECTED = {
+    "received_qty": 1, "eligible_qty": 1, "inspection_state": "inspected", "condition_code": "loi_nsx",
+}
+
 
 @tagged("post_install", "-at_install")
 class TestOrderSource(TransactionCase):
@@ -261,15 +266,20 @@ class TestOrderSource(TransactionCase):
         line = read_order_lines(self.session, "sales", self.order.id)[1]
         self.assertEqual((line.returned_qty, line.held_qty), (1, 0))
 
+    def _verified(self) -> dict:
+        """Căn cứ xác minh chủ đơn, thiếu thì Ticket không rời trạng thái nháp."""
+        return {"verification_method": "invoice", "verified_by_id": self.env.uid,
+                "verified_at": fields.Datetime.now()}
+
     def test_paid_ticket_with_credit_note_counts_once(self) -> None:
         sale, invoice = self._deliver_and_pay()
-        case = self.env["refund.case"].create({"line_vals": {
-            "sale_line_id": sale.id, "requested_qty": 1, "received_qty": 1, "eligible_qty": 1,
+        case = self.env["refund.case"].create({**self._verified(), "line_vals": {
+            "sale_line_id": sale.id, "requested_qty": 1, "reason_code": "damaged", **INSPECTED,
         }})
         move = self._return_one(sale)
         case.line_id.return_move_id = move
         success = SettlementState(payout="succeeded")
-        for state in ("verified", "waiting_return", "inspected", "waiting_confirm",
+        for state in ("verified", "waiting_return", "received", "inspected", "waiting_confirm",
                       "waiting_approval", "approved", "paid"):
             case._transition_state(case.state, state, settlement=success)
         credit = invoice._reverse_moves([{"invoice_date": fields.Date.today()}])
@@ -300,14 +310,15 @@ class TestOrderSource(TransactionCase):
             self.assertEqual([line.held_qty for line in lines], [held, 0])
 
     def test_quantity_held_until_goods_and_payout_clear(self) -> None:
-        case = self.env["refund.case"].create({"line_vals": {
+        case = self.env["refund.case"].create({**self._verified(), "line_vals": {
             "sale_line_id": self.order.order_line[1].id,
             "requested_qty": 1, "reason_code": "damaged",
         }})
         case._transition_state("draft", "verified")
         case._transition_state("verified", "waiting_return")
-        case.line_id.received_qty = 1
-        case._transition_state("waiting_return", "inspected")
+        case._transition_state("waiting_return", "received")
+        case.line_id.write(INSPECTED)
+        case._transition_state("received", "inspected")
         for state in (
             SettlementState(shop_holds_item=True),
             SettlementState(payout="pending", handoff_confirmed=True),
@@ -320,12 +331,12 @@ class TestOrderSource(TransactionCase):
         self.assertEqual(read_order_lines(self.session, "sales", self.order.id)[0].held_qty, 0)
 
     def test_paid_unit_remains_unavailable_after_close(self) -> None:
-        case = self.env["refund.case"].create({"line_vals": {
+        case = self.env["refund.case"].create({**self._verified(), "line_vals": {
             "sale_line_id": self.order.order_line[1].id,
             "requested_qty": 1, "reason_code": "damaged",
         }})
-        case.line_id.eligible_qty = 1
-        for state in ("verified", "waiting_return", "inspected", "waiting_confirm",
+        case.line_id.write(INSPECTED)
+        for state in ("verified", "waiting_return", "received", "inspected", "waiting_confirm",
                       "waiting_approval", "approved"):
             case._transition_state(case.state, state)
         for status in ("pending", "reconciling"):
@@ -432,7 +443,7 @@ class TestOrderSource(TransactionCase):
         self.env.user.write({"group_ids": [Command.link(self.env.ref("refund_agent.group_refund_intake").id)]})
 
         def case_in(*states):
-            case = self.env["refund.case"].create({"line_vals": {
+            case = self.env["refund.case"].create({**self._verified(), "line_vals": {
                 "sale_line_id": self.order.order_line[1].id,
                 "requested_qty": 1, "reason_code": "damaged",
             }})
