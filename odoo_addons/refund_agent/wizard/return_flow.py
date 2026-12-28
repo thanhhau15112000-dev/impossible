@@ -63,6 +63,18 @@ INSPECTION_DETAILS = (
 )
 
 
+def _inspection_category_for_line(line):
+    source = line.sudo().sale_line_id or line.sudo().pos_line_id
+    return _refund_category(source.product_id) if source else False
+
+
+def _check_product_status(category: str | bool, logout: str | bool, activation: str | bool) -> None:
+    if category == "account_device" and logout not in ("logged_out", "not_logged_out"):
+        raise UserError("Chọn trạng thái đăng xuất tài khoản.")
+    if category == "software_key" and activation not in ("activated", "not_activated"):
+        raise UserError("Chọn trạng thái kích hoạt phần mềm.")
+
+
 def _check_accessories(count: int, names: str | bool) -> None:
     if type(count) is not int or count < 0 or bool(count) != bool(names and str(names).strip()):
         raise UserError("Kiểm tra số loại và tên phụ kiện thiếu.")
@@ -158,7 +170,13 @@ class ReturnLine(models.Model):
                             info["product"] = {"value": str(source.id), "label": "Sản phẩm cùng đơn", "options": options}
                 if (self.env.user.has_group("refund_agent.group_refund_inspection")
                         and line.inspected_at and line.inspection_state == "inspected"):
-                    keys.extend(["condition_code", "return_seal", "disposition", *INSPECTION_DETAILS])
+                    keys.extend(["condition_code", "return_seal", "disposition",
+                                 "missing_accessory_count", "missing_accessories"])
+                    category = _inspection_category_for_line(line)
+                    if category == "account_device":
+                        keys.append("account_logout_status")
+                    elif category == "software_key":
+                        keys.append("activation_status")
                 for key in keys:
                     field = line._fields[key]
                     options = CONDITIONS if key == "condition_code" else (
@@ -216,6 +234,11 @@ class ReturnLine(models.Model):
         if not updates:
             raise UserError("Chưa thay đổi dữ liệu.")
         if {"condition_code", "return_seal", "disposition", *INSPECTION_DETAILS} & updates.keys():
+            _check_product_status(
+                _inspection_category_for_line(self),
+                updates.get("account_logout_status", self.account_logout_status),
+                updates.get("activation_status", self.activation_status),
+            )
             _check_accessories(
                 updates.get("missing_accessory_count", self.missing_accessory_count),
                 updates.get("missing_accessories", self.missing_accessories),
@@ -539,9 +562,7 @@ class ReturnFlow(models.TransientModel):
                  "inspection_line.pos_line_id.product_id.categ_id.name")
     def _inspection_category(self):
         for wizard in self:
-            line = wizard.inspection_line
-            source = line.sudo().sale_line_id or line.sudo().pos_line_id
-            wizard.inspection_category = _refund_category(source.product_id) if source else False
+            wizard.inspection_category = _inspection_category_for_line(wizard.inspection_line)
 
     available_lots = fields.Many2many("stock.lot", compute="_lot_options")
     selected_lots = fields.Many2many("stock.lot", "refund_flow_selected_lot_rel", string="Sê-ri cần trả")
@@ -642,10 +663,7 @@ class ReturnFlow(models.TransientModel):
             if self.condition == "loi_nsx" and not self.inspection_photo:
                 raise UserError("Hàng lỗi cần có ảnh kiểm hàng.")
             category = _refund_category(source.sudo().product_id)
-            if category == "account_device" and self.account_logout_status not in ("logged_out", "not_logged_out"):
-                raise UserError("Chọn trạng thái đăng xuất tài khoản.")
-            if category == "software_key" and self.activation_status not in ("activated", "not_activated"):
-                raise UserError("Chọn trạng thái kích hoạt phần mềm.")
+            _check_product_status(category, self.account_logout_status, self.activation_status)
             _check_accessories(self.missing_accessory_count, self.missing_accessories)
             line.write({"missing_accessory_count": self.missing_accessory_count,
                         "missing_accessories": self.missing_accessories,

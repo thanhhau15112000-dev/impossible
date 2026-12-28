@@ -54,7 +54,9 @@ def test_opened_regular_product_uses_restocking_policy() -> None:
     policy = sample()
     check = check_eligibility(ticket, order, policy, NOW)
     assert check.status == "eligible"
-    assert any(c.code == "seal" and c.clause_ref == "CS-2.3" for c in check.criteria)
+    seal = next(c for c in check.criteria if c.code == "seal")
+    assert seal.clause_ref == "CS-2.3"
+    assert seal.reason == "Tình trạng niêm phong: broken"
     result = calculate_refund(ticket, order, policy, check)
     assert result.deductions == (("CS-2.3", 1_399_000),)
     assert result.refund_amount == 12_591_000

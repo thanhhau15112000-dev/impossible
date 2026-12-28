@@ -238,10 +238,7 @@ def evaluate(
                 return need("inspection", ref)
             record("hygiene", False, ref, "Hàng vệ sinh cá nhân không lỗi đã mở hộp.")
             return result("ineligible", "reject", "hygiene")
-        seal_label = {
-            "intact": "còn nguyên", "broken": "đã mở", "not_applicable": "không áp dụng"
-        }[seal]
-        record("seal", True, ref, f"Tình trạng niêm phong: {seal_label}.")
+        record("seal", True, ref, f"Tình trạng niêm phong: {seal}")
     else:
         return result(
             "needs_review", "consult" if t.reason_code == "consult" else "review", "other_reason"

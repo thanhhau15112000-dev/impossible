@@ -112,6 +112,15 @@ class TestReturnFixes(TransactionCase):
         wizard.action_apply()
         self.assertEqual(case.state, "inspected")
 
+        info = case.line_id.with_user(inspector).edit_info
+        self.assertIn("activation_status", info)
+        self.assertNotIn("account_logout_status", info)
+        with self.assertRaisesRegex(UserError, "kích hoạt"), self.env.cr.savepoint():
+            case.line_id.with_user(inspector).apply_correction(
+                case.version, {"activation_status": "activated"},
+                {"activation_status": "unknown"}, "Kiểm tra lại key",
+            )
+
     def test_inspector_receipt_links_stock_return(self):
         case, order, inspector = self._case_waiting_receipt()
         receipt = case.return_picking_id
@@ -157,6 +166,10 @@ class TestReturnFixes(TransactionCase):
         self.assertEqual(case.state, "inspected")
         self.assertEqual(case.line_id.inspected_by_id, inspector)
         self.assertEqual(case.line_id.missing_accessory_count, 1)
+        info = case.line_id.with_user(inspector).edit_info
+        self.assertIn("return_seal", info)
+        self.assertNotIn("account_logout_status", info)
+        self.assertNotIn("activation_status", info)
         self.assertFalse(order.with_user(inspector).has_access("read"))
 
     def test_simulated_verification_is_recorded_as_simulation(self):
