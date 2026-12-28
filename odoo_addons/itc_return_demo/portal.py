@@ -1,11 +1,16 @@
+import logging
+
 from odoo import Command, fields, http
 from odoo.http import request
 from odoo.exceptions import UserError
 from odoo.addons.refund_agent.services import read_order_lines
+from odoo.addons.refund_agent.services.contracts import ValidationError as OrderDataError
 from odoo.addons.refund_agent.services.ticket_intake import available_quantity
 from odoo.addons.refund_agent.wizard.return_flow import clean_reasons, lock_source_lines
 from werkzeug.exceptions import Forbidden, NotFound, BadRequest
 
+
+_logger = logging.getLogger(__name__)
 
 # D14: giới hạn bằng chứng khách gửi kèm một yêu cầu.
 IMAGE_LIMIT, IMAGE_BYTES = 6, 5 * 1024 * 1024
@@ -140,6 +145,13 @@ class CustomerReturns(http.Controller):
         reader = request.env["refund.order.source"].with_user(1)
         return read_order_lines(reader._session(), channel, order.id)
 
+    def _blocked_reason(self, channel, order, error: OrderDataError) -> str:
+        """Câu lỗi của dịch vụ viết cho nhân viên nên chỉ ghi log, khách nhận câu riêng."""
+        _logger.warning("Không đọc được đơn %s #%s để trả hàng: %s", channel, order.id, error)
+        reason = ("Đơn không tính bằng VND." if order.currency_id.name != "VND"
+                  else "Thông tin trả hàng của đơn cần cửa hàng đối chiếu lại.")
+        return f"{reason} Liên hệ cửa hàng để được hỗ trợ."
+
     @http.route("/my/returns", type="http", auth="user", website=True, methods=["GET"])
     def returns(self, **kw):
         return self._render_returns()
@@ -148,19 +160,25 @@ class CustomerReturns(http.Controller):
         partner = self._owner()
         domain = [("company_id", "=", request.env.company.id), ("partner_id", "=", partner.id)]
         cases = request.env["refund.case"].sudo().search(domain, order="id desc")
-        items = []
+        items, blocked = [], []
         for channel, model, filters in (
             ("sales", "sale.order", [("state", "=", "sale")]),
             ("pos", "pos.order", [("state", "in", ["paid", "done"]), ("is_refund", "=", False)]),
         ):
             for order in request.env[model].sudo().search(domain + filters, order="date_order desc"):
-                lines = [(item, available_quantity(item)) for item in self._lines(channel, order)]
+                try:
+                    lines = self._lines(channel, order)
+                except OrderDataError as exc:
+                    blocked.append((order, self._blocked_reason(channel, order, exc)))
+                    continue
+                lines = [(item, available_quantity(item)) for item in lines]
                 lines = [entry for entry in lines if entry[1]]
                 if lines:
                     items.append((channel, order, lines))
         cases = cases.filtered(lambda c: c._otp_order().partner_id == partner)
         return request.render("itc_return_demo.my_returns", {
-            "items": items, "cards": [self._card(c) for c in cases], "error": error, "open_order": open_order,
+            "items": items, "blocked": blocked, "cards": [self._card(c) for c in cases],
+            "error": error, "open_order": open_order,
         })
 
     @http.route("/my/returns/request/<string:channel>/<int:order_id>",
@@ -169,8 +187,13 @@ class CustomerReturns(http.Controller):
         order = self._order(channel, order_id)
         lines = order.order_line if channel == "sales" else order.lines
         lock_source_lines(request.env.cr, channel, lines.ids)
+        try:
+            source_lines = self._lines(channel, order)
+        except OrderDataError as exc:
+            reason = self._blocked_reason(channel, order, exc)
+            return self._render_returns(f"Đơn {order.name} chưa trả hàng online được. {reason}")
         commands = []
-        for line in self._lines(channel, order):
+        for line in source_lines:
             line_id = line.line_ref.line_id
             reason = kw.get(f"reason_{line_id}")
             qty = kw.get(f"qty_{line_id}", "0")
