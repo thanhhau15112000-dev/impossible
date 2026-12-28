@@ -29,6 +29,7 @@ LINE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
         "inspection_note",
         "box_missing",
         "missing_accessories",
+        "missing_accessory_count",
         "gift_evidence",
     }
 )
@@ -185,6 +186,7 @@ class RefundCaseLine(models.Model):
         default="unknown",
     )
     box_missing = fields.Boolean(string="Thiếu hộp", default=False)
+    missing_accessory_count = fields.Integer(string="Số loại phụ kiện thiếu", default=0)
     missing_accessories = fields.Text(string="Phụ kiện thiếu")
     gift_evidence = fields.Text(string="Căn cứ quà tặng")
 

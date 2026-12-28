@@ -387,6 +387,11 @@
                         <field name="disposition" required="step == 'inspect'"/>
                         <field name="condition" placeholder="Chọn tình trạng thực tế" required="step == 'inspect'"/>
                         <field name="seal" placeholder="Chọn tình trạng niêm phong" required="step == 'inspect'"/>
+                        <field name="inspection_category" invisible="1"/>
+                        <field name="account_logout_status" invisible="inspection_category != 'account_device'"/>
+                        <field name="activation_status" invisible="inspection_category != 'software_key'"/>
+                        <field name="missing_accessory_count"/>
+                        <field name="missing_accessories" required="step == 'inspect' and missing_accessory_count > 0"/>
                         <field name="missing_box"/>
                     </group>
                     <field name="complete" class="oe_inline"/> <label for="complete"/>

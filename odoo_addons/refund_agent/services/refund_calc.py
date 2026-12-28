@@ -13,6 +13,7 @@ from .contracts import (
 from .eligibility import (
     CHANGE_OF_MIND,
     DEFECT_OR_WRONG_ITEM,
+    accessory_charge_applies,
     clause,
     inspection_mismatch,
     selected_line,
@@ -46,9 +47,7 @@ def _fees(t: TicketSnapshot, policy: PolicySnapshot, base: int) -> tuple[tuple[s
         rates.append(("2.3", number(policy, "opened_box_restocking_pct")))
     if t.missing_box and (not defect or policy.parameters["missing_box_applies_to_defect"]):
         rates.append(("4.1", number(policy, "missing_box_deduction_pct")))
-    if t.missing_accessories and (
-        not defect or policy.parameters["missing_accessory_applies_to_defect"]
-    ):
+    if accessory_charge_applies(t, policy):
         rates.append(
             ("4.2", number(policy, "missing_accessory_deduction_pct_each") * t.missing_accessories)
         )
@@ -306,6 +305,8 @@ def _calculate(
         fees,
         cap,
         consumed,
-        basis_refs=tuple(c.clause_ref for c in eligibility.criteria if c.clause_ref)
-        + tuple(code for code, _ in fees),
+        basis_refs=tuple(dict.fromkeys(
+            [c.clause_ref for c in eligibility.criteria if c.clause_ref]
+            + [code for code, _ in fees]
+        )),
     )
