@@ -1,0 +1,41 @@
+ma_sp,ten,danh_muc,thuong_hieu,gia_niem_yet,bao_hanh_thang,loai_dac_thu,co_serial,phu_kien_kem,duoc_tra,ton_kho
+SP01,Laptop ASUS TUF Gaming F15,laptop,ASUS,15000000,24,thiet_bi_tk,1,sạc 180W,1,20
+SP02,Chuột không dây Logitech M331,chuot,Logitech,450000,12,thuong,0,,1,29
+SP03,Bàn phím cơ AKKO 3087,ban_phim,AKKO,1200000,12,thuong,0,cáp USB-C,1,9
+SP04,Tai nghe chụp tai Bluetooth Havit H630BT,tai_nghe,Havit,350000,6,thuong,0,cáp sạc,1,7
+SP05,Lót chuột Gaming XL,phu_kien,E-Dra,150000,0,thuong,0,,1,6
+SP06,Màn hình LG 27MP400 27 inch,man_hinh,LG,4500000,24,thuong,1,cáp HDMI; dây nguồn,1,0
+SP07,Key Microsoft 365 Personal 12 tháng,phan_mem,Microsoft,900000,0,key,0,,0,19
+SP08,Chuột không dây Rapoo M500,chuot,Rapoo,480000,12,thuong,0,,1,23
+SP09,Laptop Dell Inspiron 15 3530,laptop,Dell,16490000,12,thiet_bi_tk,1,sạc 65W,1,17
+SP10,Laptop Lenovo IdeaPad Slim 3,laptop,Lenovo,13990000,24,thiet_bi_tk,1,sạc 65W,1,10
+SP11,MacBook Air M3 13 inch 16GB,laptop,Apple,27990000,12,thiet_bi_tk,1,sạc 30W; cáp USB-C,1,9
+SP12,Laptop Acer Aspire 7 A715,laptop,Acer,17490000,12,thiet_bi_tk,1,sạc 135W,1,9
+SP13,iPhone 16 128GB,dien_thoai,Apple,22990000,12,thiet_bi_tk,1,cáp USB-C,1,13
+SP14,Samsung Galaxy A56 5G,dien_thoai,Samsung,9490000,12,thiet_bi_tk,1,cáp USB-C; que lấy SIM,1,0
+SP15,Xiaomi Redmi Note 14,dien_thoai,Xiaomi,5290000,18,thiet_bi_tk,1,sạc 33W; ốp lưng,1,11
+SP16,OPPO A79 5G,dien_thoai,OPPO,6490000,12,thiet_bi_tk,1,sạc 33W,1,21
+SP17,iPad Gen 10 Wi-Fi 64GB,tablet,Apple,8990000,12,thiet_bi_tk,1,sạc 20W,1,8
+SP18,Samsung Galaxy Tab S9 FE,tablet,Samsung,9990000,12,thiet_bi_tk,1,bút S Pen,1,16
+SP19,Màn hình Dell SE2425H 24 inch,man_hinh,Dell,2790000,36,thuong,1,cáp HDMI,1,1
+SP20,Màn hình Samsung Odyssey G5 27 inch,man_hinh,Samsung,6290000,24,thuong,1,cáp DisplayPort,1,11
+SP21,Tai nghe AirPods 4,tai_nghe,Apple,3490000,12,in_ear,1,cáp USB-C,1,1
+SP22,Tai nghe Sony WF-C510,tai_nghe,Sony,1490000,12,in_ear,1,nút tai dự phòng,1,1
+SP23,Tai nghe Soundpeats Air4,tai_nghe,Soundpeats,690000,12,in_ear,0,cáp sạc,1,27
+SP24,Tai nghe JBL Tune 520BT,tai_nghe,JBL,1190000,12,thuong,0,cáp sạc,1,28
+SP25,Chuột Logitech G304 Lightspeed,chuot,Logitech,790000,24,thuong,0,đầu thu USB,1,13
+SP26,Chuột Razer DeathAdder Essential,chuot,Razer,490000,24,thuong,0,,1,5
+SP27,Bàn phím Logitech K380,ban_phim,Logitech,690000,12,thuong,0,,1,28
+SP28,Bàn phím cơ Keychron K2 Pro,ban_phim,Keychron,2590000,12,thuong,0,cáp USB-C; dụng cụ nhổ keycap,1,1
+SP29,Sạc nhanh Anker 65W GaN,sac_cap,Anker,890000,18,thuong,0,,1,4
+SP30,Cáp USB-C to USB-C 1m Ugreen,sac_cap,Ugreen,120000,3,thuong,0,,1,7
+SP31,Pin dự phòng Xiaomi 20000mAh,sac_cap,Xiaomi,590000,6,thuong,0,cáp USB-C,1,19
+SP32,Hub USB-C 7 in 1 Ugreen,phu_kien,Ugreen,790000,12,thuong,0,,1,24
+SP33,SSD Samsung 990 EVO 1TB,linh_kien,Samsung,2290000,60,thuong,1,,1,27
+SP34,RAM Kingston Fury 16GB DDR5,linh_kien,Kingston,1390000,36,thuong,1,,1,4
+SP35,Router Wi-Fi 6 TP-Link Archer AX23,mang,TP-Link,1290000,24,thuong,1,dây nguồn; cáp LAN,1,10
+SP36,Webcam Logitech C270,phu_kien,Logitech,590000,12,thuong,0,,1,4
+SP37,Loa Bluetooth JBL Go 4,loa,JBL,1090000,12,thuong,0,cáp sạc,1,5
+SP38,Đồng hồ Xiaomi Redmi Watch 5 Active,dong_ho,Xiaomi,990000,12,in_ear,0,đế sạc,1,27
+SP39,Key Windows 11 Home,phan_mem,Microsoft,2990000,0,key,0,,0,8
+SP40,Balo laptop 15.6 inch (quà tặng),qua_tang,Coolbell,390000,0,thuong,0,,1,5
