@@ -7,6 +7,7 @@ Amounts are integer VND. Each list of steps runs on the same isolated order.
 
 from collections.abc import Callable
 from importlib.util import find_spec
+import os
 
 import pytest
 
@@ -18,8 +19,8 @@ Driver = Callable[[Record, list[Record]], list[Record]]
 
 @pytest.fixture(scope="module")
 def run_case() -> Driver:
-    if find_spec("refund_odoo_case") is None:
-        pytest.skip("Missing refund_odoo_case.open_case (waiting for T03, T05, T09 integration)")
+    if not os.environ.get("REFUND_ODOO_DB") or find_spec("odoo") is None:
+        pytest.skip("Set REFUND_ODOO_DB inside an Odoo 19 runtime to execute acceptance cases")
     return refund_driver.run_case
 
 
