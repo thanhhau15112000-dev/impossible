@@ -1,5 +1,6 @@
 import re
 from collections import Counter
+from dataclasses import replace
 from datetime import UTC
 from types import SimpleNamespace
 
@@ -327,6 +328,14 @@ class ReturnCase(models.Model):
 
     def _next_hint(self) -> str | bool:
         step = self._next_step()
+        if step == "calculate" and self.current_assessment_id:
+            row = self.current_assessment_id
+            if row.has_access("read") and row.case_version == self.version:
+                if row.route == "exchange":
+                    return "Xem điều kiện đổi hàng. Chỉ tính lại khi có thông tin mới."
+                if any(f.get("calculation", {}).get("blocked_reason") == "full_group"
+                       for f in self._assessment_facts().values()):
+                    return "Đối chiếu các món còn thiếu. Chưa được hoàn riêng."
         if step in ("shipping", "receive") and self.return_picking_id.sudo().state == "done":
             prefix = "Cập nhật vận đơn đến khi giao xong, rồi bấm" if step == "shipping" else "Bấm"
             return f"{prefix} Xác nhận nhận hàng để đối chiếu sê-ri. Phiếu kho đã Done nhưng Ticket chưa ghi nhận."
@@ -703,7 +712,15 @@ class ReturnFlow(models.TransientModel):
             raise UserError("Không tính lại khi đang xét hủy hoặc còn bản đã duyệt.")
         if case.extra_refund and len(case.line_ids) != 1:
             raise UserError("Cần phân bổ bồi thường trước khi tính Ticket nhiều dòng.")
+        promotion = case._voucher_context(source, order)
+        if promotion:
+            order = replace(order, lines=tuple(
+                replace(x, promo_group_id=promotion.group_id) if x == item else x for x in order.lines
+            ))
         ticket = TicketSnapshot(
+            promotion=promotion,
+            unit_indices=tuple(range(item.returned_qty, item.returned_qty + line.requested_qty))
+            if promotion else (),
             ticket_id=case.id, ticket_name=case.name, company_id=case.company_id.id,
             partner_id=order.partner_id, version=case.version, line_ref=item.line_ref,
             requested_qty=line.requested_qty, received_qty=line.received_qty,

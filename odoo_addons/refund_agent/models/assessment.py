@@ -97,6 +97,11 @@ class RefundAssessment(models.Model):
         }
         details = [f"{item.clause_ref} · {item.reason}" for item in eligibility.criteria]
         details += [f"{code} · Trừ {value:,}đ" for code, value in result.deductions]
+        if result.missing_items:
+            names = [x.product_name for x in order.lines if x.line_ref in result.missing_items]
+            details.append("Cần trả thêm: " + ", ".join(names))
+        if ticket.promotion and (ticket.promotion.adjustment or 0) < 0 and result.refund_amount:
+            details.append(f"Hoàn lại ưu đãi đã thu hồi: {-ticket.promotion.adjustment:,}đ")
         if result.refund_amount is not None:
             details.append(f"Hoàn hàng sau khấu trừ: {result.refund_amount:,}đ")
         if result.extra_refund:
@@ -112,6 +117,9 @@ class RefundAssessment(models.Model):
                 "inspection": "Cần xác minh lại kết quả kiểm hàng.",
                 "unpaid": "Đơn chưa thu tiền.",
                 "expired": "Đã quá thời hạn trả hàng.",
+                "exchange": "Chuyển sang xét đổi hàng, không đề xuất hoàn tiền.",
+                "received_at": "Cần bổ sung ngày nhận hàng để kiểm tra thời hạn.",
+                "full_group": "Cần trả cả nhóm sản phẩm để áp dụng đúng ưu đãi.",
                 "category": "Chưa xác định được nhóm sản phẩm.",
                 "delivered_qty": "Chưa rõ số lượng đã giao.",
                 "unknown_payment": "Chưa xác định được tiền đã thu.",
@@ -124,6 +132,11 @@ class RefundAssessment(models.Model):
         if settlement.warning == "frequency":
             details.append("Cảnh báo tần suất hoàn")
         # No group has public create/write access. Only server-computed amounts enter this row.
+        route = eligibility.route
+        if result.blocked_reason == "unpaid":
+            route = "unpaid"
+        elif result.blocked_reason == "full_group":
+            route = "blocked"
         row = self.sudo().create(
             {
                 "company_id": ticket.company_id,
@@ -132,7 +145,7 @@ class RefundAssessment(models.Model):
                 "case_version": ticket.version,
                 "policy_id": policy.policy_id or False,
                 "evaluated_at": now.replace(tzinfo=None),
-                "route": "unpaid" if result.blocked_reason == "unpaid" else eligibility.route,
+                "route": route,
                 "amount_status": result.amount_status,
                 "amount_display": f"{result.refund_amount:,}đ"
                 if result.refund_amount is not None
@@ -161,6 +174,8 @@ class RefundAssessment(models.Model):
         management = False
         blocked = False
         for line, row in rows:
+            if row.sudo().evidence.get("promotion") and row.route != "refund":
+                blocked = True
             plan = row.sudo().evidence["settlement"]
             amount = plan["total"] or 0
             if row.route == "refund" and row.amount_status == "known" and amount > 0 and plan["approver"]:
@@ -221,6 +236,7 @@ class RefundAssessment(models.Model):
         if latest != self:
             raise UserError("Đã có đánh giá mới.")
         if approved:
+            case._verify_vouchers()
             if approval_block(case.cancel_hold, case.cancel_version, self.case_version):
                 raise UserError("Đang xét hủy hoặc phương án chưa được lập lại.")
             if case.current_assessment_id != self or not self.evidence["settlement"]["total"]:

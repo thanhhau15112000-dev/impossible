@@ -332,6 +332,7 @@ class Promotion:
     prior_deductions: int
     kept_lines: tuple[OrderLineRef, ...]
     combo: bool = False
+    adjustment: int | None = None  # Signed share of the group's D21a adjustment.
 
 
 @dataclass(frozen=True)
