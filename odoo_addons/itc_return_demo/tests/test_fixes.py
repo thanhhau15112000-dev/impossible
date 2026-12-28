@@ -33,6 +33,10 @@ class TestReturnFixes(TransactionCase):
     def test_reasons_hide_internal_codes(self):
         text = "D31 · Có thể xét 2 chiếc.\nD12a · Ngày 1, hạn 7 ngày.\nD11a · Nhóm hàng: thuong\nTình trạng niêm phong: broken"
         self.assertEqual(clean_reasons(text), ["Ngày 1, hạn 7 ngày.", "Niêm phong · Đã mở"])
+        for value, expected in (("đã mở", "Đã mở"), ("còn nguyên", "Còn nguyên"),
+                                ("không áp dụng", "Không có niêm phong")):
+            self.assertEqual(clean_reasons(f"CS-2.3 · Tình trạng niêm phong: {value}."),
+                             [f"Niêm phong · {expected}"])
 
     def test_new_ticket_refunds_by_bank_transfer(self):
         self.assertEqual(self.env["refund.case"].default_get(["refund_method"])["refund_method"], "bank_transfer")
@@ -40,7 +44,7 @@ class TestReturnFixes(TransactionCase):
     def _case_waiting_receipt(self, serials=()):
         """Ticket trả chuột đang chờ nhận hàng, cùng nhân viên kiểm hàng."""
         inspector = self._user("inspector_receipt_test", "refund_agent.group_refund_inspection",
-                               "sales_team.group_sale_salesman_all_leads")
+                               "sales_team.group_sale_salesman", "stock.group_stock_user")
         product = self.env["product.product"].create({"name": "Chuột thử", "is_storable": True,
                                                       "tracking": "serial" if serials else "none"})
         quantity = len(serials) or 1
@@ -55,7 +59,9 @@ class TestReturnFixes(TransactionCase):
         order = self.env["sale.order"].create({"partner_id": partner.id, "pricelist_id": pricelist.id, "order_line": [Command.create({
             "product_id": product.id, "product_uom_qty": quantity, "price_unit": 100000,
         })]})
+        order.user_id = self.env.ref("base.user_admin")
         order.action_confirm()
+        self.assertFalse(order.with_user(inspector).has_access("read"))
         if serials:  # Giữ hàng để phiếu xuất mang đúng từng sê-ri.
             order.picking_ids.action_assign()
             order.picking_ids.move_ids.picked = True
@@ -85,6 +91,36 @@ class TestReturnFixes(TransactionCase):
         receipt.move_ids.write({"quantity": 1, "picked": True})
         receipt.with_context(skip_sms=True, skip_backorder=True).button_validate()
 
+    def test_special_inspection_requires_the_relevant_status(self):
+        case, order, inspector = self._case_waiting_receipt()
+        self._receive(case, inspector)
+        wizard = self.env["refund.flow"].with_user(inspector).create({
+            "case_id": case.id, "step": "inspect", "revision": case.version,
+            "condition": "khong_loi", "seal": "intact", "complete": True,
+        })
+        product = order.order_line.product_id
+        for category, field, value, message in (
+            ("account_device", "account_logout_status", "not_logged_out", "đăng xuất"),
+            ("software_key", "activation_status", "activated", "kích hoạt"),
+        ):
+            product.categ_id = self.env["product.category"].create({"name": category})
+            self.assertEqual(wizard.inspection_category, category)
+            with self.assertRaisesRegex(UserError, message), self.env.cr.savepoint():
+                wizard.action_apply()
+            self.assertEqual(case.state, "received")
+            wizard[field] = value
+        wizard.action_apply()
+        self.assertEqual(case.state, "inspected")
+
+        info = case.line_id.with_user(inspector).edit_info
+        self.assertIn("activation_status", info)
+        self.assertNotIn("account_logout_status", info)
+        with self.assertRaisesRegex(UserError, "kích hoạt"), self.env.cr.savepoint():
+            case.line_id.with_user(inspector).apply_correction(
+                case.version, {"activation_status": "activated"},
+                {"activation_status": "unknown"}, "Kiểm tra lại key",
+            )
+
     def test_inspector_receipt_links_stock_return(self):
         case, order, inspector = self._case_waiting_receipt()
         receipt = case.return_picking_id
@@ -109,6 +145,32 @@ class TestReturnFixes(TransactionCase):
         self.assertEqual(event.audit_stage, 1)
         item = read_order_snapshot(self.env["refund.order.source"]._session(), "sales", order.id).lines[0]
         self.assertEqual((item.returned_qty, item.held_qty), (0, 1))
+
+        ticket = case.with_user(inspector)
+        self.assertEqual(ticket.flow_order, order.name)
+        self.assertEqual(ticket.action_flow()["context"]["default_step"], "inspect")
+        values = {
+            "case_id": case.id, "step": "inspect", "revision": case.version,
+            "condition": "khong_loi", "seal": "broken", "complete": True,
+            "account_logout_status": "logged_out",
+            "missing_accessory_count": 1, "missing_accessories": "Cáp",
+        }
+        with self.assertRaises(AccessError):
+            self.env["refund.flow"].with_user(self.env.ref("base.public_user")).create(values).action_apply()
+        wizard = self.env["refund.flow"].with_user(inspector).create(values)
+        with self.assertRaisesRegex(UserError, "đối chiếu lại đơn gốc"), self.env.cr.savepoint():
+            case.verification_ref = "WRONG"
+            wizard.revision = case.version
+            wizard.action_apply()
+        wizard.action_apply()
+        self.assertEqual(case.state, "inspected")
+        self.assertEqual(case.line_id.inspected_by_id, inspector)
+        self.assertEqual(case.line_id.missing_accessory_count, 1)
+        info = case.line_id.with_user(inspector).edit_info
+        self.assertIn("return_seal", info)
+        self.assertNotIn("account_logout_status", info)
+        self.assertNotIn("activation_status", info)
+        self.assertFalse(order.with_user(inspector).has_access("read"))
 
     def test_simulated_verification_is_recorded_as_simulation(self):
         _case, order, inspector = self._case_waiting_receipt()
