@@ -236,6 +236,17 @@ class TestCompensation(TransactionCase):
             case.with_user(self.cashier).action_demo_pay()
         self.assertFalse(case.credit_id)
 
+    def test_approver_cannot_pay_even_with_both_roles(self):
+        both = new_test_user(self.env, login="d9_both", groups=(
+            "base.group_user,refund_agent.group_refund_manager,refund_agent.group_refund_payout"
+        ))
+        self.manager = both
+        case = self._ticket("SO001", "GS-09", 100000)
+        with self.assertRaisesRegex(UserError, "khác người duyệt"):
+            case.with_user(both).action_demo_pay()
+        self.assertFalse(case.payment_id)
+        self._pay(case, 840000, 100000)
+
     def test_voucher_two_open_tickets(self):
         self._sales_voucher()
         first = self._ticket("SO091", "GS-09", 0, approve=False)

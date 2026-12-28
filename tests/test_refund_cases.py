@@ -4,7 +4,7 @@ import csv
 import json
 import re
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -194,3 +194,42 @@ def test_preliminary_and_missing_date() -> None:
     assert check.eligible
     assert calculate_refund(early, order, p, check).amount_status == "unknown"
     assert check_eligibility(early, replace(order, received_at=None), p, NOW).eligible is None
+
+
+@pytest.mark.parametrize("index,limit", [(0, 7), (1, 15)])
+@pytest.mark.parametrize("source", ["sales", "pos"])
+@pytest.mark.parametrize("offset", [None, -1, 0, 1], ids=["same-day", "before", "last", "after"])
+def test_refund_window(index: int, limit: int, source: OrderSource, offset: int | None) -> None:
+    ticket, order = scenario("RC01")
+    ref = replace(ticket.line_ref, source=source)
+    anchor = order.received_at if source == "sales" else order.purchased_at
+    assert anchor is not None
+    day = 0 if offset is None else limit + offset
+    order = replace(
+        order,
+        source=source,
+        received_at=order.received_at if source == "sales" else None,
+        lines=(replace(order.lines[0], line_ref=ref),),
+        payments=(replace(order.payments[0], line_ref=ref),),
+    )
+    ticket = replace(ticket, line_ref=ref, requested_at=anchor + timedelta(days=day))
+    result = check_eligibility(ticket, order, sample(index), anchor + timedelta(days=50))
+    assert result.route == ("refund" if day <= limit else "exchange")
+
+
+@pytest.mark.parametrize("index,limit", [(0, 5_000_000), (1, 2_000_000)])
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+def test_approval_threshold(index: int, limit: int, offset: int) -> None:
+    ticket, order = scenario("RC01")
+    policy = sample(index)
+    price = limit + offset
+    order = replace(
+        order,
+        lines=(replace(order.lines[0], net_paid_amount=price),),
+        total_collected_amount=price,
+        payments=(replace(order.payments[0], collected_amount=price, allocated_to_line=price),),
+    )
+    check = check_eligibility(ticket, order, policy, NOW)
+    calc = calculate_refund(ticket, order, policy, check)
+    assert calc.refund_amount == price
+    assert plan(ticket, policy, calc).approver == ("manager" if offset >= 0 else "shift_lead")
