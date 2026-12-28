@@ -1,6 +1,6 @@
-# ITCP-97 • Bàn giao kiểm thử D9
+# ITCP-97 và ITCP-171 • Bàn giao kiểm thử D9
 
-Áp dụng [D21a](design/business-baseline.md). Khi cập nhật môi trường thử, nâng cấp refund_agent và itc_return_demo trước khi mở Sales hoặc POS vì có thêm trường trên đơn.
+Áp dụng [D21a](design/business-baseline.md) và [quy tắc duyệt](design/refund-policies.md). Khi cập nhật môi trường thử, nâng cấp refund_agent và itc_return_demo trước khi mở Sales hoặc POS vì có thêm trường trên đơn.
 
 ## Dữ liệu cần từ phần bán hàng
 
@@ -25,5 +25,6 @@ Xem [kiểm thử Odoo](../odoo_addons/itc_return_demo/tests/test_compensation.p
 | POS028, ngưỡng 800.000đ, được tách | 383.500đ rồi 499.000đ. Đọc lại tổng đã hoàn đúng 882.500đ. |
 | Combo bắt buộc trả đủ hoặc ưu đãi lớn hơn tiền có thể hoàn | Liệt kê hàng còn thiếu, không đề xuất chi lẻ. Trả đủ SO091 trên cùng một Ticket nhận 1.600.000đ. |
 | Số dư thay đổi, điều khoản bị rút hoặc sai giá | Chặn dùng lại kết quả cũ. Cần đối chiếu và đánh giá lại. |
+| Người vừa duyệt cũng có quyền chi | Không tạo phiếu tự chi. Kế toán độc lập chi mô phỏng được. |
 
 Hai Ticket đang mở được thử theo thứ tự trong cùng bài kiểm thử. Cần kiểm chứng thêm bằng hai phiên làm việc đồng thời trên máy tích hợp. Chưa xác nhận bằng tài khoản thật của nhóm.
