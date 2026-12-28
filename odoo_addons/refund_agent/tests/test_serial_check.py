@@ -29,12 +29,13 @@ class TestSerialCheck(TransactionCase):
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
-        staff = "base.group_user,sales_team.group_sale_manager,stock.group_stock_user,"
+        staff = ("base.group_user,sales_team.group_sale_manager,stock.group_stock_user,"
+                 "point_of_sale.group_pos_user,")
         cls.intake = new_test_user(
             cls.env, "serial_intake", staff + "account.group_account_invoice,refund_agent.group_refund_intake")
         cls.inspector = new_test_user(
             cls.env, "serial_inspector", staff + "refund_agent.group_refund_inspection")
-        # Người duyệt và Quản lý không có quyền bán hàng hay kho.
+        # Người duyệt và Quản lý không có quyền bán hàng, quầy hay kho.
         cls.approver = new_test_user(
             cls.env, "serial_approver", "base.group_user,refund_agent.group_refund_approval")
         cls.manager = new_test_user(
@@ -72,10 +73,53 @@ class TestSerialCheck(TransactionCase):
         order.picking_ids.with_context(skip_sms=True, skip_backorder=True).button_validate()
         return order
 
+    def _pos_sale(self, lines: tuple[tuple[str, ...], ...], deferred: bool = False) -> Any:
+        """Đơn tại quầy đã xuất kho, mỗi dòng một sản phẩm kèm các sê-ri đã quét."""
+        currency = self.pricelist.currency_id
+        journals = self.env["account.journal"]
+        sales = journals.create({"name": "Quầy VND", "type": "sale", "code": "PSNS", "currency_id": currency.id})
+        cash = journals.create({"name": "Tiền mặt quầy", "type": "cash", "code": "PSNC", "currency_id": currency.id})
+        method = self.env["pos.payment.method"].create(
+            {"name": "Ghi nợ", "split_transactions": True, "journal_id": False} if deferred
+            else {"name": "Tiền mặt", "journal_id": cash.id})
+        config = self.env["pos.config"].create({"name": "Quầy thử sê-ri", "journal_id": sales.id})
+        config.payment_method_ids = [Command.set(method.ids)]
+        session = self.env["pos.session"].create({"config_id": config.id})
+        session.action_pos_session_open()
+        shelf = config.picking_type_id.default_location_src_id
+        values = []
+        for serials in lines:
+            product = self.env["product.product"].create({
+                "name": f"Chuột {serials[0]}", "is_storable": True, "tracking": "serial",
+                "categ_id": self.category.id,
+            })
+            for name in serials:
+                lot = self.env["stock.lot"].create({"name": name, "product_id": product.id})
+                self.env["stock.quant"]._update_available_quantity(product, shelf, 1, lot_id=lot)
+            total = PRICE * len(serials)
+            values.append(Command.create({
+                "product_id": product.id, "qty": len(serials), "price_unit": PRICE,
+                "price_subtotal": total, "price_subtotal_incl": total, "tax_ids": [Command.clear()],
+                "pack_lot_ids": [Command.create({"lot_name": name}) for name in serials],
+            }))
+        total = PRICE * sum(map(len, lines))
+        order = self.env["pos.order"].create({
+            "session_id": session.id, "partner_id": self.partner.id, "lines": values,
+            "amount_tax": 0, "amount_total": total, "amount_paid": 0, "amount_return": 0,
+        })
+        order.add_payment({"pos_order_id": order.id, "amount": total, "payment_method_id": method.id})
+        order.action_pos_order_paid()
+        order._create_order_picking()
+        self.assertEqual(order.picking_ids.mapped("state"), ["done"])
+        self.assertEqual(sorted(order.picking_ids.move_line_ids.lot_id.mapped("name")), sorted(sum(lines, ())))
+        return order
+
     def _waiting_case(self, order: Any) -> Any:
+        key, lines = (("pos_line_id", order.lines) if order._name == "pos.order"
+                      else ("sale_line_id", order.order_line))
         case = self.env["refund.case"].create({"line_ids": [Command.create({
-            "sale_line_id": line.id, "requested_qty": 1, "reason_code": "damaged",
-        }) for line in order.order_line]})
+            key: line.id, "requested_qty": 1, "reason_code": "damaged",
+        }) for line in lines]})
         case._mark_order_verified(order, order.date_order)
         self._apply(case, self.intake, step="reserve", method="counter")
         self.assertEqual(case.state, "waiting_return")
@@ -258,8 +302,7 @@ class TestSerialCheck(TransactionCase):
         form.save().action_apply()
         self.assertEqual((case.state, case.line_id.reserved_serials), ("waiting_return", "SN-11"))
 
-    def _proposal_after_manager_accepts(self, paid: int) -> Any:
-        """Đi hết từ báo sê-ri đến tính tiền trên đơn đã thu `paid` đồng."""
+    def _paid_sale(self, paid: int) -> Any:
         order = self._sale(("SN-9",))
         invoice = order._create_invoices()
         invoice.action_post()
@@ -267,6 +310,10 @@ class TestSerialCheck(TransactionCase):
             self.env["account.payment.register"].with_context(
                 active_model="account.move", active_ids=invoice.ids,
             ).create({"amount": paid})._create_payments()
+        return order
+
+    def _proposal_after_manager_accepts(self, order: Any) -> Any:
+        """Đi hết từ báo sê-ri đến tính tiền."""
         document = {"policies": [{
             "scope": {"channels": ["sales", "pos"], "applies_to": "all"}, "code": "SERIAL", "version": 1,
             "name": "Thử sê-ri", "parameters": POLICY, "valid_from": "2026-01-01T00:00:00Z",
@@ -285,20 +332,76 @@ class TestSerialCheck(TransactionCase):
         return case
 
     def test_paid_order_gets_a_proposal(self) -> None:
-        case = self._proposal_after_manager_accepts(paid=PRICE)
+        case = self._proposal_after_manager_accepts(self._paid_sale(PRICE))
         row = case.current_assessment_id.sudo()
         self.assertEqual((row.route, row.amount_status, case.state), ("refund", "known", "waiting_confirm"))
         self.assertEqual(row.evidence["settlement"]["total"], PRICE)
 
     def test_unpaid_order_refunds_nothing(self) -> None:
-        case = self._proposal_after_manager_accepts(paid=0)
+        case = self._proposal_after_manager_accepts(self._paid_sale(0))
         row = case.current_assessment_id.sudo()
         self.assertEqual((row.route, row.amount_status, case.state), ("unpaid", "known", "inspected"))
         self.assertFalse(row.evidence["settlement"]["methods"])
         self.assertIn("Không phát sinh hoàn tiền", case.no_collection)
 
     def test_proposal_above_collected_has_no_amount(self) -> None:
-        case = self._proposal_after_manager_accepts(paid=PRICE - 60000)
+        case = self._proposal_after_manager_accepts(self._paid_sale(PRICE - 60000))
         row = case.current_assessment_id.sudo()
         self.assertEqual((row.amount_status, case.state), ("unknown", "inspected"))
         self.assertFalse(case.flow_amount)
+
+    def test_pos_matching_serial_is_received(self) -> None:
+        case = self._waiting_case(self._pos_sale((("POS-1",),)))
+        self.assertEqual((case.purchase_channel, case.line_id.reserved_serials), ("pos", "POS-1"))
+        self._apply(case, self.inspector, step="receive", quantity=1, serials="POS-1")
+        self.assertEqual((case.state, case.line_id.serial_status), ("received", "matched"))
+
+    def test_pos_unreadable_is_accepted_and_refunded(self) -> None:
+        case = self._proposal_after_manager_accepts(self._pos_sale((("POS-2",),)))
+        self.assertEqual(case.return_picking_id.move_ids.move_line_ids.lot_id.name, "POS-2")
+        row = case.current_assessment_id.sudo()
+        self.assertEqual((row.route, row.amount_status, case.state), ("refund", "known", "waiting_confirm"))
+        self.assertEqual(row.evidence["settlement"]["total"], PRICE)
+
+    def test_pos_pay_later_is_accepted_without_refund(self) -> None:
+        case = self._proposal_after_manager_accepts(self._pos_sale((("POS-3",),), deferred=True))
+        row = case.current_assessment_id.sudo()
+        self.assertEqual((row.route, row.amount_status, case.state), ("unpaid", "known", "inspected"))
+        self.assertFalse(row.evidence["settlement"]["methods"])
+
+    def test_pos_manager_accepts_on_the_form(self) -> None:
+        case = self._waiting_case(self._pos_sale((("POS-4",),)))
+        self._report(case)
+        self._assert_nothing_received(case)
+        form = self._manager_form(case, "accept")
+        form.decision_note = "Đối chiếu hóa đơn và hộp"
+        form.save().action_apply()
+        self.assertEqual(case.state, "received")
+
+    def test_pos_other_serial_is_returned_to_customer(self) -> None:
+        order = self._pos_sale((("POS-5",),))
+        case = self._waiting_case(order)
+        receipt = case.return_picking_id
+        self._report(case, "POS-X")
+        with self.assertRaisesRegex(UserError, "không được nhận vào lô này"), self.env.cr.savepoint():
+            self._decide(case, "accept")
+        form = self._manager_form(case, "reject")
+        form.decision_note = "Đối chiếu hóa đơn và hộp"
+        form.handed_back = True
+        form.save().action_apply()
+        self.assertEqual((case.state, receipt.state), ("cancelled", "cancel"))
+        self.assertEqual(self._waiting_case(order).line_id.reserved_serials, "POS-5")
+
+    def test_pos_other_unit_of_the_same_line_is_another_serial(self) -> None:
+        order = self._pos_sale((("POS-6", "POS-7"),))
+        case = self.env["refund.case"].create({"line_vals": {
+            "pos_line_id": order.lines.id, "requested_qty": 1, "reason_code": "damaged",
+        }})
+        case._mark_order_verified(order, order.date_order)
+        chosen = order.picking_ids.move_line_ids.lot_id.filtered(lambda lot: lot.name == "POS-6")
+        self._apply(case, self.intake, step="reserve", method="counter",
+                    selected_lots=[Command.set(chosen.ids)])
+        self._report(case, "POS-7")
+        self.assertEqual((case.line_id.serial_status, case.serial_expected), ("mismatched", "POS-6"))
+        self._decide(case, "reject", handed_back=True)
+        self.assertEqual(case.state, "cancelled")
