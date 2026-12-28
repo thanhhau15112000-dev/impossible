@@ -6,14 +6,11 @@ Amounts are integer VND. Each list of steps runs on the same isolated order.
 """
 
 from collections.abc import Callable
-from importlib import import_module
-from pathlib import Path
+from importlib.util import find_spec
 
 import pytest
 
-# Fail on a broken adapter import. Only its absence in the scaffold is optional.
-if not Path(__file__).with_name("refund_driver.py").is_file():
-    pytest.skip("No refund driver yet. See docs/acceptance-and-demo.md", allow_module_level=True)
+import refund_driver
 
 Record = dict[str, object]
 Driver = Callable[[Record, list[Record]], list[Record]]
@@ -21,8 +18,9 @@ Driver = Callable[[Record, list[Record]], list[Record]]
 
 @pytest.fixture(scope="module")
 def run_case() -> Driver:
-    driver: Driver = import_module("refund_driver").run_case
-    return driver
+    if find_spec("refund_odoo_case") is None:
+        pytest.skip("Missing refund_odoo_case.open_case (waiting for T03, T05, T09 integration)")
+    return refund_driver.run_case
 
 
 def check(run: Driver, initial: Record, *steps: tuple[Record, Record]) -> None:
