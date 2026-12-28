@@ -1,10 +1,10 @@
 # Kế hoạch theo sprint
 
-Phân công theo [backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) ngày 27/12/2026, đã tính các điều chỉnh nhóm thống nhất ở [issue #29](https://github.com/thanhhau15112000-dev/impossible/issues/29). Mốc thời gian và mục tiêu từng sprint xem ở [timeline.md](timeline.md). Mô tả, trường hợp cần test và nghiệm thu của từng việc nằm trên Jira.
+Phân công theo [backlog Jira ITCP](https://thanhtanto1208.atlassian.net/jira/software/c/projects/ITCP/boards/34/backlog) ngày 28/12/2026, đã tính các điều chỉnh nhóm thống nhất ở [issue #29](https://github.com/thanhhau15112000-dev/impossible/issues/29). Mốc thời gian và mục tiêu từng sprint xem ở [timeline.md](timeline.md). Mô tả, trường hợp cần test và nghiệm thu của từng việc nằm trên Jira.
 
 ## Sprint 1 · 16/12–27/12/2026
 
-Sprint 1 đã đóng trên Jira ngày 27/12. Trong 21 việc chính có 12 việc đã xong, liệt kê ở bảng dưới. Chín việc còn lại chuyển sang Sprint 2, gồm 7 việc đang chờ review và 2 việc đang làm.
+Sprint 1 đã đóng trên Jira ngày 27/12. Trong 21 việc chính có 12 việc đã xong, liệt kê ở bảng dưới. Chín việc còn lại chuyển sang Sprint 2. Đến sáng 28/12, năm việc trong số đó đã xong, hai việc đang chờ review và hai việc đang làm.
 
 | Người | Việc | Hạn trên Jira |
 |---|---|---|
@@ -23,8 +23,8 @@ Sprint 2 đã mở trên Jira từ tối 27/12.
 
 | Người | Việc | Tình trạng | Hạn trên Jira |
 |---|---|---|---|
-| Quỳnh | Phiên bản chính sách ([ITCP-92](https://thanhtanto1208.atlassian.net/browse/ITCP-92)), kiểm điều kiện hoàn ([ITCP-155](https://thanhtanto1208.atlassian.net/browse/ITCP-155)) | Chờ review | 23/12 và 26/12 |
-| Quỳnh | Voucher và trả cả nhóm ([ITCP-97](https://thanhtanto1208.atlassian.net/browse/ITCP-97)), lưu kết quả đánh giá ([ITCP-161](https://thanhtanto1208.atlassian.net/browse/ITCP-161)), phạm vi chính sách và tách người duyệt, người chi ([ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171)) | Chờ review | 27/12 |
+| Quỳnh | Phiên bản chính sách ([ITCP-92](https://thanhtanto1208.atlassian.net/browse/ITCP-92)), kiểm điều kiện hoàn ([ITCP-155](https://thanhtanto1208.atlassian.net/browse/ITCP-155)) | Đã xong | 23/12 và 26/12 |
+| Quỳnh | Voucher và trả cả nhóm ([ITCP-97](https://thanhtanto1208.atlassian.net/browse/ITCP-97)), lưu kết quả đánh giá ([ITCP-161](https://thanhtanto1208.atlassian.net/browse/ITCP-161)), phạm vi chính sách và tách người duyệt, người chi ([ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171)) | Đã xong | 27/12 |
 | Phong | Kiểm điều kiện theo nhóm hàng và tình trạng sản phẩm ([ITCP-207](https://thanhtanto1208.atlassian.net/browse/ITCP-207)), kiểm thử chung Sprint 1 ([ITCP-157](https://thanhtanto1208.atlassian.net/browse/ITCP-157)) | Chờ review | 26–27/12 |
 | Phong | Ghi nhận kho đã nhận hàng ([ITCP-95](https://thanhtanto1208.atlassian.net/browse/ITCP-95)), ghi kết quả kiểm hàng ([ITCP-160](https://thanhtanto1208.atlassian.net/browse/ITCP-160)) | Đang làm | 03/01 |
 

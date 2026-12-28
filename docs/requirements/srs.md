@@ -2,9 +2,9 @@
 
 Tài liệu theo format SRS đã học trên lớp, chỉ ghi nội dung riêng của dự án. Quy tắc nghiệp vụ lấy từ [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md) và [bảng đối chiếu D01–D36](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-rules-and-states.md) trên nhánh `staging`. Mã D trong tài liệu này là mã quy tắc ở hai file đó.
 
-Phần cấp duyệt, hủy và giữ chi, phí vận chuyển, bồi thường và khiếu nại lấy theo chính sách của Quỳnh ở [PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15) (`docs/design/refund-policies.md`). Mã C1–C8 là tám quyết định cho bản demo trong file đó, còn "nhóm chính sách" là số mục trong danh sách 20 nhóm. PR #15 chưa gộp vào `staging`, nên khi PR #15 thay đổi thì cập nhật lại các mục có mã C.
+Phần cấp duyệt, hủy và giữ chi, phí vận chuyển, bồi thường và khiếu nại lấy theo [refund-policies.md](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/refund-policies.md) trên nhánh `staging`. Mã C1–C8 là tám quyết định cho bản demo trong file đó, còn "nhóm chính sách" là số mục trong danh sách 20 nhóm.
 
-Nhóm đã chốt cấp duyệt ở [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21), thứ tự xét đổi trước bảo hành ở [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22) và cách tách chính sách theo công ty ở [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24) ngày 25/12/2026. Các điểm chính sách chưa nêu hoặc code đang làm khác được liệt kê ở [mục 10](#10-điểm-cần-cập-nhật-ở-code-và-tài-liệu-khác).
+Nhóm đã chốt cấp duyệt ở [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21), thứ tự xét đổi trước bảo hành ở [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22) và cách tách chính sách theo công ty ở [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24) ngày 25/12/2026. Phần code và tài liệu chưa theo kịp SRS được liệt kê ở [mục 10](#10-điểm-cần-cập-nhật-ở-code-và-tài-liệu-khác).
 
 ## 1. Tổng quan
 
@@ -70,7 +70,7 @@ Một người có thể kiêm nhiều vai trò. Cửa hàng có thể bật yê
 | FR19 | Ticket chờ nhận hàng, cách trả hàng | Lập phiếu nhận trả trên Odoo. Hàng của một Ticket đi chung một vận đơn. Nếu khách chọn GHN đến lấy thì khách xác nhận địa chỉ rồi mới tạo vận đơn. Mất phản hồi thì tra lần gửi cũ. Hủy vận đơn trước khi GHN lấy hàng thì Ticket về Đã xác minh, thả số lượng đang giữ và chọn lại cách trả. Ghi phí từng chiều và bên chịu phí, không tự trừ vào tiền hoàn | Một phiếu nhận trả, mã vận đơn nếu có. Kho vẫn phải xác nhận thực nhận. Lấy hụt, giao trễ, hư hỏng hoặc mất hàng thì mở việc xác minh với GHN, không tự quy lỗi khách | UC4 | BR10, BR15, BR19 |
 | FR20 | Yêu cầu hủy của chủ đơn đã xác minh, lý do | Ghi nhận và chặn cả duyệt lẫn chi ngay. Nếu đã bắt đầu chi thì chỉ tiếp nhận và đối soát giao dịch cũ. Hủy áp dụng cho cả Ticket. Khách chỉ muốn giảm số lượng thì ghi rõ chiếc trả lại, tính lại ưu đãi và xin xác nhận lại. Cách xử lý theo từng thời điểm ở [bảng xin hủy](#xin-hủy-theo-thời-điểm) | Ticket ở mức Chờ xét hủy, giữ nguyên trạng thái chính và số lượng. Khách thấy "Đã nhận yêu cầu hủy", chưa báo đã hủy xong | UC13 | BR14 |
 | FR21 | Khiếu nại và lý do | Chưa chi thì tính lại phương án trên Ticket cũ. Đã chi thì giữ nguyên giao dịch và tạo yêu cầu điều chỉnh phần chênh lệch | Ticket Đã mở lại hoặc yêu cầu điều chỉnh liên kết với Ticket gốc | UC13 | BR6, BR12, BR16, BR25 |
-| FR22 | Khoản bồi thường thêm và lý do | Nhân viên tiếp nhận nhập khi Ticket ở Đã kiểm hàng. Trước khi chi vẫn sửa được, khi đó Ticket về Đã kiểm hàng, khách xác nhận lại và Quản lý nghiệp vụ duyệt lại. Bắt buộc có lý do, không nhận số âm, không đặt mức trần. Đổi khoản này thì tính lại. Ghi riêng với tiền hoàn hàng, lấy từ quỹ riêng và luôn do Quản lý nghiệp vụ duyệt. Một trong hai khoản chưa rõ kết quả thì không chi lại cả hai | Tổng khách nhận bằng tiền hoàn cộng bồi thường. Tổng này dùng để xét cấp duyệt và hạn mức tiền mặt, không làm tăng trần hoàn hàng | UC5, UC6 | BR1, BR13 |
+| FR22 | Khoản bồi thường thêm và lý do | Nhân viên tiếp nhận nhập khi Ticket ở Đã kiểm hàng. Chỉ nhập cho Ticket một dòng hàng để tránh cộng trùng. Trước khi chi vẫn sửa được, khi đó Ticket về Đã kiểm hàng, khách xác nhận lại và Quản lý nghiệp vụ duyệt lại. Bắt buộc có lý do, không nhận số âm, không đặt mức trần. Đổi khoản này thì tính lại. Ghi riêng với tiền hoàn hàng, lấy từ quỹ riêng và luôn do Quản lý nghiệp vụ duyệt. Một trong hai khoản chưa rõ kết quả thì không chi lại cả hai | Tổng khách nhận bằng tiền hoàn cộng bồi thường. Tổng này dùng để xét cấp duyệt và hạn mức tiền mặt, không làm tăng trần hoàn hàng | UC5, UC6 | BR1, BR13 |
 | FR23 | Ticket đổi trạng thái, có phương án mới hoặc đổi số tiền, phương thức hoàn | Gửi email cho khách, nêu phương án cũ và mới khi có thay đổi. Lưu riêng trạng thái gửi và sự đồng ý | Email đã gửi. Gửi lỗi thì lưu lại, có người theo dõi và gửi lại được từ Ticket | UC9 | BR6 |
 | FR24 | Ticket Chờ xét hủy, kết quả giao trả hàng, vận chuyển và phí | Trước khi duyệt, chủ đơn hoặc nhân viên có quyền kết thúc hủy. Ticket đã từng được duyệt thì chỉ Quản lý nghiệp vụ, kể cả khi đang lập lại phương án. Chặn nếu còn giữ hàng, còn phí, còn tranh chấp hoặc giao dịch chi đang chạy, chưa rõ hay đã thành công | Ticket chuyển sang Đã hủy, số lượng được trả lại đúng một lần, lịch sử giữ nguyên, không có chứng từ 0đ | UC13, UC14 | BR3, BR14, BR22 |
 | FR25 | Khách rút yêu cầu hủy hoặc Quản lý nghiệp vụ bác, có lý do | Chỉ làm được khi chưa chi và kho còn giữ đúng hàng. Bỏ phương án cũ, lập phương án mới, khách xác nhận và duyệt lại. Vẫn chặn chi tới khi Quản lý nghiệp vụ gỡ giữ | Ticket quay về Chờ khách xác nhận. Chỉ chi được sau khi duyệt bản mới và gỡ giữ | UC13, UC14 | BR6, BR14 |
@@ -106,7 +106,7 @@ Khi khách xin hủy, Ticket có thêm mức giữ chi đi kèm trạng thái ch
 
 ### Xin hủy theo thời điểm
 
-Theo mục 1 của `refund-policies.md`. Khách im lặng thì giữ chặn, ghi người phụ trách và ngày liên hệ tiếp.
+Theo mục 1 của [refund-policies.md](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/refund-policies.md). Khách im lặng thì giữ chặn, ghi người phụ trách và ngày liên hệ tiếp.
 
 | Lúc khách xin hủy | Cách xử lý | Khi nào hủy xong |
 |---|---|---|
@@ -154,7 +154,7 @@ Theo mục 1 của `refund-policies.md`. Khách im lặng thì giữ chặn, ghi
 | BR26 | Thời hạn lưu ảnh và video chốt lúc tạo bộ bằng chứng. Cửa hàng đổi thời hạn thì chỉ áp dụng cho bộ mới | D14, nhóm chính sách 06 |
 | BR27 | Các tỷ lệ phí cộng lại trên cùng giá thực trả, mỗi loại thiếu tính một lần, khoản cố định cộng sau. Tổng phí làm tròn một lần đến đồng gần nhất, đúng nửa đồng thì làm tròn xuống. Giữ lại quà tặng thì trừ theo giá niêm yết lúc mua. Tổng trừ vượt giá trị hàng hoặc thiếu căn cứ thì dừng | D21b, D22, D23, C5 |
 | BR28 | Khách không có tài khoản nhận liên kết hoặc mã xác nhận qua email ghi trên đơn. Khách có mặt tại quầy thì xác minh theo BR18 rồi tự xác nhận phương án. Mất kênh gốc hoặc thiếu căn cứ thì Quản lý nghiệp vụ đối chiếu trực tiếp chứng từ mua và thanh toán, rồi ghi xác nhận của khách kèm bằng chứng vào Ticket. Nhân viên không xác nhận thay khách | D05, D26, C1, nhóm chính sách 02 |
-| BR29 | Không đúng mô tả thì xét theo điều khoản hàng không lỗi (CS-2.3, ca RC09): trong hạn hoàn và còn nguyên seal thì hoàn đủ giá thực trả, quá hạn hoàn thì từ chối, thiếu hộp thì trừ phí thiếu hộp. Tạm thời không trừ phí mở hộp. Giao sai xét cùng hàng lỗi: trong hạn hoàn thì hoàn đủ hoặc đổi, hết hạn hoàn thì xét đổi, hết hạn đổi thì xét bảo hành, hết bảo hành thì báo giá sửa | D08, D11a, D11b |
+| BR29 | Không đúng mô tả thì xét theo điều khoản hàng không lỗi (CS-2.3, ca RC09): trong hạn hoàn và còn nguyên seal thì hoàn đủ giá thực trả, quá hạn hoàn thì từ chối, thiếu hộp thì trừ phí thiếu hộp. Đã mở hộp vẫn hoàn nhưng không trừ phí mở hộp, vì phí này chỉ áp dụng khi khách đổi ý. Tai nghe in-ear và thiết bị đeo đã mở hộp thì theo BR20. Giao sai xét cùng hàng lỗi: trong hạn hoàn thì hoàn đủ hoặc đổi, hết hạn hoàn thì xét đổi, hết hạn đổi thì xét bảo hành, hết bảo hành thì báo giá sửa | D08, D11a, D11b |
 | BR30 | Một Ticket gồm các dòng hàng khách chọn trong một lần yêu cầu trên cùng một đơn, mỗi dòng bán xuất hiện tối đa một lần. Lần sau trả tiếp thì lập Ticket mới, số lượng và tiền vẫn cộng dồn theo dòng bán gốc. Số lượng, lý do, kết quả kiểm và số tiền ghi riêng từng dòng. Trạng thái, xác nhận, duyệt, chi và hủy áp dụng cho cả Ticket. Một dòng chưa kiểm xong hoặc cần đối chiếu thì cả Ticket dừng. Dòng không đủ điều kiện được trả lại cho khách, các dòng khác tiếp tục, trừ khi ưu đãi buộc trả cả nhóm | D04, D21a |
 
 ### Tham số của hai bộ chính sách mẫu
@@ -231,7 +231,7 @@ Bản SRS trước cho tự duyệt hồ sơ dưới 500.000đ và quy định c
 
 ## 8. Tiêu chí nghiệm thu
 
-Dùng kịch bản demo chính và 22 ca nghiệm thu P0-01 đến P0-18, P1-01 đến P1-04. Phần hủy, giữ chi và phân quyền kiểm thêm bằng 28 ca K01–K28 trong [PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15). Danh sách ca và cách kiểm thử xem ở [Nghiệm thu và demo](../testing/test-strategy.md).
+Dùng kịch bản demo chính và 22 ca nghiệm thu P0-01 đến P0-18, P1-01 đến P1-04. Phần hủy, giữ chi và phân quyền kiểm thêm bằng 28 ca K01–K28 trong [Kiểm tra chính sách theo vai trò](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/policy-scenarios.md). Danh sách ca và cách kiểm thử xem ở [Nghiệm thu và demo](../testing/test-strategy.md).
 
 ## 9. Scope List
 
@@ -321,21 +321,16 @@ Ba tính năng xếp **Mở rộng** dù Odoo có sẵn khung giao diện, vì d
 
 ## 10. Điểm cần cập nhật ở code và tài liệu khác
 
-So với code trên nhánh `staging` ngày 27/12/2026, sau khi gộp [PR #19](https://github.com/thanhhau15112000-dev/impossible/pull/19), [#30](https://github.com/thanhhau15112000-dev/impossible/pull/30), [#31](https://github.com/thanhhau15112000-dev/impossible/pull/31) và [#38](https://github.com/thanhhau15112000-dev/impossible/pull/38), và tài liệu ở [PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15). SRS theo quy trình trên `staging`, chính sách và ca mẫu của Quỳnh. Bảng này ghi phần code chưa có hoặc chưa khớp.
+Bảng này so SRS với code và tài liệu trên nhánh `staging` ngày 28/12/2026, ghi phần chưa có hoặc chưa khớp.
 
 | Điểm | Hiện tại | Theo SRS | Nơi cập nhật |
 |---|---|---|---|
 | Thời điểm giữ số lượng | Phép tính số còn được trả đã trừ cả Ticket ở Đã xác minh | Chỉ giữ từ Chờ nhận hàng trả (FR17) | Phần giữ số lượng ITCP-94 |
 | Khách gửi trên portal | Ticket dừng ở Đã xác minh. Máy chủ chưa nhận ra yêu cầu gửi trùng, nên gửi lại khi còn số lượng sẽ tạo thêm Ticket | Sang Chờ nhận hàng trả và giữ hàng ngay (FR17), gửi trùng chỉ tạo một Ticket (FR1) | Phần gửi yêu cầu ITCP-91 |
 | Kho nhận thiếu | Màn hình nhận hàng bắt nhận đủ số lượng từng sản phẩm, chưa có thao tác tách | Tách Ticket rồi tính lại (FR6), giữ nguyên công thức | Phần nhận hàng ITCP-95 |
-| Serial thực nhận không khớp | Màn hình nhận hàng chặn, Ticket dừng ở Chờ nhận hàng trả và chưa có bước chuyển Quản lý | Dừng tính tiền và chuyển Quản lý nghiệp vụ xác minh (BR20, CS-3.4) | Phần nhận hàng ITCP-95 |
+| Serial thực nhận không khớp | Màn hình nhận hàng chặn, Ticket dừng ở Chờ nhận hàng trả và chưa có bước chuyển Quản lý | Dừng tính tiền và chuyển Quản lý nghiệp vụ xác minh (BR20, CS-3.4) | [PR #40](https://github.com/thanhhau15112000-dev/impossible/pull/40) |
 | Dấu đã từ chối | Có dấu khi khách không nhận phương án hoặc kết quả xét là từ chối. Chưa có dấu khi người duyệt từ chối ở bước Chờ phê duyệt | Có dấu và chặn duyệt lại (FR7) | Phần duyệt ITCP-212 |
-| Bồi thường thêm | Chưa có trên `staging`. [PR #16](https://github.com/thanhhau15112000-dev/impossible/pull/16) đang chờ review, chỉ cho nhập với Ticket một dòng hàng | Áp dụng cả Ticket nhiều dòng hàng (FR22, BR30), cần chốt cách phân bổ | Phần bồi thường ITCP-172 |
 | Khách không có tài khoản | Có mã qua email để xác minh chủ đơn, nhưng xác nhận phương án vẫn phải đăng nhập portal | Liên kết hoặc mã qua email, tại quầy đối chiếu hóa đơn, mất kênh thì Quản lý đối chiếu (BR28) | Phần xác nhận ITCP-96 |
 | Hủy vì quá hạn bàn giao | Ticket chưa lưu hạn bàn giao nên chưa phân biệt được Ticket quá hạn, nhân viên tiếp nhận vẫn hủy được | Quá hạn thì chỉ Quản lý nghiệp vụ gia hạn hoặc hủy (BR19) | Phần hủy và đóng ITCP-209 |
-
-Ba điểm SRS đang ghi tạm, cần Quỳnh xác nhận:
-
-- **Hủy một phần:** SRS ghi hủy cho cả Ticket theo quy trình nghiệp vụ trên `staging`. Mục 1 của `refund-policies.md` ở PR #15 còn ghi mỗi dòng có hồ sơ riêng, nên cần sửa theo Ticket nhiều dòng hàng.
-- **Không đúng mô tả, đã mở hộp:** SRS không trừ phí mở hộp. Quy trình nghiệp vụ chỉ xét nguyên seal khi khách đổi ý và code trên `staging` cũng không trừ, nhưng ca RC09 mới có trường hợp còn nguyên seal.
-- **Giao sai sau hạn hoàn:** SRS xét đổi rồi bảo hành, theo code trên `staging`. Bảng voucher trong quy trình nghiệp vụ cũng xét đổi trả, bảo hành khi lỗi do cửa hàng, nhưng CS-2.2 và CS-2.4 chỉ ghi lỗi nhà sản xuất nên cần bổ sung điều khoản.
+| Hủy một phần | Mục 1 của `refund-policies.md` còn ghi mỗi dòng có hồ sơ riêng | Hủy áp dụng cho cả Ticket (FR20, BR30) | [refund-policies.md](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/refund-policies.md) |
+| Giao sai sau hạn hoàn | CS-2.2 và CS-2.4 chỉ nêu lỗi nhà sản xuất, code đã xét cả giao sai | Xét đổi rồi bảo hành như hàng lỗi (BR29) | [Dữ liệu chính sách mẫu](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/sample-policies.json) |
