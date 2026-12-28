@@ -16,8 +16,8 @@ Sprint 1 đã kết thúc ngày 27/12/2026, dự án đang ở Sprint 2 (đến 
 | Luồng trả hàng chạy thử từ portal đến đóng Ticket, addon `itc_return_demo` | Đã có ([#35](https://github.com/thanhhau15112000-dev/impossible/pull/35), [#37](https://github.com/thanhhau15112000-dev/impossible/pull/37), [#38](https://github.com/thanhhau15112000-dev/impossible/pull/38)) |
 | Chính sách, điều kiện và tiền hoàn | Đã có ([#35](https://github.com/thanhhau15112000-dev/impossible/pull/35), [#16](https://github.com/thanhhau15112000-dev/impossible/pull/16)) |
 | Voucher, trả hàng theo nhóm, điều kiện theo nhóm hàng và tình trạng sản phẩm | Đã có ([#44](https://github.com/thanhhau15112000-dev/impossible/pull/44), [#39](https://github.com/thanhhau15112000-dev/impossible/pull/39)) |
-| Agent, hoàn thiện portal gửi yêu cầu và phê duyệt | Sprint 2 |
-| Chi mô phỏng, đối soát, GHN | Sprint 3 |
+| Agent, hoàn thiện portal gửi yêu cầu và phê duyệt | Chưa có agent. Portal gửi yêu cầu và phê duyệt đã có bản chạy thử trong `itc_return_demo`, hoàn thiện ở Sprint 2 |
+| Chi mô phỏng, đối soát, GHN | Đã có bản chạy thử, vận đơn GHN chạy mô phỏng hoặc Sandbox, hoàn thiện ở Sprint 3 |
 
 **Đọc trước · [Impossible vận hành như thế nào?](docs/overview.md)** Theo dõi một yêu cầu trả chuột từ website GocSetUp đến khi kế toán xác nhận chi 400.000đ.
 
