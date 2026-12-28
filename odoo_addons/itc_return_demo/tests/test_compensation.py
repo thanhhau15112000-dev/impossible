@@ -39,7 +39,7 @@ class TestCompensation(TransactionCase):
         )
         cls.startClassPatcher(patch.object(settlement, "DEMO_DATABASE", cls.env.cr.dbname))
 
-    def _ticket(self, name, product, extra, opened=False):
+    def _ticket(self, name, product, extra, opened=False, *, approve=True):
         order = self.env.ref("gocsetup_demo.order_" + name.lower())
         sales = order._name == "sale.order"
         source = (order.order_line if sales else order.lines).filtered(
@@ -78,7 +78,8 @@ class TestCompensation(TransactionCase):
         case._transition_state("received", "inspected")
         if extra:
             case.with_user(self.staff).write({"extra_refund": extra, "extra_refund_reason": "Giao trễ"})
-        self._approve(case)
+        if approve:
+            self._approve(case)
         return case
 
     def _approve(self, case):
@@ -188,3 +189,125 @@ class TestCompensation(TransactionCase):
         self.assertEqual(case.compensation_payment_id, payment)
         with self.assertRaises(UserError):
             staff.action_correct_compensation()
+
+    def _voucher(self, name, threshold, prices, *, combo=False):
+        order = self.env.ref("gocsetup_demo.order_" + name.lower())
+        lines = order.order_line if order._name == "sale.order" else order.lines
+        order.refund_vouchers = {"D9": {
+            "threshold": threshold, "combo": combo,
+            "lines": {str(x.id): prices[x.product_id.default_code] for x in lines},
+        }}
+        return order
+
+    def _sales_voucher(self, **kwargs):
+        return self._voucher("SO091", 1000000, {
+            "GS-01": [784000, 749500], "GS-09": [890000, 850500],
+        }, **kwargs)
+
+    def test_voucher_sales_two_returns(self):
+        self._sales_voucher()
+        self._pay(self._ticket("SO091", "GS-09", 0), 816000, 0)
+        self._pay(self._ticket("SO091", "GS-01", 0), 784000, 0)
+
+    def test_voucher_pos_two_returns(self):
+        order = self._voucher("POS028", 800000, {
+            "GS-20": [429000, 423000], "GS-05": [499000, 459500],
+        })
+        self._pay(self._ticket("POS028", "GS-20", 0), 383500, 0)
+        self._pay(self._ticket("POS028", "GS-05", 0), 499000, 0)
+        snap = read_order_snapshot(self.env["refund.order.source"]._session(), "pos", order.id)
+        self.assertEqual(snap.already_refunded_amount, 882500)
+
+    def test_voucher_combo_blocks_partial(self):
+        self._sales_voucher(combo=True)
+        case = self._ticket("SO091", "GS-09", 0, approve=False)
+        case.with_user(self.staff).action_flow()
+        self.assertEqual(case.state, "inspected")
+        self.assertIn("Cần trả thêm", case.assessment_details)
+        self.assertEqual(case.current_assessment_id.route, "blocked")
+        self.assertIn("Chưa được hoàn riêng", case._next_hint())
+        self.assertFalse(case.current_assessment_id.evidence["settlement"]["total"])
+
+    def test_voucher_stale_payment(self):
+        order = self._sales_voucher()
+        case = self._ticket("SO091", "GS-09", 0)
+        order.refund_vouchers = {}
+        with self.assertRaisesRegex(UserError, "voucher"):
+            case.with_user(self.cashier).action_demo_pay()
+        self.assertFalse(case.credit_id)
+
+    def test_voucher_two_open_tickets(self):
+        self._sales_voucher()
+        first = self._ticket("SO091", "GS-09", 0, approve=False)
+        second = self._ticket("SO091", "GS-01", 0, approve=False)
+        with self.assertRaisesRegex(UserError, "Ticket trước"), self.env.cr.savepoint():
+            second.with_user(self.staff).action_flow()
+        self._approve(first)
+        self._pay(first, 816000, 0)
+        self._approve(second)
+        self._pay(second, 784000, 0)
+
+    def test_voucher_threshold_kept(self):
+        self._voucher("SO091", 784000, {
+            "GS-01": [784000, 749500], "GS-09": [890000, 850500],
+        })
+        self._pay(self._ticket("SO091", "GS-09", 0), 850500, 0)
+
+    def test_voucher_wrong_price(self):
+        self._voucher("SO091", 1000000, {
+            "GS-01": [784000, 749501], "GS-09": [890000, 850500],
+        })
+        case = self._ticket("SO091", "GS-09", 0, approve=False)
+        with self.assertRaisesRegex(UserError, "Giá thực trả"):
+            case.with_user(self.staff).action_flow()
+        self.assertFalse(case.current_assessment_id)
+
+    def test_voucher_combo_complete(self):
+        order = self._sales_voucher(combo=True)
+        anchor = max(order.picking_ids.filtered(
+            lambda p: p.state == "done" and p.picking_type_code == "outgoing"
+        ).mapped("date_done"))
+        case = self.env["refund.case"].create({
+            "requested_at": anchor + timedelta(days=1),
+            "line_ids": [(0, 0, {"sale_line_id": source.id, "requested_qty": 1,
+                                 "reason_code": "damaged"}) for source in order.order_line],
+        })
+        case._mark_order_verified(order, case.requested_at)
+        for line in case.line_ids:
+            if line.sale_line_id.product_id.tracking == "serial":
+                line.reserved_serials = case._available_lots(line)[:1].name
+        case._transition_state("verified", "waiting_return")
+        case._validate_receipt()
+        for line in case.line_ids:
+            line.write({"received_qty": 1, "return_move_id": case._receipt_move(line).id})
+        case._transition_state("waiting_return", "received")
+        case.line_ids.write({
+            "inspection_state": "inspected", "eligible_qty": 1, "return_seal": "intact",
+            "condition_code": "loi_nsx", "inspected_at": case.requested_at,
+            "inspected_by_id": self.env.uid,
+        })
+        case._transition_state("received", "inspected")
+        self._approve(case)
+        self._pay(case, 1600000, 0)
+
+    def test_voucher_stale_approval(self):
+        order = self._sales_voucher()
+        case = self._ticket("SO091", "GS-09", 0, approve=False)
+        case.with_user(self.staff).action_flow()
+        case._confirm_customer(case.current_assessment_id.id)
+        order.refund_vouchers = {}
+        with self.assertRaisesRegex(UserError, "voucher"):
+            case.with_user(self.manager).action_demo_approve()
+        self.assertFalse(case.approved_assessment_id)
+
+    def test_voucher_recovery_exceeds_refund(self):
+        # Deliberately extreme discount on the kept item. No zero-value payout.
+        self._voucher("POS028", 1100000, {
+            "GS-20": [429000, 423000], "GS-05": [900000, 459500],
+        })
+        case = self._ticket("POS028", "GS-20", 0, approve=False)
+        case.with_user(self.staff).action_flow()
+        self.assertEqual(case.state, "inspected")
+        self.assertEqual(case.current_assessment_id.route, "blocked")
+        self.assertFalse(case.current_assessment_id.evidence["settlement"]["total"])
+        self.assertFalse(case.pos_refund_id)

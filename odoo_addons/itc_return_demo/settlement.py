@@ -229,6 +229,7 @@ class Settlement(models.Model):
 
     def _confirm_customer(self, assessment_id):
         row = self._demo_lock("waiting_confirm")
+        self._verify_vouchers()
         if row.id != assessment_id or "bank_transfer" not in row.evidence["settlement"]["methods"]:
             raise UserError("Phương án đã thay đổi. Vui lòng kiểm tra lại.")
         self.write({"demo_confirmed_id": row.id, "customer_choice": "accept"})
@@ -267,14 +268,17 @@ class Settlement(models.Model):
                 or snap.already_refunded_amount is None or snap.pending_refund_amount != 0
                 or snap.total_collected_amount - snap.already_refunded_amount < amount):
             raise UserError("Cần đối chiếu số dư đơn.")
+        self._verify_vouchers(snap)
         amounts = {x.id: v for x, v in self._allocations(amount)}
         for x in self.line_ids:
             source = x.sale_line_id or x.pos_line_id
             item = next((i for i in snap.lines if i.line_ref.line_id == source.id), None)
             if not item or item.held_qty < x.requested_qty:
                 raise UserError("Số lượng giữ không khớp.")
+            promo = self._line_evidence(x).get("promotion") or {}
+            released = max(0, -(promo.get("adjustment") or 0))
             if x.id in amounts and (item.net_paid_amount is None or
-                    item.net_paid_amount - sum(h.refund_amount for h in snap.refund_history
+                    item.net_paid_amount + released - sum(h.refund_amount for h in snap.refund_history
                                                if h.line_ref == item.line_ref) < amounts[x.id]):
                 raise UserError("Cần đối chiếu số dư dòng bán.")
         if not amount and snap.total_collected_amount != 0:
