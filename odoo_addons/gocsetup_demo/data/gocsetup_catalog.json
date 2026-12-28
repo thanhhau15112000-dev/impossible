@@ -1,0 +1,327 @@
+{
+  "source": "thanhhau15112000-dev/GocSetUp src/server/data/db.json",
+  "categories": [
+    {
+      "id": "cat-keyboard",
+      "name": "Bàn phím",
+      "image_file": "keyboard.webp"
+    },
+    {
+      "id": "cat-mouse",
+      "name": "Chuột",
+      "image_file": "mouse.jpg"
+    },
+    {
+      "id": "cat-gaming-mousepad",
+      "name": "Lót chuột gaming",
+      "image_file": "mousepad.png"
+    },
+    {
+      "id": "cat-desk-mat",
+      "name": "Tấm lót bàn",
+      "image_file": "desk-mat.png"
+    },
+    {
+      "id": "cat-monitor-riser",
+      "name": "Kệ nâng màn hình",
+      "image_file": "monitor-riser.jpg"
+    },
+    {
+      "id": "cat-monitor-arm",
+      "name": "Arm màn hình",
+      "image_file": "monitor-arm.png"
+    },
+    {
+      "id": "cat-desk-lamp",
+      "name": "Đèn bàn",
+      "image_file": "desk-lamp.jpg"
+    },
+    {
+      "id": "cat-standing-desk",
+      "name": "Bàn nâng hạ",
+      "image_file": "standing-desk.jpg"
+    },
+    {
+      "id": "cat-ergonomic-chair",
+      "name": "Ghế công thái học",
+      "image_file": "chair.jpg"
+    },
+    {
+      "id": "cat-wrist-rest",
+      "name": "Tựa tay bàn phím",
+      "image_file": "wrist-rest.jpg"
+    },
+    {
+      "id": "cat-headphone-stand",
+      "name": "Giá treo tai nghe",
+      "image_file": "headphone-stand.png"
+    },
+    {
+      "id": "cat-headphones",
+      "name": "Tai nghe",
+      "image_file": "headphones.png"
+    },
+    {
+      "id": "cat-webcam",
+      "name": "Webcam",
+      "image_file": "webcam.png"
+    },
+    {
+      "id": "cat-laptop-stand",
+      "name": "Giá treo laptop",
+      "image_file": "laptop-stand.png"
+    },
+    {
+      "id": "cat-cable-management",
+      "name": "Máng quản lý dây",
+      "image_file": "cable-tray.png"
+    },
+    {
+      "id": "cat-storage-tray",
+      "name": "Khay để đồ",
+      "image_file": "storage-tray.png"
+    },
+    {
+      "id": "cat-cup-holder",
+      "name": "Kẹp cốc bàn",
+      "image_file": "cup-holder.png"
+    },
+    {
+      "id": "cat-footrest",
+      "name": "Gác chân",
+      "image_file": "footrest.png"
+    },
+    {
+      "id": "cat-tumbler",
+      "name": "Bình giữ nhiệt",
+      "image_file": "tumbler.png"
+    },
+    {
+      "id": "cat-magnetic-cable-holder",
+      "name": "Kẹp dây từ tính",
+      "image_file": "cable-holder.jpg"
+    }
+  ],
+  "products": [
+    {
+      "id": "prod-silentkey-ts01",
+      "slug": "silentkey-wireless-ts01",
+      "name": "SilentKey Wireless TS01",
+      "category_id": "cat-keyboard",
+      "price_vnd": 784000,
+      "stock": 2,
+      "description": "Bàn phím không dây gọn cho góc làm việc tập trung. Thiết kế nhỏ giúp dành thêm chỗ cho chuột và các vật dụng cần đặt gần tay, phù hợp bàn làm việc ưu tiên bề mặt thoáng.",
+      "highlights": [],
+      "image_file": "keyboard.webp"
+    },
+    {
+      "id": "prod-wallhack-sp005",
+      "slug": "black-glass-mousepad",
+      "name": "Black Glass Mousepad",
+      "category_id": "cat-gaming-mousepad",
+      "price_vnd": 5317000,
+      "stock": 4,
+      "description": "Bề mặt kính tạo vùng thao tác chuột riêng trên bàn. Tấm lót phù hợp với góc setup muốn phân định khu vực điều khiển và tạo một bề mặt riêng cho chuột.",
+      "highlights": [],
+      "image_file": "mousepad.png"
+    },
+    {
+      "id": "prod-headphone-stand-hs01",
+      "slug": "headphone-stand-hs01",
+      "name": "Headphone Stand HS01",
+      "category_id": "cat-headphone-stand",
+      "price_vnd": 439000,
+      "stock": 8,
+      "description": "Giá đặt tai nghe trên mặt bàn hoặc cạnh bàn để tai nghe có vị trí cất riêng sau khi sử dụng. Cách bố trí này giúp giữ khu vực làm việc gọn và thuận tiện lấy lại khi cần.",
+      "highlights": [],
+      "image_file": "headphone-stand.png"
+    },
+    {
+      "id": "prod-brio-500",
+      "slug": "brio-500",
+      "name": "Brio 500",
+      "category_id": "cat-webcam",
+      "price_vnd": 2784000,
+      "stock": 6,
+      "description": "Webcam tham khảo cho góc làm việc có họp trực tuyến. Bố trí một vị trí cố định cho webcam giúp khu vực họp sẵn sàng sử dụng mà không phải dọn lại bàn mỗi lần bắt đầu cuộc gọi.",
+      "highlights": [],
+      "image_file": "webcam.png"
+    },
+    {
+      "id": "prod-cm03",
+      "slug": "cable-management-tray-cm03",
+      "name": "Cable Management Tray CM03",
+      "category_id": "cat-cable-management",
+      "price_vnd": 499000,
+      "stock": 10,
+      "description": "Máng đặt dưới mặt bàn để gom dây cáp và bộ nguồn khỏi khu vực thao tác. Giải pháp này giữ dây gọn bên dưới, giúp mặt bàn dễ sắp xếp và vệ sinh hơn.",
+      "highlights": [],
+      "image_file": "cable-tray.png"
+    },
+    {
+      "id": "prod-orbitkey-desk-mat-large",
+      "slug": "desk-mat-black-large",
+      "name": "Desk Mat - Black / Large",
+      "category_id": "cat-desk-mat",
+      "price_vnd": 2537000,
+      "stock": 3,
+      "description": "Tấm lót cỡ lớn tạo một vùng làm việc liền mạch trên mặt bàn. Có thể dùng để phân định khu vực đặt bàn phím, chuột và các vật dụng thường dùng trong ngày.",
+      "highlights": [],
+      "image_file": "desk-mat.png"
+    },
+    {
+      "id": "prod-zone-vibe-100",
+      "slug": "zone-vibe-100",
+      "name": "Zone Vibe 100",
+      "category_id": "cat-headphones",
+      "price_vnd": 2439000,
+      "stock": 11,
+      "description": "Tai nghe tham khảo cho cả công việc và giải trí. Có thể đặt trong góc làm việc để chuyển đổi giữa các cuộc họp và thời gian nghe nội dung cá nhân.",
+      "highlights": [],
+      "image_file": "headphones.png"
+    },
+    {
+      "id": "prod-heat-lock-tc01",
+      "slug": "heat-lock-tumbler-tc01",
+      "name": "Heat Lock Tumbler TC01",
+      "category_id": "cat-tumbler",
+      "price_vnd": 269000,
+      "stock": 9,
+      "description": "Bình cá nhân để cạnh khu vực làm việc, giúp đồ uống luôn ở gần trong ngày. Vị trí đặt bình riêng cũng giúp hạn chế để chai lọ rải rác trên mặt bàn.",
+      "highlights": [],
+      "image_file": "tumbler.png"
+    },
+    {
+      "id": "prod-hyperwork-macro",
+      "slug": "hyperwork-macro-wireless-mouse",
+      "name": "HyperWork Macro Wireless Mouse",
+      "category_id": "cat-mouse",
+      "price_vnd": 890000,
+      "stock": 14,
+      "description": "Chuột không dây công thái học, trọng lượng nhẹ cho công việc và các tác vụ hằng ngày. Thiết kế hướng đến thao tác thường xuyên tại bàn, đồng thời giảm bớt dây nối trên bề mặt làm việc.",
+      "highlights": [],
+      "image_file": "mouse.jpg"
+    },
+    {
+      "id": "prod-hyperwork-ds02",
+      "slug": "hyperwork-monitor-riser-ds02",
+      "name": "HyperWork DS02 Monitor Riser",
+      "category_id": "cat-monitor-riser",
+      "price_vnd": 850000,
+      "stock": 7,
+      "description": "Kệ nâng màn hình kết hợp kim loại và gỗ, giúp đưa màn hình lên khỏi mặt bàn và tạo khoảng trống phía dưới để sắp xếp vật dụng. Phù hợp góc làm việc cần phân tầng khu vực hiển thị và lưu trữ.",
+      "highlights": [],
+      "image_file": "monitor-riser.jpg"
+    },
+    {
+      "id": "prod-hyperwork-t9-pro-iii",
+      "slug": "hyperwork-t9-pro-iii-monitor-arm",
+      "name": "HyperWork T9 Pro III Monitor Arm",
+      "category_id": "cat-monitor-arm",
+      "price_vnd": 1190000,
+      "stock": 9,
+      "description": "Arm đơn cho một màn hình, sử dụng trợ lực lò xo cơ khí để hỗ trợ điều chỉnh vị trí. Thiết kế dạng arm giúp giải phóng phần chân đế khỏi mặt bàn và linh hoạt bố trí màn hình.",
+      "highlights": [],
+      "image_file": "monitor-arm.png"
+    },
+    {
+      "id": "prod-hyperwork-nova-dl02",
+      "slug": "hyperwork-nova-desk-lamp-dl02",
+      "name": "HyperWork Nova Desk Lamp DL02",
+      "category_id": "cat-desk-lamp",
+      "price_vnd": 990000,
+      "stock": 11,
+      "description": "Đèn kẹp bàn có góc chiếu rộng và điều khiển cảm ứng đa mức sáng. Kiểu kẹp giúp bố trí đèn ở cạnh bàn, dành lại diện tích cho các vật dụng làm việc.",
+      "highlights": [],
+      "image_file": "desk-lamp.jpg"
+    },
+    {
+      "id": "prod-hyperwork-active-dp03",
+      "slug": "hyperwork-active-standing-desk-dp03",
+      "name": "HyperWork Active Standing Desk DP03",
+      "category_id": "cat-standing-desk",
+      "price_vnd": 5490000,
+      "stock": 3,
+      "description": "Bàn nâng hạ sử dụng hai motor, chuyển động êm và có bộ nhớ vị trí. Người dùng có thể lưu các mức chiều cao quen thuộc để đổi tư thế làm việc thuận tiện hơn.",
+      "highlights": [],
+      "image_file": "standing-desk.jpg"
+    },
+    {
+      "id": "prod-hyperwork-airy-pro-oc04",
+      "slug": "hyperwork-airy-pro-ergonomic-chair-oc04",
+      "name": "HyperWork Airy Pro Ergonomic Chair OC04",
+      "category_id": "cat-ergonomic-chair",
+      "price_vnd": 3890000,
+      "stock": 6,
+      "description": "Ghế lưới công thái học với tựa lưng thích ứng và đệm đỡ thắt lưng đa điểm. Cấu trúc hỗ trợ bố trí chỗ ngồi làm việc lâu dài và tạo điểm tựa cho vùng lưng.",
+      "highlights": [],
+      "image_file": "chair.jpg"
+    },
+    {
+      "id": "prod-hyperwork-walnut-wr01",
+      "slug": "hyperwork-walnut-keyboard-wrist-rest-wr01",
+      "name": "HyperWork Walnut Keyboard Wrist Rest WR01",
+      "category_id": "cat-wrist-rest",
+      "price_vnd": 320000,
+      "stock": 20,
+      "description": "Kê tay bằng gỗ óc chó tự nhiên, bề mặt được gia công vát góc. Sản phẩm đặt trước bàn phím để tạo điểm tựa cho cổ tay trong các phiên gõ phím kéo dài.",
+      "highlights": [],
+      "image_file": "wrist-rest.jpg"
+    },
+    {
+      "id": "prod-hyperwork-lt03",
+      "slug": "hyperwork-laptop-stand-lt03",
+      "name": "HyperWork Laptop Stand LT03",
+      "category_id": "cat-laptop-stand",
+      "price_vnd": 350000,
+      "stock": 13,
+      "description": "Khay đỡ laptop dùng ngàm VESA để gắn trực tiếp lên arm màn hình tương thích. Cách lắp này đưa laptop khỏi mặt bàn và gom thiết bị vào cùng một khu vực hiển thị.",
+      "highlights": [],
+      "image_file": "laptop-stand.png"
+    },
+    {
+      "id": "prod-hyperwork-storage-tray-at01",
+      "slug": "hyperwork-storage-tray-at01",
+      "name": "HyperWork Storage Tray AT01",
+      "category_id": "cat-storage-tray",
+      "price_vnd": 280000,
+      "stock": 18,
+      "description": "Khay có các ngăn để gom phụ kiện và vật dụng nhỏ trên bàn làm việc. Sắp xếp đồ theo từng ngăn giúp dễ tìm lại và giữ khu vực thao tác ngăn nắp.",
+      "highlights": [],
+      "image_file": "storage-tray.png"
+    },
+    {
+      "id": "prod-hyperwork-cup-holder-ch01",
+      "slug": "hyperwork-desk-cup-holder-ch01",
+      "name": "HyperWork Desk Cup Holder CH01",
+      "category_id": "cat-cup-holder",
+      "price_vnd": 290000,
+      "stock": 21,
+      "description": "Giá kẹp ly gắn cạnh bàn, có thêm móc treo tai nghe. Bố trí ly ở bên cạnh thay vì giữa mặt bàn giúp dành chỗ cho thiết bị và giảm nguy cơ đổ nước lên đồ điện tử.",
+      "highlights": [],
+      "image_file": "cup-holder.png"
+    },
+    {
+      "id": "prod-hyperwork-footrest-fr01",
+      "slug": "hyperwork-ergonomic-footrest-fr01",
+      "name": "HyperWork Ergonomic Footrest FR01",
+      "category_id": "cat-footrest",
+      "price_vnd": 590000,
+      "stock": 8,
+      "description": "Kệ để chân công thái học có thể điều chỉnh góc nghiêng. Sản phẩm tạo điểm tựa cho bàn chân khi ngồi làm việc và giúp người dùng thay đổi tư thế chân trong ngày.",
+      "highlights": [],
+      "image_file": "footrest.png"
+    },
+    {
+      "id": "prod-orbitkey-magnetic-cable-holder",
+      "slug": "orbitkey-magnetic-cable-holder",
+      "name": "Orbitkey Magnetic Cable Holder",
+      "category_id": "cat-magnetic-cable-holder",
+      "price_vnd": 429000,
+      "stock": 12,
+      "description": "Kẹp dây nam châm giữ đầu cáp ở vị trí dễ lấy trên bàn hoặc mép tấm lót tương thích. Thiết kế giúp đầu dây không trượt khỏi khu vực thao tác sau khi rút thiết bị.",
+      "highlights": [],
+      "image_file": "cable-holder.jpg"
+    }
+  ]
+}

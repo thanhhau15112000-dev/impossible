@@ -1,7 +1,7 @@
 """Kiểm bản tham chiếu tools/refund_rules.py khớp CSV mong đợi.
 
 Khi viết code module thật, copy test này và thay `R.quyet_dinh` bằng hàm của module.
-Chạy: uv run pytest tests/test_refund_rules_ref.py -q
+Chạy: uv run pytest tools/test_refund_rules_ref.py -q
 """
 import csv
 import sys

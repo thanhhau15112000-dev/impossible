@@ -2,7 +2,7 @@
 
 **Retail Refund Agent** là đề tài xây dựng module Odoo 19 Community có chatbot AI hỗ trợ nhân viên xử lý đổi trả và hoàn tiền cho đơn online và đơn tại quầy.
 
-Sprint 1 đã kết thúc ngày 27/12/2026, dự án đang ở Sprint 2 (đến 10/01/2027). Code được gộp vào nhánh `staging`, nhánh `main` giữ tài liệu yêu cầu, kế hoạch và báo cáo tiến độ.
+Sprint 1 đã kết thúc ngày 27/12/2026, dự án đang ở Sprint 2 (đến 10/01/2027). Nhánh `staging` là nơi gộp code, nhánh `main` giữ bản phát hành cùng tài liệu yêu cầu, kế hoạch và báo cáo tiến độ.
 
 ![status: in development](https://img.shields.io/badge/status-in%20development-2f81f7?style=flat&labelColor=21262d)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-30363d?style=flat&logo=python&logoColor=white&labelColor=21262d)
@@ -11,14 +11,15 @@ Sprint 1 đã kết thúc ngày 27/12/2026, dự án đang ở Sprint 2 (đến 
 
 | Phần (tính đến 28/12/2026) | Tình trạng |
 |---|---|
-| Khung addon `refund_agent`, các nhóm quyền, cửa hàng mẫu `gocsetup_demo` với 300 đơn, model Ticket và lịch sử | Đã gộp vào `staging` ([#13](https://github.com/thanhhau15112000-dev/impossible/pull/13), [#14](https://github.com/thanhhau15112000-dev/impossible/pull/14), [#17](https://github.com/thanhhau15112000-dev/impossible/pull/17), [#18](https://github.com/thanhhau15112000-dev/impossible/pull/18)) |
-| Tra cứu và lập Ticket ([#19](https://github.com/thanhhau15112000-dev/impossible/pull/19)), chuyển trạng thái ([#30](https://github.com/thanhhau15112000-dev/impossible/pull/30)), danh sách Ticket ([#31](https://github.com/thanhhau15112000-dev/impossible/pull/31)), đọc giao nhận và thực thu ([#32](https://github.com/thanhhau15112000-dev/impossible/pull/32)) | Đã gộp vào `staging` |
-| Luồng trả hàng chạy thử từ portal đến đóng Ticket, addon `itc_return_demo` | Đã gộp vào `staging` ([#35](https://github.com/thanhhau15112000-dev/impossible/pull/35), [#37](https://github.com/thanhhau15112000-dev/impossible/pull/37), [#38](https://github.com/thanhhau15112000-dev/impossible/pull/38)) |
-| Chính sách, điều kiện, tiền hoàn và bồi thường | Đã gộp vào `staging` ([#15](https://github.com/thanhhau15112000-dev/impossible/pull/15), [#16](https://github.com/thanhhau15112000-dev/impossible/pull/16), [#35](https://github.com/thanhhau15112000-dev/impossible/pull/35)) |
-| Agent, hoàn thiện portal gửi yêu cầu và phê duyệt | Sprint 2 |
-| Chi mô phỏng, đối soát, GHN | Sprint 3 |
+| Khung addon `refund_agent`, các nhóm quyền, cửa hàng mẫu `gocsetup_demo` với 300 đơn, model Ticket và lịch sử | Đã có ([#13](https://github.com/thanhhau15112000-dev/impossible/pull/13), [#14](https://github.com/thanhhau15112000-dev/impossible/pull/14), [#17](https://github.com/thanhhau15112000-dev/impossible/pull/17), [#18](https://github.com/thanhhau15112000-dev/impossible/pull/18)) |
+| Tra cứu và lập Ticket ([#19](https://github.com/thanhhau15112000-dev/impossible/pull/19)), chuyển trạng thái ([#30](https://github.com/thanhhau15112000-dev/impossible/pull/30)), danh sách Ticket ([#31](https://github.com/thanhhau15112000-dev/impossible/pull/31)), đọc giao nhận và thực thu ([#32](https://github.com/thanhhau15112000-dev/impossible/pull/32)) | Đã có |
+| Luồng trả hàng chạy thử từ portal đến đóng Ticket, addon `itc_return_demo` | Đã có ([#35](https://github.com/thanhhau15112000-dev/impossible/pull/35), [#37](https://github.com/thanhhau15112000-dev/impossible/pull/37), [#38](https://github.com/thanhhau15112000-dev/impossible/pull/38)) |
+| Chính sách, điều kiện, tiền hoàn và bồi thường | Đã có ([#15](https://github.com/thanhhau15112000-dev/impossible/pull/15), [#16](https://github.com/thanhhau15112000-dev/impossible/pull/16), [#35](https://github.com/thanhhau15112000-dev/impossible/pull/35)) |
+| Voucher, trả hàng theo nhóm, điều kiện theo nhóm hàng và tình trạng sản phẩm | Đã có ([#44](https://github.com/thanhhau15112000-dev/impossible/pull/44), [#39](https://github.com/thanhhau15112000-dev/impossible/pull/39)) |
+| Agent, hoàn thiện portal gửi yêu cầu và phê duyệt | Chưa có agent. Portal gửi yêu cầu và phê duyệt đã có bản chạy thử trong `itc_return_demo`, hoàn thiện ở Sprint 2 |
+| Chi mô phỏng, đối soát, GHN | Đã có bản chạy thử, vận đơn GHN chạy mô phỏng hoặc Sandbox, hoàn thiện ở Sprint 3 |
 
-Cách chạy Odoo và cài addon xem ở [README nhánh staging](https://github.com/thanhhau15112000-dev/impossible/blob/staging/README.md).
+**Đọc trước · [Impossible vận hành như thế nào?](docs/overview.md)** Theo dõi một yêu cầu trả chuột từ website GocSetUp đến khi kế toán xác nhận chi 400.000đ.
 
 ## Vấn đề và hướng giải quyết
 
@@ -41,9 +42,78 @@ flowchart LR
 6. **Duyệt.** Khách xác nhận phương án, sau đó trưởng ca hoặc quản lý duyệt theo ngưỡng của cửa hàng. Mọi khoản hoàn đều do con người duyệt.
 7. **Thực hiện.** Người có quyền xác nhận một chứng từ chi mô phỏng. Ticket đóng khi hết nghĩa vụ về hàng và tiền.
 
-Chi tiết: [Quy trình nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md).
+Chi tiết: [Quy trình nghiệp vụ](docs/design/business-baseline.md).
 
-Kịch bản chạy thử và các ca nghiệm thu được mô tả trong [Nghiệm thu và demo](docs/testing/test-strategy.md).
+Kịch bản chạy thử và các ca nghiệm thu được mô tả trong [Nghiệm thu và demo](docs/acceptance-and-demo.md). Cách nhóm kiểm thử xem ở [Test strategy](docs/testing/test-strategy.md).
+
+## Chạy Odoo 19 cục bộ
+
+[Hướng dẫn Q02–Q10](docs/refund-implementation.md) mô tả cách thử chính sách và phép tính hoàn tiền, kèm [đối chiếu 40 tình huống](docs/q05-comparison.md).
+
+Cài Docker Desktop hoặc Docker Engine có Compose v2. Mở PowerShell tại thư mục gốc của repo. Nếu đã có `.env`, giữ nguyên tệp và thêm các biến còn thiếu từ [.env.example](.env.example). Mật khẩu mẫu chỉ dùng cho máy cá nhân. Chọn mật khẩu trước khi khởi tạo PostgreSQL vì sửa `.env` sau đó không đổi mật khẩu trong database đã tạo.
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up -d
+docker compose ps
+docker compose logs --tail 50 odoo
+```
+
+Mở [Odoo](http://localhost:8069), tạo database `impossible`, lưu mật khẩu quản lý database và thông tin đăng nhập quản trị viên. Nếu cổng 8069 đã được dùng, đổi `ODOO_PORT` trong `.env`, chạy lại `docker compose up -d` và mở cổng mới.
+
+Vào **Apps**, tìm **Refund Agent** và chọn **Activate**. Nếu chưa thấy addon, bật chế độ nhà phát triển và chọn **Apps → Update Apps List**. Trong **Settings → Users & Companies → Groups**, tìm “Hoàn tiền” để kiểm tra các nhóm theo [D28](docs/design/business-baseline.md#L107). Có thể thêm cùng một nhân viên vào nhiều nhóm. Việc kiểm tra quyền khi thao tác sẽ được triển khai cùng từng chức năng.
+
+### Cập nhật và kiểm thử addon
+
+Odoo đọc trực tiếp mã trong `odoo_addons`. Khi sửa Python, chạy `docker compose restart odoo`. Khi đổi XML hoặc manifest, dừng tiến trình web trước khi nâng cấp. Thay `impossible` nếu đã chọn tên database khác. Chỉ chạy kiểm thử trên database thử nghiệm.
+
+```powershell
+docker compose stop odoo
+docker compose run --rm odoo odoo -d impossible -u refund_agent --stop-after-init
+docker compose run --rm odoo odoo -d impossible_test -i refund_agent --test-tags /refund_agent --stop-after-init
+docker compose up -d
+```
+
+Lần kiểm thử tiếp theo trên `impossible_test`, đổi `-i` thành `-u`. Xem dòng tổng kết test trong log để kiểm tra số ca đã chạy và số lỗi.
+
+Chạy `docker compose down` để dừng và giữ dữ liệu. Chạy lại bằng `docker compose up -d`. **Chỉ dùng `docker compose down -v` khi muốn xóa toàn bộ database và tệp Odoo trong các volume của môi trường này.**
+
+**Tra cứu theo vai trò.** Xem [20 nhóm chính sách, xử lý yêu cầu hủy và 8 quyết định dùng cho demo](docs/design/refund-policies.md) cùng [demo khách xin hủy khi kế toán chuẩn bị chi và 28 ca kiểm tra](docs/policy-scenarios.md). Xem [quy trình ba vai trò và bảng bàn giao Jira](docs/design/business-handoff.md). Đây là đặc tả, chưa xác minh trên Odoo.
+
+## Demo tích hợp
+
+Dự kiến cài `gocsetup_demo` để dựng cửa hàng mẫu trên Odoo, sau đó cài `refund_agent` để thêm chức năng trả hàng. Module hoàn tiền phải chạy được cả trên Odoo chưa cài cửa hàng mẫu. Xem [ranh giới hai addon](docs/design/architecture.md#hai-addon) và [ca kiểm tra tích hợp](docs/acceptance-and-demo.md#kiểm-tra-hai-addon).
+
+## Đặc tả đang áp dụng
+
+| Phần | Đọc khi cần |
+| --- | --- |
+| [01 · Định hướng và phạm vi](docs/design/design-direction.md) | Chọn việc bắt buộc, giới hạn công sức và phần để sau |
+| [02 · Quy trình nghiệp vụ](docs/design/business-baseline.md) | Theo một Ticket từ lúc khách hỏi đến khi đóng |
+| [03 · Kiến trúc](docs/design/architecture.md) | Hiểu luồng dữ liệu, quyền và tích hợp |
+| [04 · Mô hình dữ liệu](docs/design/data-model.md) | Xác định nguồn dữ liệu, quan hệ và ràng buộc |
+| [05 · Agent và công cụ](docs/integration.md) | Biết agent được đọc, tính và ghi gì |
+| [06 · Nghiệm thu và demo](docs/acceptance-and-demo.md) | Chọn kịch bản, kết quả mong đợi và bằng chứng |
+
+## Chạy khung ứng dụng
+
+Cài `uv` và Python 3.12, sau đó chạy từ thư mục gốc của repo.
+
+```sh
+uv sync --locked
+uv run --locked python -m impossible --help
+uv run --locked python -m pytest
+```
+
+Lệnh `--help` hiển thị trợ giúp. Xem [các ca nghiệm thu](docs/acceptance-and-demo.md) để phân biệt kiểm tra tự động và demo nghiệp vụ.
+
+## CI kiểm tra gì?
+
+GitHub Actions chạy trên PR và push vào `staging` hoặc `main`. Thay đổi chỉ liên quan tài liệu, báo cáo hoặc skill được bỏ qua. Có thể chạy thủ công. Lượt mới thay thế lượt đang chạy trên cùng PR.
+
+- **Python 3.12** dùng cache theo `uv.lock`, kiểm tra biên dịch, kiểu, pytest và chạy wheel trong môi trường sạch.
+- **Odoo 19** kiểm tra cài đặt, kiểm thử và nâng cấp từng addon độc lập. Khi đủ hai addon, CI kiểm tra thêm cài ghép và nâng cấp cùng nhau.
+- **Nghiệp vụ** xem [cách chạy bộ ca hoàn tiền](docs/acceptance-and-demo.md#kiểm-thử-tự-động). Khi chưa có phần xử lý để gọi, pytest báo bỏ qua bộ này. Trạng thái CI thành công lúc đó chỉ xác nhận phần đã chạy.
 
 ## Cấu trúc thư mục
 
@@ -52,6 +122,7 @@ impossible/
 ├── AGENTS.md            # Hướng dẫn cho AI coding agent
 ├── .env.example         # Biến môi trường mẫu (không chứa giá trị thật)
 ├── docs/
+│   ├── *.md             # Đặc tả và hướng dẫn đang áp dụng
 │   ├── requirements/    # product-brief, srs
 │   ├── business/        # chinh-sach-doi-tra, refund-workflow, phan-loai-yeu-cau, refund-tai-quay, swimlane, product-direction
 │   ├── research/        # odoo, odoo-modules, ai-chatbot, feasibility-poc, tech-stack
@@ -60,18 +131,17 @@ impossible/
 │   └── testing/         # test-strategy, data-mau
 ├── data/mau/            # CSV dữ liệu mô phỏng (sinh bằng tools/gen_data.py)
 ├── tools/               # gen_data.py, refund_rules.py, import_odoo.py/.bat
-├── tests/               # Test pytest cho bộ quy tắc tham chiếu
-├── odoo_addons/         # Chỗ dành cho module Odoo, code hiện ở nhánh staging
+├── src/impossible/      # Package Python
+├── tests/               # Test pytest
+├── odoo_addons/         # refund_agent, gocsetup_demo, itc_return_demo
 ├── assets/              # Logo nhóm
 ├── report/              # Slide ý tưởng và báo cáo tiến độ từng buổi
 └── README.md
 ```
 
-## Tài liệu dự án
+## Tài liệu theo nhóm
 
-Đặc tả đang dùng để phát triển nằm trên nhánh `staging`: [Tổng quan](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/overview.md) · [Định hướng và phạm vi](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/design-direction.md) · [Nghiệp vụ](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/business-baseline.md) · [Kiến trúc](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/architecture.md) · [Dữ liệu](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/design/data-model.md) · [Agent](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/integration.md) · [Nghiệm thu](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/acceptance-and-demo.md)
-
-Bảng dưới là tài liệu trên nhánh `main`. File nào còn theo bản D3 có ghi chú ở đầu file.
+Bảng dưới gồm tài liệu yêu cầu, nghiên cứu và kế hoạch. File nào còn theo bản D3 có ghi chú ở đầu file.
 
 | Nhóm | Tài liệu |
 | --- | --- |
@@ -88,18 +158,9 @@ Bảng dưới là tài liệu trên nhánh `main`. File nào còn theo bản D3
 |---|---|
 | Python | 3.12 |
 | Odoo Community | 19 |
-| PostgreSQL | 17 |
+| PostgreSQL | 16 (theo `compose.yaml`) |
 | uv | bản mới nhất |
 | AI API key | OpenAI hoặc Anthropic (mỗi nhóm tự lo) |
-
-## Chuẩn bị môi trường phát triển
-
-Để chạy sản phẩm, chuyển sang nhánh `staging` và làm theo [hướng dẫn chạy Odoo bằng Docker](https://github.com/thanhhau15112000-dev/impossible/blob/staging/README.md#chạy-odoo-19-cục-bộ). Các bước dưới đây chỉ dùng cho bộ quy tắc và dữ liệu mẫu theo bản D3 trên nhánh `main`.
-
-1. Clone repo rồi mở thư mục `impossible`.
-2. Tạo môi trường Python bằng `uv venv --python 3.12`. Kích hoạt `.venv`, chạy `uv pip install pytest` rồi dùng `python -m pytest tests -q` để kiểm tra bộ quy tắc tham chiếu.
-3. Chuẩn bị Odoo 19 Community và PostgreSQL. Cách tạo database thử, cài các app Odoo cần thiết và nạp dữ liệu nằm trong [Dữ liệu mô phỏng](docs/testing/data-mau.md).
-4. Khi tích hợp AI, dùng [`.env.example`](.env.example) làm mẫu cấu hình cục bộ và giữ API key ngoài Git.
 
 ## Người phụ trách tài liệu
 
