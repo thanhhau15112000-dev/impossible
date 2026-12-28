@@ -143,7 +143,11 @@ class ReturnProgress extends Component {
         });
     }
     static props = standardFieldProps;
-    phases = ["Tiếp nhận", "Nhận hàng", "Kiểm hàng", "Duyệt hoàn", "Chi hoàn"];
+    phases = ["Tiếp nhận", "Nhận hàng", "Kiểm hàng", "Xác nhận, duyệt", "Hoàn tiền"];
+    get position() {
+        const name = this.props.record.data.name;
+        return this.phase === undefined ? name : `${name} · Bước ${this.phase + 1}/${this.phases.length}`;
+    }
     get finished() { return ["paid", "closed"].includes(this.state); }
     // Ticket đóng mà không chi tiền thì không được ghi là đã duyệt hoàn hay đã chi.
     get noPayout() {
@@ -171,6 +175,7 @@ class ReturnProgress extends Component {
     static template = xml`
         <div class="rf_progress" t-att-data-review="selected !== phase ? selected.toString() : false">
             <strong t-esc="label"/>
+            <span class="text-muted ms-2" t-if="props.record.resId" t-esc="position"/>
             <button t-if="props.record.resId" type="button" class="btn btn-link float-end py-0"
                     t-on-click="() => this.history()">Nhật ký thao tác</button>
             <ol t-if="phase !== undefined">
@@ -180,7 +185,7 @@ class ReturnProgress extends Component {
                     <button type="button" t-att-disabled="title_index > phase || !props.record.resId"
                             t-on-click="() => this.select(title_index)" t-att-aria-pressed="title_index === selected ? 'true' : 'false'">
                         <t t-esc="this.stepTitle(title_index)"/>
-                        <span t-if="title_index === 2 &amp;&amp; errors"> · <t t-esc="errors"/> lỗi</span>
+                        <span t-if="title_index === 2 &amp;&amp; errors"> · <t t-esc="errors"/> cần đối chiếu</span>
                     </button>
                 </li>
             </ol>
@@ -189,7 +194,7 @@ class ReturnProgress extends Component {
             </div>
             <div t-if="errors > 1" class="alert alert-danger mt-3 d-flex align-items-center justify-content-between">
                 <span>Cần đối chiếu kết luận kiểm hàng của <t t-esc="errors"/> sản phẩm trước khi duyệt.</span>
-                <button class="btn btn-outline-danger" type="button" t-on-click="locate">Đi đến lỗi đầu tiên</button>
+                <button class="btn btn-outline-danger" type="button" t-on-click="locate">Đi đến chỗ chênh lệch đầu tiên</button>
             </div>
             <div t-if="selected !== phase" class="mt-3 d-flex align-items-center justify-content-between bg-light rounded p-3">
                 <strong>Đang xem lại · <t t-esc="this.stepTitle(selected)"/></strong>
@@ -253,10 +258,10 @@ class TicketProducts extends X2ManyField {
                         <div><dt>Kết quả kiểm hàng</dt><dd>
                             <ConclusionField record="row" name="'conclusion'" readonly="true"/>
                         </dd></div>
-                        <div t-if="d.disposition"><dt>Nếu chấp nhận, chuyển đến</dt><dd t-esc="label(row, 'disposition')"/></div>
+                        <div t-if="d.disposition"><dt>Nếu chấp nhận, chuyển đến<sup class="text-info px-1" data-tooltip="Kho sẽ nhận món này nếu yêu cầu được chấp nhận" data-tooltip-touch-tap-to-show="true">?</sup></dt><dd t-esc="label(row, 'disposition')"/></div>
                     </t>
                 </dl>
-                <p t-if="['receipt','inspect','live'].includes(props.stage) &amp;&amp; d.reserved_serials"><span>Số sê-ri khách đăng ký trả</span><t t-esc="d.reserved_serials"/></p>
+                <p t-if="['receipt','inspect','live'].includes(props.stage) &amp;&amp; d.reserved_serials"><span>Số sê-ri khách đăng ký trả<sup class="text-info px-1" data-tooltip="Kho đối chiếu số này với số in trên hàng nhận lại" data-tooltip-touch-tap-to-show="true">?</sup></span><t t-esc="d.reserved_serials"/></p>
                 <p t-if="['intake','live'].includes(props.stage) &amp;&amp; d.customer_note"><span>Khách mô tả</span><t t-esc="d.customer_note"/></p>
                 <p t-if="['inspect','live'].includes(props.stage) &amp;&amp; d.inspection_note"><span>Ghi chú của kho</span><t t-esc="d.inspection_note"/></p>
                 <a t-if="props.stage === 'live' &amp;&amp; d.inspection_photo" target="_blank" rel="noopener"
@@ -294,10 +299,10 @@ class ReturnRows extends X2ManyField {
                         t-on-click="() => row.update({chosen: !d.chosen})">
                     <span><strong t-esc="d.product_name"/><small t-esc="d.product_code"/></span>
                     <span class="text-end"><strong t-esc="d.paid_amount"/></span>
-                    <span class="rf_counts">Đã mua <b t-esc="d.ordered_qty"/><t t-if="d.delivered_qty != d.ordered_qty"> · Đã giao <b t-esc="d.delivered_qty"/></t><t t-if="d.returned_qty"> · Đã trả <b t-esc="d.returned_qty"/></t><t t-if="d.held_qty"> · Đang xử lý <b t-esc="d.held_qty"/></t></span>
+                    <span class="rf_counts">Đã mua <b t-esc="d.ordered_qty"/><t t-if="d.delivered_qty != d.ordered_qty"> · Đã giao <b t-esc="d.delivered_qty"/></t><t t-if="d.returned_qty"> · Đã trả <b t-esc="d.returned_qty"/></t><t t-if="d.held_qty"> · Đang xử lý <b t-esc="d.held_qty"/><sup class="text-info px-1" data-tooltip="Số món đang nằm trong Ticket khác chưa xong, không tạo thêm được" data-tooltip-touch-tap-to-show="true">?</sup></t></span>
                     <span class="text-end rf_action">
                         <t t-if="!d.available_qty">Không còn số lượng để trả</t>
-                        <t t-else="">Có thể trả <b t-esc="d.available_qty"/> · <t t-esc="d.chosen ? 'Bỏ chọn' : 'Chọn trả'"/></t>
+                        <t t-else="">Có thể trả <b t-esc="d.available_qty"/><sup class="text-info px-1" data-tooltip="Số đã giao trừ số đã trả và số đang xử lý" data-tooltip-touch-tap-to-show="true">?</sup> · <t t-esc="d.chosen ? 'Bỏ chọn' : 'Chọn trả'"/></t>
                     </span>
                 </button>
                 <div t-if="d.chosen" class="rf_inputs">
