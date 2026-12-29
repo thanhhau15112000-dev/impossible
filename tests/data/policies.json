@@ -1,0 +1,298 @@
+[
+  {
+    "code": "GOCSETUP-V1",
+    "name": "Chính sách đổi trả GocSetUp v1 (Mẫu chuẩn)",
+    "version": 1,
+    "state": "approved",
+    "valid_from": "2026-01-01T00:00:00Z",
+    "valid_to": null,
+    "scope": {
+      "applies_to": "all",
+      "channels": [
+        "sales",
+        "pos"
+      ]
+    },
+    "parameters": {
+      "refund_window_days": 7,
+      "exchange_window_days": 30,
+      "return_handover_days": 7,
+      "deadline_anchor_sales": "delivery_confirmed_date",
+      "deadline_anchor_pos": "order_date",
+      "require_human_approval": true,
+      "separate_approver_and_cashier": true,
+      "shift_lead_max_amount_vnd": 4999999,
+      "opened_box_restocking_pct": 10,
+      "missing_box_deduction_pct": 2,
+      "missing_box_applies_to_defect": false,
+      "missing_accessory_deduction_pct_each": 5,
+      "missing_accessory_applies_to_defect": true,
+      "missing_gift_deduction_mode": "historical_list_price",
+      "rounding_unit_vnd": 1,
+      "voucher_partial_return_mode": "recover_difference",
+      "combo_allow_split": false,
+      "allowed_refund_methods": [
+        "bank_transfer",
+        "cash_counter"
+      ],
+      "cash_counter_max_amount_vnd": 5000000,
+      "bank_transfer_sla_business_days": [
+        3,
+        5
+      ],
+      "warranty_repair_max_business_days": 15,
+      "frequency_alert_enabled": true,
+      "frequency_alert_max_count": 3,
+      "frequency_alert_window_days": 30,
+      "media_retention_days": 90,
+      "shipping_fee_payer_defect": "merchant",
+      "shipping_fee_payer_change_of_mind": "customer",
+      "special_categories": {
+        "software_key_activated": "reject",
+        "in_ear_wearable_opened_no_defect": "reject",
+        "account_locked_device_not_logged_out": "hold_need_info",
+        "serial_mismatch": "escalate_manager_unknown_amount"
+      }
+    },
+    "clauses": [
+      {
+        "code": "CS-1.1",
+        "group": "Phạm vi",
+        "summary": "Áp dụng cho đơn Sales và POS; mốc tính ngày là ngày nhận hàng (Sales) hoặc ngày mua (POS), ngày mốc tính là ngày 0."
+      },
+      {
+        "code": "CS-1.2",
+        "group": "Phạm vi",
+        "summary": "Phân biệt lỗi NSX (nhân viên kiểm xác nhận), giao sai và lỗi người dùng (rơi vỡ, vào nước, tự tháo máy)."
+      },
+      {
+        "code": "CS-2.1",
+        "group": "Ma trận thời hạn",
+        "summary": "Lỗi NSX hoặc giao sai trong 7 ngày: hoàn 100% giá thực trả hoặc đổi 1-1 theo lựa chọn của khách."
+      },
+      {
+        "code": "CS-2.2",
+        "group": "Ma trận thời hạn",
+        "summary": "Lỗi NSX từ ngày 8 đến ngày 30: đổi 1-1 cùng mẫu; hết mẫu thì đổi mẫu tương đương hoặc trình quản lý xét hoàn."
+      },
+      {
+        "code": "CS-2.3",
+        "group": "Ma trận thời hạn",
+        "summary": "Không lỗi (đổi ý) trong 7 ngày: còn nguyên seal hoàn 100%; đã mở hộp trừ 10% phí khấu hao trên giá thực trả."
+      },
+      {
+        "code": "CS-2.4",
+        "group": "Ma trận thời hạn",
+        "summary": "Lỗi NSX sau 30 ngày và còn bảo hành: chuyển bảo hành miễn phí (CS-5.1)."
+      },
+      {
+        "code": "CS-2.5",
+        "group": "Ma trận thời hạn",
+        "summary": "Lỗi người dùng hoặc hết bảo hành: không đổi/trả; đề xuất giữ lại hàng an toàn hoặc sửa có phí sau khi báo giá (D20)."
+      },
+      {
+        "code": "CS-2.6",
+        "group": "Kiểm hàng",
+        "summary": "Báo lỗi nhưng kho chưa tái hiện được: đặt trạng thái con chưa phát hiện lỗi, giữ Ticket mở để bổ sung, không khấu trừ (D11c)."
+      },
+      {
+        "code": "CS-3.1",
+        "group": "Hàng đặc thù",
+        "summary": "Key phần mềm hoặc thẻ cào đã kích hoạt/đã cào: từ chối trả và đổi."
+      },
+      {
+        "code": "CS-3.2",
+        "group": "Hàng đặc thù",
+        "summary": "Tai nghe in-ear và thiết bị đeo người: không nhận trả nếu không lỗi mà đã mở hộp."
+      },
+      {
+        "code": "CS-3.3",
+        "group": "Hàng đặc thù",
+        "summary": "Điện thoại, tablet, laptop chưa đăng xuất iCloud/Google/Microsoft: tạm giữ hồ sơ chờ bổ sung, chưa xác định tiền hoàn."
+      },
+      {
+        "code": "CS-3.4",
+        "group": "Hàng đặc thù",
+        "summary": "Sản phẩm có serial nhưng không khớp đơn gốc: dừng tính tiền (unknown) và chuyển quản lý xác minh."
+      },
+      {
+        "code": "CS-4.1",
+        "group": "Khấu trừ",
+        "summary": "Thiếu hộp khi trả hàng không lỗi: trừ 2% giá thực trả (không áp dụng cho lỗi NSX hoặc giao sai)."
+      },
+      {
+        "code": "CS-4.2",
+        "group": "Khấu trừ",
+        "summary": "Thiếu phụ kiện đi kèm (sạc, cáp, đầu chuyển): trừ 5% giá thực trả cho mỗi loại phụ kiện thiếu, áp dụng cả khi lỗi NSX."
+      },
+      {
+        "code": "CS-4.3",
+        "group": "Khấu trừ",
+        "summary": "Không trả lại quà tặng kèm theo món: trừ giá niêm yết lịch sử của quà tặng tại thời điểm mua."
+      },
+      {
+        "code": "CS-4.4",
+        "group": "Độ chính xác",
+        "summary": "Tính nguyên VND chính xác đến 1 đồng, phân bổ đồng lẻ một lần theo đơn vị gốc, không làm tròn nghìn và không âm (D23)."
+      },
+      {
+        "code": "CS-4.5",
+        "group": "Ưu đãi",
+        "summary": "Voucher trả lẻ theo chế độ recover_difference: trừ phần ưu đãi mất hiệu lực trên hàng giữ lại; nếu không đủ bù thì yêu cầu trả cả nhóm (D21a)."
+      },
+      {
+        "code": "CS-5.1",
+        "group": "Bảo hành",
+        "summary": "Bảo hành theo thời hạn ghi nhận trên đơn/phiếu; rách tem hoặc lỗi người dùng không được bảo hành miễn phí."
+      },
+      {
+        "code": "CS-5.2",
+        "group": "Bảo hành",
+        "summary": "Sửa bảo hành quá 15 ngày làm việc: cửa hàng đổi sản phẩm tương đương."
+      },
+      {
+        "code": "CS-6.1",
+        "group": "Thanh toán hoàn",
+        "summary": "Hỗ trợ chuyển khoản hoặc tiền mặt tại quầy; đơn đã xác minh chưa thu tiền (COD) có tiền hoàn 0đ và không lập chứng từ chi."
+      },
+      {
+        "code": "CS-6.2",
+        "group": "Thanh toán hoàn",
+        "summary": "Nhận tiền mặt tại quầy yêu cầu xác minh người nhận, đủ quỹ và hạn mức tối đa 5.000.000đ mỗi hồ sơ."
+      },
+      {
+        "code": "CS-6.3",
+        "group": "Thanh toán hoàn",
+        "summary": "Chuyển khoản hoàn trong 3–5 ngày làm việc sau khi duyệt; demo dùng chứng từ chi mô phỏng."
+      },
+      {
+        "code": "CS-7.1",
+        "group": "Cảnh báo",
+        "summary": "Khách có từ 3 lần hoàn trong 30 ngày gần nhất gắn cảnh báo mức quan trọng và trình quản lý duyệt (D25a, D25b)."
+      },
+      {
+        "code": "CS-7.2",
+        "group": "Xác minh",
+        "summary": "Mất hóa đơn phải đối chiếu email hoặc OTP theo thông tin trên đơn gốc; chưa xác minh không giữ số lượng và không chi."
+      },
+      {
+        "code": "CS-8.1",
+        "group": "Thẩm quyền duyệt",
+        "summary": "Mọi khoản hoàn đều cần con người duyệt (D27). Trưởng ca duyệt hồ sơ dưới 5.000.000đ không có ngoại lệ đặc biệt."
+      },
+      {
+        "code": "CS-8.2",
+        "group": "Thẩm quyền duyệt",
+        "summary": "Quản lý cửa hàng duyệt hồ sơ từ 5.000.000đ trở lên, vượt tần suất hoàn, sai lệch serial, bồi thường thêm hoặc ngoại lệ chính sách."
+      }
+    ]
+  },
+  {
+    "code": "TECHMART-V1",
+    "name": "Chính sách đối chứng TechMart v1 (Khác tham số để kiểm chứng cấu hình)",
+    "version": 1,
+    "state": "approved",
+    "valid_from": "2026-01-01T00:00:00Z",
+    "valid_to": null,
+    "scope": {
+      "applies_to": "all",
+      "channels": [
+        "sales",
+        "pos"
+      ]
+    },
+    "parameters": {
+      "refund_window_days": 15,
+      "exchange_window_days": 45,
+      "return_handover_days": 10,
+      "deadline_anchor_sales": "delivery_confirmed_date",
+      "deadline_anchor_pos": "order_date",
+      "require_human_approval": true,
+      "separate_approver_and_cashier": true,
+      "shift_lead_max_amount_vnd": 1999999,
+      "opened_box_restocking_pct": 15,
+      "missing_box_deduction_pct": 5,
+      "missing_box_applies_to_defect": false,
+      "missing_accessory_deduction_pct_each": 8,
+      "missing_accessory_applies_to_defect": true,
+      "missing_gift_deduction_mode": "historical_list_price",
+      "rounding_unit_vnd": 1,
+      "voucher_partial_return_mode": "return_full_group",
+      "combo_allow_split": false,
+      "allowed_refund_methods": [
+        "bank_transfer",
+        "cash_counter"
+      ],
+      "cash_counter_max_amount_vnd": 2000000,
+      "bank_transfer_sla_business_days": [
+        2,
+        3
+      ],
+      "warranty_repair_max_business_days": 10,
+      "frequency_alert_enabled": true,
+      "frequency_alert_max_count": 2,
+      "frequency_alert_window_days": 30,
+      "media_retention_days": 30,
+      "shipping_fee_payer_defect": "merchant",
+      "shipping_fee_payer_change_of_mind": "customer",
+      "special_categories": {
+        "software_key_activated": "reject",
+        "in_ear_wearable_opened_no_defect": "reject",
+        "account_locked_device_not_logged_out": "hold_need_info",
+        "serial_mismatch": "escalate_manager_unknown_amount"
+      }
+    },
+    "clauses": [
+      {
+        "code": "TM-2.1",
+        "group": "Ma trận thời hạn",
+        "summary": "Lỗi NSX hoặc giao sai trong 15 ngày: hoàn 100% giá thực trả hoặc đổi 1-1."
+      },
+      {
+        "code": "TM-2.2",
+        "group": "Ma trận thời hạn",
+        "summary": "Lỗi NSX từ ngày 16 đến ngày 45: đổi 1-1 cùng mẫu."
+      },
+      {
+        "code": "TM-2.3",
+        "group": "Ma trận thời hạn",
+        "summary": "Không lỗi (đổi ý) trong 15 ngày: còn nguyên seal hoàn 100%; đã mở hộp trừ 15% phí khấu hao trên giá thực trả."
+      },
+      {
+        "code": "TM-2.4",
+        "group": "Ma trận thời hạn",
+        "summary": "Lỗi NSX sau 45 ngày và còn bảo hành: chuyển bảo hành miễn phí."
+      },
+      {
+        "code": "TM-4.1",
+        "group": "Khấu trừ",
+        "summary": "Thiếu hộp khi trả hàng không lỗi: trừ 5% giá thực trả."
+      },
+      {
+        "code": "TM-4.2",
+        "group": "Khấu trừ",
+        "summary": "Thiếu mỗi loại phụ kiện đi kèm: trừ 8% giá thực trả, áp dụng cả khi lỗi NSX."
+      },
+      {
+        "code": "TM-4.5",
+        "group": "Ưu đãi",
+        "summary": "Voucher theo chế độ return_full_group: đổi ý làm mất ngưỡng ưu đãi phải trả toàn bộ nhóm hàng hưởng voucher (D21a)."
+      },
+      {
+        "code": "TM-6.2",
+        "group": "Thanh toán hoàn",
+        "summary": "Nhận tiền mặt tại quầy tối đa 2.000.000đ mỗi hồ sơ; vượt mức chuyển khoản."
+      },
+      {
+        "code": "TM-7.1",
+        "group": "Cảnh báo",
+        "summary": "Khách có từ 2 lần hoàn trong 30 ngày gắn cảnh báo và trình quản lý duyệt."
+      },
+      {
+        "code": "TM-8.1",
+        "group": "Thẩm quyền duyệt",
+        "summary": "Mọi khoản hoàn cần con người duyệt; trưởng ca duyệt dưới 2.000.000đ, quản lý duyệt từ 2.000.000đ trở lên."
+      }
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "TM-01": {"base":"RC02","expected":{"decision":"refund","amount":4500000,"approver":"manager"}},
+  "TM-02": {"base":"RC20","expected":{"decision":"refund","amount":5290000,"approver":"manager"}},
+  "TM-03": {"base":"RC06","expected":{"decision":"exchange","amount":null}},
+  "TM-04": {"base":"RC27","expected":{"decision":"refund","amount":11891500}},
+  "TM-05": {"base":"RC28","expected":{"decision":"refund","amount":2072000,"approver":"manager","method":"bank_transfer"}},
+  "TM-06": {"base":"RC32","expected":{"decision":"refund","amount":13800000}},
+  "TM-07": {"base":"RC16","expected":{"decision":"refund","amount":2790000,"approver":"manager","method":"bank_transfer"}},
+  "TM-08": {"initial":{"prices":{"A":600000,"B":400000},"allocated":{"A":540000,"B":360000},"discount":100000,"threshold":1000000,"collected":900000,"items":["B"]},"expected":{"missing_items":["A"],"group_amount":900000}},
+  "TM-09": {"initial":{"source":"sales","prior_returns_30_days":2,"line_paid":400000,"collected":400000,"fault_confirmed":true,"days_since_receipt":1},"expected":{"amount":400000,"frequency_warning":true,"approver":"manager"}},
+  "TM-10": {"initial":{"current_policy":"GOCSETUP-V1","policy_change_day":5,"days_since_receipt":10,"line_paid":400000,"collected":400000,"fault_confirmed":true},"expected":{"amount":400000,"window_days":15}}
+}

@@ -1,0 +1,2451 @@
+{
+  "RC01": {
+    "order": {
+      "ma_don": "SO001",
+      "kenh": "online",
+      "ma_kh": "KH01",
+      "ngay_mua": "2026-12-12",
+      "ngay_nhan": "2026-12-14",
+      "ma_giam": "GIAM50K",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 15400000
+    },
+    "lines": [
+      {
+        "ma_don": "SO001",
+        "ma_sp": "SP01",
+        "sl": 1,
+        "don_gia": 15000000,
+        "giam_dong": 0,
+        "thanh_tien": 15000000,
+        "la_qua": 0,
+        "serial": "ASU0124181213"
+      },
+      {
+        "ma_don": "SO001",
+        "ma_sp": "SP02",
+        "sl": 1,
+        "don_gia": 450000,
+        "giam_dong": 50000,
+        "thanh_tien": 400000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP02",
+      "ten": "Chuột không dây Logitech M331",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Logitech",
+      "gia_niem_yet": 450000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 29
+    },
+    "history": [
+      {
+        "ma_don": "SO004",
+        "ma_kh": "KH01",
+        "ma_sp": "SP04",
+        "sl": 1,
+        "so_tien": 350000,
+        "ngay": "2026-12-14",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "SO001",
+      "ma_sp": "SP02",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 1,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC02": {
+    "order": {
+      "ma_don": "SO002",
+      "kenh": "online",
+      "ma_kh": "KH02",
+      "ngay_mua": "2026-12-03",
+      "ngay_nhan": "2026-12-05",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 4500000
+    },
+    "lines": [
+      {
+        "ma_don": "SO002",
+        "ma_sp": "SP06",
+        "sl": 1,
+        "don_gia": 4500000,
+        "giam_dong": 0,
+        "thanh_tien": 4500000,
+        "la_qua": 0,
+        "serial": "LG0665823356"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP06",
+      "ten": "Màn hình LG 27MP400 27 inch",
+      "danh_muc": "man_hinh",
+      "thuong_hieu": "LG",
+      "gia_niem_yet": 4500000,
+      "bao_hanh_thang": 24,
+      "loai_dac_thu": "thuong",
+      "co_serial": 1,
+      "phu_kien_kem": "cáp HDMI; dây nguồn",
+      "duoc_tra": 1,
+      "ton_kho": 0
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO002",
+      "ma_sp": "SP06",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 10,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC03": {
+    "order": {
+      "ma_don": "POS001",
+      "kenh": "quay",
+      "ma_kh": "KH03",
+      "ngay_mua": "2026-12-13",
+      "ngay_nhan": "2026-12-13",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 650000
+    },
+    "lines": [
+      {
+        "ma_don": "POS001",
+        "ma_sp": "SP04",
+        "sl": 1,
+        "don_gia": 350000,
+        "giam_dong": 0,
+        "thanh_tien": 350000,
+        "la_qua": 0,
+        "serial": ""
+      },
+      {
+        "ma_don": "POS001",
+        "ma_sp": "SP05",
+        "sl": 2,
+        "don_gia": 150000,
+        "giam_dong": 0,
+        "thanh_tien": 300000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP04",
+      "ten": "Tai nghe chụp tai Bluetooth Havit H630BT",
+      "danh_muc": "tai_nghe",
+      "thuong_hieu": "Havit",
+      "gia_niem_yet": 350000,
+      "bao_hanh_thang": 6,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "cáp sạc",
+      "duoc_tra": 1,
+      "ton_kho": 7
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS001",
+      "ma_sp": "SP04",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 2,
+      "sl_yeu_cau": 1,
+      "ly_do": "sai_sp",
+      "muon": "tien",
+      "tinh_trang_kiem": "giao_sai",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC04": {
+    "order": {
+      "ma_don": "POS002",
+      "kenh": "quay",
+      "ma_kh": "KH04",
+      "ngay_mua": "2026-12-10",
+      "ngay_nhan": "2026-12-10",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 1200000
+    },
+    "lines": [
+      {
+        "ma_don": "POS002",
+        "ma_sp": "SP03",
+        "sl": 1,
+        "don_gia": 1200000,
+        "giam_dong": 0,
+        "thanh_tien": 1200000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP03",
+      "ten": "Bàn phím cơ AKKO 3087",
+      "danh_muc": "ban_phim",
+      "thuong_hieu": "AKKO",
+      "gia_niem_yet": 1200000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "cáp USB-C",
+      "duoc_tra": 1,
+      "ton_kho": 9
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS002",
+      "ma_sp": "SP03",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 5,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC05": {
+    "order": {
+      "ma_don": "SO003",
+      "kenh": "online",
+      "ma_kh": "KH05",
+      "ngay_mua": "2026-12-14",
+      "ngay_nhan": "",
+      "ma_giam": "",
+      "thanh_toan": "chua_thu",
+      "kenh_tt": "cod",
+      "tong_tien": 450000
+    },
+    "lines": [
+      {
+        "ma_don": "SO003",
+        "ma_sp": "SP02",
+        "sl": 1,
+        "don_gia": 450000,
+        "giam_dong": 0,
+        "thanh_tien": 450000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP02",
+      "ten": "Chuột không dây Logitech M331",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Logitech",
+      "gia_niem_yet": 450000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 29
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO003",
+      "ma_sp": "SP02",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 1,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC06": {
+    "order": {
+      "ma_don": "POS003",
+      "kenh": "quay",
+      "ma_kh": "KH06",
+      "ngay_mua": "2026-11-05",
+      "ngay_nhan": "2026-11-05",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 480000
+    },
+    "lines": [
+      {
+        "ma_don": "POS003",
+        "ma_sp": "SP08",
+        "sl": 1,
+        "don_gia": 480000,
+        "giam_dong": 0,
+        "thanh_tien": 480000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP08",
+      "ten": "Chuột không dây Rapoo M500",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Rapoo",
+      "gia_niem_yet": 480000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 23
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS003",
+      "ma_sp": "SP08",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 40,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC07": {
+    "order": {
+      "ma_don": "SO004",
+      "kenh": "online",
+      "ma_kh": "KH01",
+      "ngay_mua": "2026-12-11",
+      "ngay_nhan": "2026-12-13",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 700000
+    },
+    "lines": [
+      {
+        "ma_don": "SO004",
+        "ma_sp": "SP04",
+        "sl": 2,
+        "don_gia": 350000,
+        "giam_dong": 0,
+        "thanh_tien": 700000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP04",
+      "ten": "Tai nghe chụp tai Bluetooth Havit H630BT",
+      "danh_muc": "tai_nghe",
+      "thuong_hieu": "Havit",
+      "gia_niem_yet": 350000,
+      "bao_hanh_thang": 6,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "cáp sạc",
+      "duoc_tra": 1,
+      "ton_kho": 7
+    },
+    "history": [
+      {
+        "ma_don": "SO004",
+        "ma_kh": "KH01",
+        "ma_sp": "SP04",
+        "sl": 1,
+        "so_tien": 350000,
+        "ngay": "2026-12-14",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "SO004",
+      "ma_sp": "SP04",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 2,
+      "sl_yeu_cau": 2,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC08": {
+    "order": {
+      "ma_don": "POS004",
+      "kenh": "quay",
+      "ma_kh": "KH03",
+      "ngay_mua": "2026-12-09",
+      "ngay_nhan": "2026-12-09",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 900000
+    },
+    "lines": [
+      {
+        "ma_don": "POS004",
+        "ma_sp": "SP07",
+        "sl": 1,
+        "don_gia": 900000,
+        "giam_dong": 0,
+        "thanh_tien": 900000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP07",
+      "ten": "Key Microsoft 365 Personal 12 tháng",
+      "danh_muc": "phan_mem",
+      "thuong_hieu": "Microsoft",
+      "gia_niem_yet": 900000,
+      "bao_hanh_thang": 0,
+      "loai_dac_thu": "key",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 0,
+      "ton_kho": 19
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS004",
+      "ma_sp": "SP07",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 6,
+      "sl_yeu_cau": 1,
+      "ly_do": "khac",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_da_mo",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 1,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC09": {
+    "order": {
+      "ma_don": "POS001",
+      "kenh": "quay",
+      "ma_kh": "KH03",
+      "ngay_mua": "2026-12-13",
+      "ngay_nhan": "2026-12-13",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 650000
+    },
+    "lines": [
+      {
+        "ma_don": "POS001",
+        "ma_sp": "SP04",
+        "sl": 1,
+        "don_gia": 350000,
+        "giam_dong": 0,
+        "thanh_tien": 350000,
+        "la_qua": 0,
+        "serial": ""
+      },
+      {
+        "ma_don": "POS001",
+        "ma_sp": "SP05",
+        "sl": 2,
+        "don_gia": 150000,
+        "giam_dong": 0,
+        "thanh_tien": 300000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP05",
+      "ten": "Lót chuột Gaming XL",
+      "danh_muc": "phu_kien",
+      "thuong_hieu": "E-Dra",
+      "gia_niem_yet": 150000,
+      "bao_hanh_thang": 0,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 6
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS001",
+      "ma_sp": "SP05",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 2,
+      "sl_yeu_cau": 2,
+      "ly_do": "khong_nhu_mo_ta",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_con_seal",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC10": {
+    "order": {
+      "ma_don": "SO001",
+      "kenh": "online",
+      "ma_kh": "KH01",
+      "ngay_mua": "2026-12-12",
+      "ngay_nhan": "2026-12-14",
+      "ma_giam": "GIAM50K",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 15400000
+    },
+    "lines": [
+      {
+        "ma_don": "SO001",
+        "ma_sp": "SP01",
+        "sl": 1,
+        "don_gia": 15000000,
+        "giam_dong": 0,
+        "thanh_tien": 15000000,
+        "la_qua": 0,
+        "serial": "ASU0124181213"
+      },
+      {
+        "ma_don": "SO001",
+        "ma_sp": "SP02",
+        "sl": 1,
+        "don_gia": 450000,
+        "giam_dong": 50000,
+        "thanh_tien": 400000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP02",
+      "ten": "Chuột không dây Logitech M331",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Logitech",
+      "gia_niem_yet": 450000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 29
+    },
+    "history": [
+      {
+        "ma_don": "SO004",
+        "ma_kh": "KH01",
+        "ma_sp": "SP04",
+        "sl": 1,
+        "so_tien": 350000,
+        "ngay": "2026-12-14",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "SO001",
+      "ma_sp": "SP02",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 1,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_da_mo",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC11": {
+    "order": {
+      "ma_don": "SO171",
+      "kenh": "online",
+      "ma_kh": "KH47",
+      "ngay_mua": "2026-12-08",
+      "ngay_nhan": "2026-12-11",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 480000
+    },
+    "lines": [
+      {
+        "ma_don": "SO171",
+        "ma_sp": "SP08",
+        "sl": 1,
+        "don_gia": 480000,
+        "giam_dong": 0,
+        "thanh_tien": 480000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP08",
+      "ten": "Chuột không dây Rapoo M500",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Rapoo",
+      "gia_niem_yet": 480000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 23
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO171",
+      "ma_sp": "SP08",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 4,
+      "sl_yeu_cau": 1,
+      "ly_do": "sai_sp",
+      "muon": "tien",
+      "tinh_trang_kiem": "giao_sai",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC12": {
+    "order": {
+      "ma_don": "SO172",
+      "kenh": "online",
+      "ma_kh": "KH66",
+      "ngay_mua": "2026-12-09",
+      "ngay_nhan": "2026-12-10",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 590000
+    },
+    "lines": [
+      {
+        "ma_don": "SO172",
+        "ma_sp": "SP31",
+        "sl": 1,
+        "don_gia": 590000,
+        "giam_dong": 0,
+        "thanh_tien": 590000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP31",
+      "ten": "Pin dự phòng Xiaomi 20000mAh",
+      "danh_muc": "sac_cap",
+      "thuong_hieu": "Xiaomi",
+      "gia_niem_yet": 590000,
+      "bao_hanh_thang": 6,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "cáp USB-C",
+      "duoc_tra": 1,
+      "ton_kho": 19
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO172",
+      "ma_sp": "SP31",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 5,
+      "sl_yeu_cau": 1,
+      "ly_do": "sai_sp",
+      "muon": "tien",
+      "tinh_trang_kiem": "giao_sai",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC13": {
+    "order": {
+      "ma_don": "POS101",
+      "kenh": "quay",
+      "ma_kh": "KH23",
+      "ngay_mua": "2026-12-13",
+      "ngay_nhan": "2026-12-13",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 690000
+    },
+    "lines": [
+      {
+        "ma_don": "POS101",
+        "ma_sp": "SP23",
+        "sl": 1,
+        "don_gia": 690000,
+        "giam_dong": 0,
+        "thanh_tien": 690000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP23",
+      "ten": "Tai nghe Soundpeats Air4",
+      "danh_muc": "tai_nghe",
+      "thuong_hieu": "Soundpeats",
+      "gia_niem_yet": 690000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "in_ear",
+      "co_serial": 0,
+      "phu_kien_kem": "cáp sạc",
+      "duoc_tra": 1,
+      "ton_kho": 27
+    },
+    "history": [
+      {
+        "ma_don": "SO138",
+        "ma_kh": "KH23",
+        "ma_sp": "SP31",
+        "sl": 1,
+        "so_tien": 590000,
+        "ngay": "2026-11-15",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "POS101",
+      "ma_sp": "SP23",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 2,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC14": {
+    "order": {
+      "ma_don": "POS102",
+      "kenh": "quay",
+      "ma_kh": "KH53",
+      "ngay_mua": "2026-12-13",
+      "ngay_nhan": "2026-12-13",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 120000
+    },
+    "lines": [
+      {
+        "ma_don": "POS102",
+        "ma_sp": "SP30",
+        "sl": 1,
+        "don_gia": 120000,
+        "giam_dong": 0,
+        "thanh_tien": 120000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP30",
+      "ten": "Cáp USB-C to USB-C 1m Ugreen",
+      "danh_muc": "sac_cap",
+      "thuong_hieu": "Ugreen",
+      "gia_niem_yet": 120000,
+      "bao_hanh_thang": 3,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 7
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS102",
+      "ma_sp": "SP30",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 2,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC15": {
+    "order": {
+      "ma_don": "SO173",
+      "kenh": "online",
+      "ma_kh": "KH26",
+      "ngay_mua": "2026-12-05",
+      "ngay_nhan": "2026-12-08",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 690000
+    },
+    "lines": [
+      {
+        "ma_don": "SO173",
+        "ma_sp": "SP27",
+        "sl": 1,
+        "don_gia": 690000,
+        "giam_dong": 0,
+        "thanh_tien": 690000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP27",
+      "ten": "Bàn phím Logitech K380",
+      "danh_muc": "ban_phim",
+      "thuong_hieu": "Logitech",
+      "gia_niem_yet": 690000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 28
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO173",
+      "ma_sp": "SP27",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 7,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC16": {
+    "order": {
+      "ma_don": "POS103",
+      "kenh": "quay",
+      "ma_kh": "KH72",
+      "ngay_mua": "2026-12-12",
+      "ngay_nhan": "2026-12-12",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 2790000
+    },
+    "lines": [
+      {
+        "ma_don": "POS103",
+        "ma_sp": "SP19",
+        "sl": 1,
+        "don_gia": 2790000,
+        "giam_dong": 0,
+        "thanh_tien": 2790000,
+        "la_qua": 0,
+        "serial": "DEL1967473370"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP19",
+      "ten": "Màn hình Dell SE2425H 24 inch",
+      "danh_muc": "man_hinh",
+      "thuong_hieu": "Dell",
+      "gia_niem_yet": 2790000,
+      "bao_hanh_thang": 36,
+      "loai_dac_thu": "thuong",
+      "co_serial": 1,
+      "phu_kien_kem": "cáp HDMI",
+      "duoc_tra": 1,
+      "ton_kho": 1
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS103",
+      "ma_sp": "SP19",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 3,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC17": {
+    "order": {
+      "ma_don": "SO174",
+      "kenh": "online",
+      "ma_kh": "KH42",
+      "ngay_mua": "2026-12-08",
+      "ngay_nhan": "2026-12-10",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 22990000
+    },
+    "lines": [
+      {
+        "ma_don": "SO174",
+        "ma_sp": "SP13",
+        "sl": 1,
+        "don_gia": 22990000,
+        "giam_dong": 0,
+        "thanh_tien": 22990000,
+        "la_qua": 0,
+        "serial": "APP1313428042"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP13",
+      "ten": "iPhone 16 128GB",
+      "danh_muc": "dien_thoai",
+      "thuong_hieu": "Apple",
+      "gia_niem_yet": 22990000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "cáp USB-C",
+      "duoc_tra": 1,
+      "ton_kho": 13
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO174",
+      "ma_sp": "SP13",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 5,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC18": {
+    "order": {
+      "ma_don": "SO175",
+      "kenh": "online",
+      "ma_kh": "KH09",
+      "ngay_mua": "2026-12-08",
+      "ngay_nhan": "2026-12-09",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "cod",
+      "tong_tien": 13990000
+    },
+    "lines": [
+      {
+        "ma_don": "SO175",
+        "ma_sp": "SP10",
+        "sl": 1,
+        "don_gia": 13990000,
+        "giam_dong": 0,
+        "thanh_tien": 13990000,
+        "la_qua": 0,
+        "serial": "LEN1086396657"
+      },
+      {
+        "ma_don": "SO175",
+        "ma_sp": "SP40",
+        "sl": 1,
+        "don_gia": 0,
+        "giam_dong": 0,
+        "thanh_tien": 0,
+        "la_qua": 1,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP10",
+      "ten": "Laptop Lenovo IdeaPad Slim 3",
+      "danh_muc": "laptop",
+      "thuong_hieu": "Lenovo",
+      "gia_niem_yet": 13990000,
+      "bao_hanh_thang": 24,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "sạc 65W",
+      "duoc_tra": 1,
+      "ton_kho": 10
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO175",
+      "ma_sp": "SP10",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 6,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "doi",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC19": {
+    "order": {
+      "ma_don": "POS104",
+      "kenh": "quay",
+      "ma_kh": "KH11",
+      "ngay_mua": "2026-12-08",
+      "ngay_nhan": "2026-12-08",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 450000
+    },
+    "lines": [
+      {
+        "ma_don": "POS104",
+        "ma_sp": "SP02",
+        "sl": 1,
+        "don_gia": 450000,
+        "giam_dong": 0,
+        "thanh_tien": 450000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP02",
+      "ten": "Chuột không dây Logitech M331",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Logitech",
+      "gia_niem_yet": 450000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 29
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS104",
+      "ma_sp": "SP02",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 7,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "doi",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC20": {
+    "order": {
+      "ma_don": "SO176",
+      "kenh": "online",
+      "ma_kh": "KH23",
+      "ngay_mua": "2026-11-30",
+      "ngay_nhan": "2026-12-03",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 5290000
+    },
+    "lines": [
+      {
+        "ma_don": "SO176",
+        "ma_sp": "SP15",
+        "sl": 1,
+        "don_gia": 5290000,
+        "giam_dong": 0,
+        "thanh_tien": 5290000,
+        "la_qua": 0,
+        "serial": "XIA1585952738"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP15",
+      "ten": "Xiaomi Redmi Note 14",
+      "danh_muc": "dien_thoai",
+      "thuong_hieu": "Xiaomi",
+      "gia_niem_yet": 5290000,
+      "bao_hanh_thang": 18,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "sạc 33W; ốp lưng",
+      "duoc_tra": 1,
+      "ton_kho": 11
+    },
+    "history": [
+      {
+        "ma_don": "SO138",
+        "ma_kh": "KH23",
+        "ma_sp": "SP31",
+        "sl": 1,
+        "so_tien": 590000,
+        "ngay": "2026-11-15",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "SO176",
+      "ma_sp": "SP15",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 12,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC21": {
+    "order": {
+      "ma_don": "POS105",
+      "kenh": "quay",
+      "ma_kh": "KH30",
+      "ngay_mua": "2026-12-05",
+      "ngay_nhan": "2026-12-05",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 9990000
+    },
+    "lines": [
+      {
+        "ma_don": "POS105",
+        "ma_sp": "SP18",
+        "sl": 1,
+        "don_gia": 9990000,
+        "giam_dong": 0,
+        "thanh_tien": 9990000,
+        "la_qua": 0,
+        "serial": "SAM1811660365"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP18",
+      "ten": "Samsung Galaxy Tab S9 FE",
+      "danh_muc": "tablet",
+      "thuong_hieu": "Samsung",
+      "gia_niem_yet": 9990000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "bút S Pen",
+      "duoc_tra": 1,
+      "ton_kho": 16
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS105",
+      "ma_sp": "SP18",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 10,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC22": {
+    "order": {
+      "ma_don": "SO177",
+      "kenh": "online",
+      "ma_kh": "KH47",
+      "ngay_mua": "2026-10-09",
+      "ngay_nhan": "2026-10-11",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "cod",
+      "tong_tien": 1290000
+    },
+    "lines": [
+      {
+        "ma_don": "SO177",
+        "ma_sp": "SP35",
+        "sl": 1,
+        "don_gia": 1290000,
+        "giam_dong": 0,
+        "thanh_tien": 1290000,
+        "la_qua": 0,
+        "serial": "TP-3548148224"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP35",
+      "ten": "Router Wi-Fi 6 TP-Link Archer AX23",
+      "danh_muc": "mang",
+      "thuong_hieu": "TP-Link",
+      "gia_niem_yet": 1290000,
+      "bao_hanh_thang": 24,
+      "loai_dac_thu": "thuong",
+      "co_serial": 1,
+      "phu_kien_kem": "dây nguồn; cáp LAN",
+      "duoc_tra": 1,
+      "ton_kho": 10
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO177",
+      "ma_sp": "SP35",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 65,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC23": {
+    "order": {
+      "ma_don": "SO178",
+      "kenh": "online",
+      "ma_kh": "KH75",
+      "ngay_mua": "2026-09-09",
+      "ngay_nhan": "2026-09-11",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "cod",
+      "tong_tien": 120000
+    },
+    "lines": [
+      {
+        "ma_don": "SO178",
+        "ma_sp": "SP30",
+        "sl": 1,
+        "don_gia": 120000,
+        "giam_dong": 0,
+        "thanh_tien": 120000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP30",
+      "ten": "Cáp USB-C to USB-C 1m Ugreen",
+      "danh_muc": "sac_cap",
+      "thuong_hieu": "Ugreen",
+      "gia_niem_yet": 120000,
+      "bao_hanh_thang": 3,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 7
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO178",
+      "ma_sp": "SP30",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 95,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC24": {
+    "order": {
+      "ma_don": "POS106",
+      "kenh": "quay",
+      "ma_kh": "KH57",
+      "ngay_mua": "2026-11-17",
+      "ngay_nhan": "2026-11-17",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 5290000
+    },
+    "lines": [
+      {
+        "ma_don": "POS106",
+        "ma_sp": "SP15",
+        "sl": 1,
+        "don_gia": 5290000,
+        "giam_dong": 0,
+        "thanh_tien": 5290000,
+        "la_qua": 0,
+        "serial": "XIA1578399015"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP15",
+      "ten": "Xiaomi Redmi Note 14",
+      "danh_muc": "dien_thoai",
+      "thuong_hieu": "Xiaomi",
+      "gia_niem_yet": 5290000,
+      "bao_hanh_thang": 18,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "sạc 33W; ốp lưng",
+      "duoc_tra": 1,
+      "ton_kho": 11
+    },
+    "history": [
+      {
+        "ma_don": "SO126",
+        "ma_kh": "KH57",
+        "ma_sp": "SP26",
+        "sl": 1,
+        "so_tien": 490000,
+        "ngay": "2026-11-25",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "POS106",
+      "ma_sp": "SP15",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 28,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nguoi_dung",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC25": {
+    "order": {
+      "ma_don": "SO179",
+      "kenh": "online",
+      "ma_kh": "KH36",
+      "ngay_mua": "2026-12-08",
+      "ngay_nhan": "2026-12-10",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 350000
+    },
+    "lines": [
+      {
+        "ma_don": "SO179",
+        "ma_sp": "SP04",
+        "sl": 1,
+        "don_gia": 350000,
+        "giam_dong": 0,
+        "thanh_tien": 350000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP04",
+      "ten": "Tai nghe chụp tai Bluetooth Havit H630BT",
+      "danh_muc": "tai_nghe",
+      "thuong_hieu": "Havit",
+      "gia_niem_yet": 350000,
+      "bao_hanh_thang": 6,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "cáp sạc",
+      "duoc_tra": 1,
+      "ton_kho": 7
+    },
+    "history": [
+      {
+        "ma_don": "SO151",
+        "ma_kh": "KH36",
+        "ma_sp": "SP02",
+        "sl": 1,
+        "so_tien": 450000,
+        "ngay": "2026-08-25",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "SO179",
+      "ma_sp": "SP04",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 5,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nguoi_dung",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC26": {
+    "order": {
+      "ma_don": "SO180",
+      "kenh": "online",
+      "ma_kh": "KH20",
+      "ngay_mua": "2026-12-11",
+      "ngay_nhan": "2026-12-12",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "cod",
+      "tong_tien": 480000
+    },
+    "lines": [
+      {
+        "ma_don": "SO180",
+        "ma_sp": "SP08",
+        "sl": 1,
+        "don_gia": 480000,
+        "giam_dong": 0,
+        "thanh_tien": 480000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP08",
+      "ten": "Chuột không dây Rapoo M500",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Rapoo",
+      "gia_niem_yet": 480000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 23
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO180",
+      "ma_sp": "SP08",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 3,
+      "sl_yeu_cau": 1,
+      "ly_do": "doi_y",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_con_seal",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC27": {
+    "order": {
+      "ma_don": "SO181",
+      "kenh": "online",
+      "ma_kh": "KH51",
+      "ngay_mua": "2026-12-11",
+      "ngay_nhan": "2026-12-12",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 13990000
+    },
+    "lines": [
+      {
+        "ma_don": "SO181",
+        "ma_sp": "SP10",
+        "sl": 1,
+        "don_gia": 13990000,
+        "giam_dong": 0,
+        "thanh_tien": 13990000,
+        "la_qua": 0,
+        "serial": "LEN1023091379"
+      },
+      {
+        "ma_don": "SO181",
+        "ma_sp": "SP40",
+        "sl": 1,
+        "don_gia": 0,
+        "giam_dong": 0,
+        "thanh_tien": 0,
+        "la_qua": 1,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP10",
+      "ten": "Laptop Lenovo IdeaPad Slim 3",
+      "danh_muc": "laptop",
+      "thuong_hieu": "Lenovo",
+      "gia_niem_yet": 13990000,
+      "bao_hanh_thang": 24,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "sạc 65W",
+      "duoc_tra": 1,
+      "ton_kho": 10
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO181",
+      "ma_sp": "SP10",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 3,
+      "sl_yeu_cau": 1,
+      "ly_do": "doi_y",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_da_mo",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC28": {
+    "order": {
+      "ma_don": "POS107",
+      "kenh": "quay",
+      "ma_kh": "KH68",
+      "ngay_mua": "2026-12-15",
+      "ngay_nhan": "2026-12-15",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 2590000
+    },
+    "lines": [
+      {
+        "ma_don": "POS107",
+        "ma_sp": "SP28",
+        "sl": 1,
+        "don_gia": 2590000,
+        "giam_dong": 0,
+        "thanh_tien": 2590000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP28",
+      "ten": "Bàn phím cơ Keychron K2 Pro",
+      "danh_muc": "ban_phim",
+      "thuong_hieu": "Keychron",
+      "gia_niem_yet": 2590000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "cáp USB-C; dụng cụ nhổ keycap",
+      "duoc_tra": 1,
+      "ton_kho": 1
+    },
+    "history": [
+      {
+        "ma_don": "SO064",
+        "ma_kh": "KH68",
+        "ma_sp": "SP25",
+        "sl": 1,
+        "so_tien": 790000,
+        "ngay": "2026-09-17",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "POS107",
+      "ma_sp": "SP28",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 0,
+      "sl_yeu_cau": 1,
+      "ly_do": "doi_y",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_da_mo",
+      "thieu_hop": 1,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC29": {
+    "order": {
+      "ma_don": "SO182",
+      "kenh": "online",
+      "ma_kh": "KH43",
+      "ngay_mua": "2026-11-15",
+      "ngay_nhan": "2026-11-18",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 480000
+    },
+    "lines": [
+      {
+        "ma_don": "SO182",
+        "ma_sp": "SP08",
+        "sl": 1,
+        "don_gia": 480000,
+        "giam_dong": 0,
+        "thanh_tien": 480000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP08",
+      "ten": "Chuột không dây Rapoo M500",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Rapoo",
+      "gia_niem_yet": 480000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 23
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO182",
+      "ma_sp": "SP08",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 27,
+      "sl_yeu_cau": 1,
+      "ly_do": "doi_y",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_con_seal",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC30": {
+    "order": {
+      "ma_don": "SO183",
+      "kenh": "online",
+      "ma_kh": "KH44",
+      "ngay_mua": "2026-12-08",
+      "ngay_nhan": "2026-12-09",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 3490000
+    },
+    "lines": [
+      {
+        "ma_don": "SO183",
+        "ma_sp": "SP21",
+        "sl": 1,
+        "don_gia": 3490000,
+        "giam_dong": 0,
+        "thanh_tien": 3490000,
+        "la_qua": 0,
+        "serial": "APP2175469672"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP21",
+      "ten": "Tai nghe AirPods 4",
+      "danh_muc": "tai_nghe",
+      "thuong_hieu": "Apple",
+      "gia_niem_yet": 3490000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "in_ear",
+      "co_serial": 1,
+      "phu_kien_kem": "cáp USB-C",
+      "duoc_tra": 1,
+      "ton_kho": 1
+    },
+    "history": [
+      {
+        "ma_don": "POS044",
+        "ma_kh": "KH44",
+        "ma_sp": "SP04",
+        "sl": 1,
+        "so_tien": 350000,
+        "ngay": "2026-11-16",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "SO183",
+      "ma_sp": "SP21",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 6,
+      "sl_yeu_cau": 1,
+      "ly_do": "doi_y",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_da_mo",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC31": {
+    "order": {
+      "ma_don": "POS108",
+      "kenh": "quay",
+      "ma_kh": "KH09",
+      "ngay_mua": "2026-12-10",
+      "ngay_nhan": "2026-12-10",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 2990000
+    },
+    "lines": [
+      {
+        "ma_don": "POS108",
+        "ma_sp": "SP39",
+        "sl": 1,
+        "don_gia": 2990000,
+        "giam_dong": 0,
+        "thanh_tien": 2990000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP39",
+      "ten": "Key Windows 11 Home",
+      "danh_muc": "phan_mem",
+      "thuong_hieu": "Microsoft",
+      "gia_niem_yet": 2990000,
+      "bao_hanh_thang": 0,
+      "loai_dac_thu": "key",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 0,
+      "ton_kho": 8
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS108",
+      "ma_sp": "SP39",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 5,
+      "sl_yeu_cau": 1,
+      "ly_do": "doi_y",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_con_seal",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC32": {
+    "order": {
+      "ma_don": "SO184",
+      "kenh": "online",
+      "ma_kh": "KH48",
+      "ngay_mua": "2026-12-07",
+      "ngay_nhan": "2026-12-09",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 15000000
+    },
+    "lines": [
+      {
+        "ma_don": "SO184",
+        "ma_sp": "SP01",
+        "sl": 1,
+        "don_gia": 15000000,
+        "giam_dong": 0,
+        "thanh_tien": 15000000,
+        "la_qua": 0,
+        "serial": "ASU0193471463"
+      },
+      {
+        "ma_don": "SO184",
+        "ma_sp": "SP40",
+        "sl": 1,
+        "don_gia": 0,
+        "giam_dong": 0,
+        "thanh_tien": 0,
+        "la_qua": 1,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP01",
+      "ten": "Laptop ASUS TUF Gaming F15",
+      "danh_muc": "laptop",
+      "thuong_hieu": "ASUS",
+      "gia_niem_yet": 15000000,
+      "bao_hanh_thang": 24,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "sạc 180W",
+      "duoc_tra": 1,
+      "ton_kho": 20
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO184",
+      "ma_sp": "SP01",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 6,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 1,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC33": {
+    "order": {
+      "ma_don": "POS109",
+      "kenh": "quay",
+      "ma_kh": "KH67",
+      "ngay_mua": "2026-12-09",
+      "ngay_nhan": "2026-12-09",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 17490000
+    },
+    "lines": [
+      {
+        "ma_don": "POS109",
+        "ma_sp": "SP12",
+        "sl": 1,
+        "don_gia": 17490000,
+        "giam_dong": 0,
+        "thanh_tien": 17490000,
+        "la_qua": 0,
+        "serial": "ACE1260436860"
+      },
+      {
+        "ma_don": "POS109",
+        "ma_sp": "SP40",
+        "sl": 1,
+        "don_gia": 0,
+        "giam_dong": 0,
+        "thanh_tien": 0,
+        "la_qua": 1,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP12",
+      "ten": "Laptop Acer Aspire 7 A715",
+      "danh_muc": "laptop",
+      "thuong_hieu": "Acer",
+      "gia_niem_yet": 17490000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "sạc 135W",
+      "duoc_tra": 1,
+      "ton_kho": 9
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS109",
+      "ma_sp": "SP12",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 6,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "SP40",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    },
+    "gift_value_vnd": 390000
+  },
+  "RC34": {
+    "order": {
+      "ma_don": "POS110",
+      "kenh": "quay",
+      "ma_kh": "KH41",
+      "ngay_mua": "2026-12-13",
+      "ngay_nhan": "2026-12-13",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 22990000
+    },
+    "lines": [
+      {
+        "ma_don": "POS110",
+        "ma_sp": "SP13",
+        "sl": 1,
+        "don_gia": 22990000,
+        "giam_dong": 0,
+        "thanh_tien": 22990000,
+        "la_qua": 0,
+        "serial": "APP1373668281"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP13",
+      "ten": "iPhone 16 128GB",
+      "danh_muc": "dien_thoai",
+      "thuong_hieu": "Apple",
+      "gia_niem_yet": 22990000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "cáp USB-C",
+      "duoc_tra": 1,
+      "ton_kho": 13
+    },
+    "history": [
+      {
+        "ma_don": "POS093",
+        "ma_kh": "KH41",
+        "ma_sp": "SP02",
+        "sl": 1,
+        "so_tien": 450000,
+        "ngay": "2026-10-10",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "POS110",
+      "ma_sp": "SP13",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 2,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 0,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC35": {
+    "order": {
+      "ma_don": "SO185",
+      "kenh": "online",
+      "ma_kh": "KH22",
+      "ngay_mua": "2026-12-08",
+      "ngay_nhan": "2026-12-10",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "cod",
+      "tong_tien": 5290000
+    },
+    "lines": [
+      {
+        "ma_don": "SO185",
+        "ma_sp": "SP15",
+        "sl": 1,
+        "don_gia": 5290000,
+        "giam_dong": 0,
+        "thanh_tien": 5290000,
+        "la_qua": 0,
+        "serial": "XIA1567129244"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP15",
+      "ten": "Xiaomi Redmi Note 14",
+      "danh_muc": "dien_thoai",
+      "thuong_hieu": "Xiaomi",
+      "gia_niem_yet": 5290000,
+      "bao_hanh_thang": 18,
+      "loai_dac_thu": "thiet_bi_tk",
+      "co_serial": 1,
+      "phu_kien_kem": "sạc 33W; ốp lưng",
+      "duoc_tra": 1,
+      "ton_kho": 11
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO185",
+      "ma_sp": "SP15",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 5,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 0,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC36": {
+    "order": {
+      "ma_don": "SO186",
+      "kenh": "online",
+      "ma_kh": "KH07",
+      "ngay_mua": "2026-12-08",
+      "ngay_nhan": "2026-12-10",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 120000
+    },
+    "lines": [
+      {
+        "ma_don": "SO186",
+        "ma_sp": "SP30",
+        "sl": 1,
+        "don_gia": 120000,
+        "giam_dong": 0,
+        "thanh_tien": 120000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP30",
+      "ten": "Cáp USB-C to USB-C 1m Ugreen",
+      "danh_muc": "sac_cap",
+      "thuong_hieu": "Ugreen",
+      "gia_niem_yet": 120000,
+      "bao_hanh_thang": 3,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 7
+    },
+    "history": [
+      {
+        "ma_don": "SO168",
+        "ma_kh": "KH07",
+        "ma_sp": "SP30",
+        "sl": 1,
+        "so_tien": 120000,
+        "ngay": "2026-11-30",
+        "trang_thai": "da_hoan"
+      },
+      {
+        "ma_don": "SO169",
+        "ma_kh": "KH07",
+        "ma_sp": "SP30",
+        "sl": 1,
+        "so_tien": 120000,
+        "ngay": "2026-11-29",
+        "trang_thai": "da_hoan"
+      },
+      {
+        "ma_don": "SO170",
+        "ma_kh": "KH07",
+        "ma_sp": "SP30",
+        "sl": 1,
+        "so_tien": 120000,
+        "ngay": "2026-11-28",
+        "trang_thai": "da_hoan"
+      }
+    ],
+    "request": {
+      "ma_don": "SO186",
+      "ma_sp": "SP30",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 5,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC37": {
+    "order": {
+      "ma_don": "SO187",
+      "kenh": "online",
+      "ma_kh": "KH11",
+      "ngay_mua": "2026-12-12",
+      "ngay_nhan": "2026-12-14",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 480000
+    },
+    "lines": [
+      {
+        "ma_don": "SO187",
+        "ma_sp": "SP08",
+        "sl": 1,
+        "don_gia": 480000,
+        "giam_dong": 0,
+        "thanh_tien": 480000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP08",
+      "ten": "Chuột không dây Rapoo M500",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Rapoo",
+      "gia_niem_yet": 480000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 23
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO187",
+      "ma_sp": "SP08",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 1,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 1
+    }
+  },
+  "RC38": {
+    "order": {
+      "ma_don": "POS111",
+      "kenh": "quay",
+      "ma_kh": "KH18",
+      "ngay_mua": "2026-12-10",
+      "ngay_nhan": "2026-12-10",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "tien_mat",
+      "tong_tien": 6290000
+    },
+    "lines": [
+      {
+        "ma_don": "POS111",
+        "ma_sp": "SP20",
+        "sl": 1,
+        "don_gia": 6290000,
+        "giam_dong": 0,
+        "thanh_tien": 6290000,
+        "la_qua": 0,
+        "serial": "SAM2055826621"
+      }
+    ],
+    "product": {
+      "ma_sp": "SP20",
+      "ten": "Màn hình Samsung Odyssey G5 27 inch",
+      "danh_muc": "man_hinh",
+      "thuong_hieu": "Samsung",
+      "gia_niem_yet": 6290000,
+      "bao_hanh_thang": 24,
+      "loai_dac_thu": "thuong",
+      "co_serial": 1,
+      "phu_kien_kem": "cáp DisplayPort",
+      "duoc_tra": 1,
+      "ton_kho": 11
+    },
+    "history": [],
+    "request": {
+      "ma_don": "POS111",
+      "ma_sp": "SP20",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 5,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC39": {
+    "order": {
+      "ma_don": "SO188",
+      "kenh": "online",
+      "ma_kh": "KH19",
+      "ngay_mua": "2026-12-15",
+      "ngay_nhan": "",
+      "ma_giam": "",
+      "thanh_toan": "chua_thu",
+      "kenh_tt": "cod",
+      "tong_tien": 450000
+    },
+    "lines": [
+      {
+        "ma_don": "SO188",
+        "ma_sp": "SP02",
+        "sl": 1,
+        "don_gia": 450000,
+        "giam_dong": 0,
+        "thanh_tien": 450000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP02",
+      "ten": "Chuột không dây Logitech M331",
+      "danh_muc": "chuot",
+      "thuong_hieu": "Logitech",
+      "gia_niem_yet": 450000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "thuong",
+      "co_serial": 0,
+      "phu_kien_kem": "",
+      "duoc_tra": 1,
+      "ton_kho": 29
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO188",
+      "ma_sp": "SP02",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 0,
+      "sl_yeu_cau": 1,
+      "ly_do": "doi_y",
+      "muon": "tien",
+      "tinh_trang_kiem": "khong_loi_con_seal",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  },
+  "RC40": {
+    "order": {
+      "ma_don": "SO189",
+      "kenh": "online",
+      "ma_kh": "KH53",
+      "ngay_mua": "2026-12-09",
+      "ngay_nhan": "2026-12-11",
+      "ma_giam": "",
+      "thanh_toan": "da_thu",
+      "kenh_tt": "chuyen_khoan",
+      "tong_tien": 990000
+    },
+    "lines": [
+      {
+        "ma_don": "SO189",
+        "ma_sp": "SP38",
+        "sl": 1,
+        "don_gia": 990000,
+        "giam_dong": 0,
+        "thanh_tien": 990000,
+        "la_qua": 0,
+        "serial": ""
+      }
+    ],
+    "product": {
+      "ma_sp": "SP38",
+      "ten": "Đồng hồ Xiaomi Redmi Watch 5 Active",
+      "danh_muc": "dong_ho",
+      "thuong_hieu": "Xiaomi",
+      "gia_niem_yet": 990000,
+      "bao_hanh_thang": 12,
+      "loai_dac_thu": "in_ear",
+      "co_serial": 0,
+      "phu_kien_kem": "đế sạc",
+      "duoc_tra": 1,
+      "ton_kho": 27
+    },
+    "history": [],
+    "request": {
+      "ma_don": "SO189",
+      "ma_sp": "SP38",
+      "ngay_yeu_cau": "2026-12-15",
+      "so_ngay": 4,
+      "sl_yeu_cau": 1,
+      "ly_do": "hong",
+      "muon": "tien",
+      "tinh_trang_kiem": "loi_nsx",
+      "thieu_hop": 0,
+      "thieu_phu_kien": 0,
+      "ma_qua_thieu": "",
+      "da_kich_hoat": 0,
+      "da_dang_xuat": 1,
+      "serial_khop": 1,
+      "ho_so_mo_khac": 0
+    }
+  }
+}
