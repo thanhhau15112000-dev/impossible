@@ -1775,3 +1775,17 @@ footer#bottom {
   text-transform: uppercase;
   color: #ffffff !important;
 }
+
+/* Thứ tự form địa chỉ Việt Nam trước khi JS chạy */
+form[name="address_form"] {
+  .gs-addr-order-country { order: 20; }
+  .gs-addr-order-state { order: 21; }
+  .gs-addr-order-ward { order: 22; }
+  .gs-addr-order-street { order: 23; }
+  .gs-addr-order-note { order: 24; }
+}
+
+#wrapwrap select option {
+  background-color: #161920;
+  color: #f4f5f7;
+}

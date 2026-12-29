@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_gocsetup_vn_ward_public,gocsetup.vn.ward public read,model_gocsetup_vn_ward,base.group_public,1,0,0,0
+access_gocsetup_vn_ward_portal,gocsetup.vn.ward portal read,model_gocsetup_vn_ward,base.group_portal,1,0,0,0
+access_gocsetup_vn_ward_user,gocsetup.vn.ward user read,model_gocsetup_vn_ward,base.group_user,1,0,0,0
+access_gocsetup_vn_ward_system,gocsetup.vn.ward system all,model_gocsetup_vn_ward,base.group_system,1,1,1,1

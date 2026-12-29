@@ -18,12 +18,17 @@
         "website_sale",
     ],
     "data": [
+        "security/ir.model.access.csv",
+        "data/vn_wards_data.xml",
         "data/store_config.xml",
+        "views/res_partner_views.xml",
+        "views/address_templates.xml",
         "views/website_templates.xml",
     ],
     "assets": {
         "web.assets_frontend": [
             "gocsetup_demo/static/src/scss/gocsetup_theme.scss",
+            "gocsetup_demo/static/src/js/vn_address.js",
         ],
     },
     "post_init_hook": "post_init_hook",
