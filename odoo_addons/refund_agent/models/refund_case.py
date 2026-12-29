@@ -18,7 +18,8 @@ DECISION_FIELDS = frozenset(
     {"return_picking_id", "credit_id", "payment_id", "pos_refund_id", "return_method",
      "shipping_mode", "shipping_client", "tracking_code", "shipping_status",
      "current_assessment_id", "approved_assessment_id", "cancel_hold", "cancel_version",
-     "previously_approved", "refund_approver_id"}
+     "previously_approved", "refund_approver_id",
+     "serial_report_read", "serial_report_note", "serial_report_photo"}
 )
 
 TICKET_STATES: list[tuple[str, str]] = [

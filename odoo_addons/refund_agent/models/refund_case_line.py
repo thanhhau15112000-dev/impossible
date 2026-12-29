@@ -160,6 +160,7 @@ class RefundCaseLine(models.Model):
             ("not_applicable", "Không áp dụng"),
             ("matched", "Khớp"),
             ("mismatched", "Không khớp"),
+            ("unreadable", "Không đọc được"),
         ],
         string="Trạng thái serial",
         default="unknown",

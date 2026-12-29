@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import TransactionCase, tagged
+from odoo.tests import Form, TransactionCase, tagged
 
 from odoo.addons.refund_agent.services import read_order_snapshot
 from odoo.addons.refund_agent.wizard.return_flow import clean_reasons
@@ -226,6 +226,20 @@ class TestReturnFixes(TransactionCase):
         """Mở và xác nhận form như giao diện: chỉ gửi giá trị điền sẵn."""
         action = case.with_user(user).action_flow()
         return self.env["refund.flow"].with_user(user).with_context(action["context"]).create({})
+
+    def test_prefilled_receipt_can_be_sent_to_manager(self):
+        case, _order, inspector = self._case_waiting_receipt(serials=("SN-C",))
+        case.sudo().line_ids.write({"reserved_serials": "SN-C"})
+        action = case.with_user(inspector).action_flow()
+        form = Form(self.env["refund.flow"].with_user(inspector).with_context(action["context"]),
+                    view="refund_agent.view_return_flow")
+        self.assertEqual(form.serials, "SN-C")
+        form.serial_escalate = True
+        self.assertFalse(form.serials)
+        self.assertFalse(form.demo_prefill)
+        form.save().action_apply()
+        self.assertEqual(case.line_id.serial_status, "unreadable")
+        self.assertEqual(case.state, "waiting_return")
 
     def test_demo_forms_open_prefilled(self):
         case, _order, inspector = self._case_waiting_receipt(serials=("SN-A", "SN-B"))
