@@ -12,7 +12,7 @@ Python 3.12, Odoo 19 Community, PostgreSQL 16, OpenAI hoặc Claude API (chốt 
 
 - `odoo_addons/`: `refund_agent` (nghiệp vụ hoàn tiền), `gocsetup_demo` (cửa hàng mẫu), `itc_return_demo` (luồng trả hàng chạy thử).
 - `src/impossible/`: package Python.
-- `tools/`: `refund_rules.py` là bản tham chiếu của chính sách D3, kèm test `test_refund_rules_ref.py`; `gen_data.py` sinh dữ liệu mẫu; `import_odoo.py` nạp dữ liệu vào Odoo.
+- `tools/`: `refund_rules.py` là bản tham chiếu của chính sách D3, kèm test `test_refund_rules_ref.py`; `gen_data.py` sinh dữ liệu mẫu; `import_odoo.py` nạp dữ liệu vào Odoo; `setup_demo_users.py` đồng bộ bộ 5 tài khoản demo cục bộ.
 - `data/mau/`: dữ liệu mô phỏng dạng CSV, sinh bằng `tools/gen_data.py`, không sửa tay.
 - `tests/`: test `pytest` cho phần không cần Odoo, tên file theo mẫu `test_*.py`.
 - `docs/`: tài liệu theo nhóm requirements, business, research, design, planning, testing. Trước khi code, đọc SRS và [kiến trúc](docs/design/architecture.md).
@@ -22,6 +22,7 @@ Python 3.12, Odoo 19 Community, PostgreSQL 16, OpenAI hoặc Claude API (chốt 
 - Cài phụ thuộc: `uv sync --locked`
 - Sinh dữ liệu mẫu: `uv run python tools/gen_data.py`
 - Kiểm tra trước khi push: `uv run python -m compileall -q src tests`, `uv run python -m mypy`, `uv run python -m pytest`, `uv build`
+- Đồng bộ 5 tài khoản demo cục bộ (`khach.demo`, `cskh.demo`, `kho.demo`, `quanly.demo`, `ketoan.demo`, không gắn mật khẩu mặc định vào addon): `py -3.12 tools/setup_demo_users.py --db gocsetup_demo --admin-password <admin_pw> --demo-password <demo_pw> --cleanup-old` (thêm `--dry-run` để xem trước)
 - Chạy Odoo và test addon bằng Docker: xem [README](README.md#chạy-odoo-19-cục-bộ)
 
 ## Mã nguồn Python
