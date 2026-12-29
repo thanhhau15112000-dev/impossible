@@ -5,7 +5,7 @@
         <field name="model">refund.case</field>
         <field name="arch" type="xml">
             <list string="Danh sách Ticket hoàn tiền" js_class="refund_case_list" limit="20">
-                <field name="name"/>
+                <field name="name" width="140px"/>
                 <field name="order_name"/>
                 <field name="product_ids" widget="many2many_tags"/>
                 <field name="customer_display"/>
@@ -16,6 +16,7 @@
                        decoration-warning="state in ('waiting_return', 'received', 'inspected', 'waiting_confirm', 'waiting_approval')"
                        decoration-success="state in ('approved', 'paid')"
                        decoration-muted="state in ('closed', 'cancelled')"/>
+                <field name="turn_hint" optional="show"/>
                 <field name="requested_at" string="Thời điểm yêu cầu"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
                 <field name="purchase_channel" optional="hide"/>
@@ -31,6 +32,7 @@
         <field name="arch" type="xml">
             <form string="Ticket hoàn tiền" create="0" duplicate="0">
                 <sheet>
+                    <field name="name" invisible="1"/>
                     <field name="state" widget="refund_progress" readonly="1" class="w-100"/>
                     <field name="flow_step" invisible="1"/>
                     <field name="review_summary" invisible="1"/>
@@ -118,13 +120,14 @@
                         <field name="shipping_status" widget="refund_shipping" class="d-block w-100 mt-2" nolabel="1"
                                invisible="return_method != 'ghn' or not shipping_status"/>
                     </div>
+                    <field name="turn_mine" invisible="1"/>
+                    <div class="d-flex flex-wrap mb-2" invisible="not turn_hint">
+                        <field name="turn_hint" class="oe_inline badge rounded-pill text-bg-primary fs-6 mb-0" invisible="not turn_mine"/>
+                        <field name="turn_hint" class="oe_inline badge rounded-pill text-bg-secondary fs-6 mb-0" invisible="turn_mine"/>
+                    </div>
                     <div class="fs-5 mb-2" invisible="not next_hint">Tiếp theo: <field name="next_hint" class="oe_inline fw-bold"/></div>
                     <field name="no_collection" invisible="not no_collection" class="fw-bold text-primary w-100 mb-2"/>
                     <field name="masked_email" widget="refund_email_code" class="w-100" invisible="flow_step != 'verify'" groups="refund_agent.group_refund_intake"/>
-                    <div invisible="flow_step != 'verify'" groups="!refund_agent.group_refund_intake" class="text-muted">Chờ xác minh khách hàng</div>
-                    <div invisible="flow_step not in ('reserve', 'calculate')" groups="!refund_agent.group_refund_intake" class="text-muted">Chờ nhân viên tiếp nhận</div>
-                    <div invisible="flow_step != 'receive'" groups="!refund_agent.group_refund_inspection" class="text-muted">Chờ kho nhận hàng</div>
-                    <div invisible="flow_step != 'inspect'" groups="!refund_agent.group_refund_inspection" class="text-muted">Chờ kho kiểm hàng</div>
                     <div invisible="flow_step != 'serial'" class="mb-2">
                         <group>
                             <field name="serial_expected"/>
@@ -266,13 +269,13 @@
         <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="inside">
-                    <group string="Đánh giá và giữ chi" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
+                    <group string="Đánh giá và tạm giữ chi" invisible="not current_assessment_id and cancel_hold == 'none'" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
                         <field name="current_assessment_id"/>
-                        <field name="approved_assessment_id"/>
-                        <field name="refund_approver_id"/>
-                        <field name="previously_approved"/>
-                        <field name="cancel_hold"/>
-                        <field name="cancel_version"/>
+                        <field name="approved_assessment_id" invisible="not approved_assessment_id"/>
+                        <field name="refund_approver_id" invisible="not refund_approver_id"/>
+                        <field name="previously_approved" invisible="not previously_approved"/>
+                        <field name="cancel_hold" invisible="cancel_hold == 'none'"/>
+                        <field name="cancel_version" groups="base.group_no_one"/>
                     </group>
                 <notebook>
                 <page string="Bồi thường và lịch sử" name="assessment"
@@ -283,12 +286,12 @@
                             <field name="extra_refund_reason" readonly="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id"
                                    required="extra_refund > 0"/>
                         </group>
-                        <group string="Đánh giá hiện tại">
+                        <group string="Đánh giá hiện tại" invisible="not current_assessment_id">
                             <field name="assessment_route"/>
-                            <field name="assessment_amount"/>
+                            <field name="assessment_money"/>
                         </group>
                     </group>
-                    <field name="assessment_details" nolabel="1"/>
+                    <field name="assessment_reasons" nolabel="1" style="white-space: pre-line"/>
                     <button name="action_assessment_history" type="object" string="Lịch sử đánh giá"/>
                 </page>
                 </notebook>
@@ -316,7 +319,7 @@
                 <p invisible="step != 'cancel'">Phiếu nhập trả chưa nhận cũng bị hủy.</p>
                 <div class="bg-light border rounded p-3 mb-3">
                     <h5><field name="product" class="w-100"/></h5>
-                    Đơn <field name="order_code" class="oe_inline fw-bold"/> · Khách muốn trả <field name="requested" class="oe_inline fw-bold"/> <field name="reason" class="oe_inline" invisible="step != 'inspect'"/>
+                    Đơn <field name="order_code" class="oe_inline fw-bold"/> · Khách muốn trả <field name="requested" class="oe_inline fw-bold"/><span invisible="step != 'inspect'"> · </span><field name="reason" class="oe_inline" invisible="step != 'inspect'"/>
                 </div>
                 <group invisible="step != 'reserve'">
                     <field name="method" widget="radio" required="step == 'reserve'"/>

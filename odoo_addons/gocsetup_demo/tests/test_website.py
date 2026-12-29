@@ -69,3 +69,16 @@ class TestGocSetUpWebsite(HttpCase):
 
         cart_resp = self.url_open("/shop/cart")
         self.assertEqual(cart_resp.status_code, 200)
+
+    def test_shop_cart_is_priced_in_vnd(self):
+        user = self.env.ref("gocsetup_demo.portal_user_kh01")
+        user.sudo().password = "shop_cart_test_password"
+        self.authenticate(user.login, "shop_cart_test_password")
+        mouse = self.env["product.template"].search([("default_code", "=", "GS-09")], limit=1)
+        before = self.env["sale.order"].search([("partner_id", "=", user.partner_id.id)])
+        self.make_jsonrpc_request("/shop/cart/add", {
+            "product_template_id": mouse.id, "product_id": mouse.product_variant_id.id, "quantity": 1,
+        })
+        cart = self.env["sale.order"].search([("partner_id", "=", user.partner_id.id)]) - before
+        self.assertEqual(len(cart), 1)
+        self.assertEqual(cart.currency_id.name, "VND")

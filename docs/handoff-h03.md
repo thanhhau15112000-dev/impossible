@@ -18,6 +18,8 @@ odoo --stop-after-init --without-demo=True -d gocsetup_demo -u gocsetup_demo --t
 
 Trên DB sạch có `account`, [hooks.py](../odoo_addons/gocsetup_demo/hooks.py) thay `_auto_install_template` của Odoo 19 bằng `setup_store(env)` để nạp thẳng hệ thống tài khoản `vn` (VND), bảng giá VND, journal `cash`/`bank`, `pos.config` `Quầy GocSetUp` và dữ liệu mẫu ngay sau khi registry tải xong.
 
+`Bảng giá GocSetUp (VND)` có `sequence` 1 để đơn mới mặc định tính bằng VND, đứng trước bảng giá `Mặc định` do Odoo tự sinh. Database cài từ phiên bản `gocsetup_demo` 19.0.1.0.0 nhận thay đổi này khi chạy `-u gocsetup_demo`. Đơn đã tạo giữ nguyên bảng giá cũ.
+
 Biến môi trường tùy chọn khi nạp dữ liệu:
 - `REFUND_SHIFT=auto` (mặc định): dời ngày sao cho mốc `2026-12-15` thành ngày hiện tại để giữ đúng số ngày xét hạn.
 - `REFUND_SHIFT=0` (hoặc số nguyên): giữ ngày gốc hoặc dời đúng số ngày chỉ định.

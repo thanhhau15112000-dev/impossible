@@ -188,7 +188,7 @@ class RefundOrderLookup(models.TransientModel):
         """Mở lại chính màn hình này để hiện dữ liệu mới."""
         return {
             "type": "ir.actions.act_window",
-            "name": "Tra cứu đơn",
+            "name": "Tạo Ticket trả hàng · Tra cứu đơn",
             "res_model": self._name,
             "res_id": self.id,
             "view_mode": "form",
@@ -479,7 +479,7 @@ class RefundOrderLookupLine(models.TransientModel):
     # Mỗi mã một dòng để không bị cắt mất phần ghi chú đã hủy hay phiếu hoàn.
     invoice_names = fields.Text(string="Mã hóa đơn")
     purchased_at = fields.Datetime(string="Ngày mua")
-    masked_customer = fields.Char(string="Khách hàng")
+    masked_customer = fields.Char(string="Khách hàng", help="Tên khách được che cho đến khi xác minh.")
 
     tab_detail = fields.Char(compute="_compute_tab_detail", string="Chi tiết")
 

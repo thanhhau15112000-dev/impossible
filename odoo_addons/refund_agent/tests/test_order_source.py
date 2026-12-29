@@ -281,6 +281,12 @@ class TestOrderSource(TransactionCase):
         line = read_order_lines(self.session, "sales", self.order.id)[1]
         self.assertEqual((line.returned_qty, line.held_qty), (1, 0))
 
+        # Liên kết không còn khớp dữ liệu kho: dịch vụ báo bằng lỗi của hợp đồng đọc đơn.
+        mismatch = OdooValidationError("Phiếu trả phải khớp dòng bán, sản phẩm và số lượng.")
+        with patch.object(type(rows), "_check_refund_stock_move", side_effect=mismatch), \
+                self.assertRaisesRegex(ValidationError, "phải khớp"):
+            read_order_lines(self.session, "sales", self.order.id)
+
     def _verified(self) -> dict:
         """Căn cứ xác minh chủ đơn, thiếu thì Ticket không rời trạng thái nháp."""
         return {"verification_method": "invoice", "verified_by_id": self.env.uid,

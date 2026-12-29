@@ -145,7 +145,8 @@ class ReturnShipping(models.Model):
 class PickupDetails(models.TransientModel):
     _inherit = "refund.flow"
 
-    method = fields.Selection(METHODS, string="Phương thức trả hàng")
+    method = fields.Selection(METHODS, string="Phương thức trả hàng",
+                              help="Khách tự mang hàng đến, hoặc đặt đơn vị vận chuyển đến lấy.")
     mode = fields.Selection(MODES, compute="_mode")
     pickup_name = fields.Char(string="Người gửi")
     pickup_phone = fields.Char(string="Điện thoại")

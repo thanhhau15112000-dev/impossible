@@ -4,6 +4,8 @@ from odoo import Command
 
 COMPANY_NAME = "GocSetUp"
 PRICELIST_NAME = "Bảng giá GocSetUp (VND)"
+# Odoo lấy bảng giá đầu tiên theo sequence, bảng giá "Mặc định" tự sinh có sequence 10.
+PRICELIST_SEQUENCE = 1
 POS_CONFIG_NAME = "Quầy GocSetUp"
 CASH_PM_NAME = "Tiền mặt (GocSetUp)"
 BANK_PM_NAME = "Chuyển khoản/Thẻ (GocSetUp)"
@@ -57,6 +59,7 @@ def _ensure_pricelist(env, company, vnd):
                 "company_id": company.id,
             }
         )
+    pricelist.sequence = PRICELIST_SEQUENCE
     return pricelist
 
 

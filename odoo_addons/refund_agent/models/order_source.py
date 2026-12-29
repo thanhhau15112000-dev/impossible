@@ -507,7 +507,10 @@ class RefundOrderSource(models.AbstractModel):
             ) == 0
             if qty > 0 and qty.is_integer() and row.price_total > 0 and (full_value or row.refund_stock_move_id):
                 if row.refund_stock_move_id:
-                    row._check_refund_stock_move()
+                    try:
+                        row._check_refund_stock_move()
+                    except OdooValidationError as error:
+                        raise ValidationError(str(error)) from error
                     linked += int(qty)
                 if credit.payment_state == "paid":
                     units += int(qty)
