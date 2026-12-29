@@ -168,7 +168,7 @@ class RefundCase(models.Model):
             ("other", "Khác"),
         ],
         string="Phương thức hoàn",
-    )
+        help='Cách cửa hàng trả tiền lại cho khách.')
     verification_method = fields.Char(string="Cách xác minh")
     verified_by_id = fields.Many2one("res.users", string="Người xác minh")
     verified_at = fields.Datetime(string="Thời điểm xác minh")
@@ -182,10 +182,14 @@ class RefundCase(models.Model):
         copy=False,
         index=True,
     )
-    extra_refund = fields.Integer(string="Bồi thường thêm (VND)", copy=False)
-    extra_refund_reason = fields.Text(string="Lý do bồi thường", copy=False)
-    assessment_amount = fields.Char(related="current_assessment_id.amount_display", compute_sudo=False)
-    assessment_route = fields.Selection(related="current_assessment_id.route", compute_sudo=False)
+    extra_refund = fields.Integer(string="Bồi thường thêm (VND)", copy=False,
+        help='Khoản cửa hàng trả thêm ngoài tiền hàng. Chỉ nhập được khi Ticket đang ở trạng thái Đã kiểm hàng.')
+    extra_refund_reason = fields.Text(string="Lý do bồi thường", copy=False,
+        help='Bắt buộc khi có bồi thường thêm. Người duyệt đọc lý do này.')
+    assessment_amount = fields.Char(related="current_assessment_id.amount_display", compute_sudo=False,
+        help='Số tiền của lần tính gần nhất. Đây chưa phải số đã chi.')
+    assessment_route = fields.Selection(related="current_assessment_id.route", compute_sudo=False,
+        help='Kết quả xét theo chính sách: hoàn tiền, đổi hàng, từ chối, hoặc không phải hoàn vì đơn chưa thu tiền.')
     assessment_details = fields.Text(related="current_assessment_id.explanation", compute_sudo=False)
 
     @api.constrains("extra_refund", "extra_refund_reason")
@@ -199,21 +203,23 @@ class RefundCase(models.Model):
     current_assessment_id = fields.Many2one(
         "refund.assessment", string="Đánh giá hiện tại", readonly=True, copy=False,
         ondelete="restrict", check_company=True,
-    )
+        help='Bản tính tiền đang dùng. Thông tin thay đổi thì phải tính lại và có bản mới.')
     approved_assessment_id = fields.Many2one(
         "refund.assessment", string="Đánh giá đã duyệt", readonly=True, copy=False,
         ondelete="restrict", check_company=True,
-    )
-    previously_approved = fields.Boolean(string="Đã từng duyệt", readonly=True, copy=False)
+        help='Bản tính tiền người duyệt đã chốt. Chỉ được chi theo bản này.')
+    previously_approved = fields.Boolean(string="Đã từng duyệt", readonly=True, copy=False,
+        help='Ticket từng được duyệt rồi bị đưa về để tính lại.')
     refund_approver_id = fields.Many2one(
         "res.users", string="Người duyệt hiện tại", readonly=True, copy=False,
-    )
+        help='Người đã duyệt phương án đang chờ chi.')
     cancel_hold = fields.Selection(
         [("none", "Không chặn"), ("requested", "Chờ xét hủy"),
          ("withdrawn_hold", "Chờ quản lý gỡ giữ")],
         string="Tạm dừng chi", required=True, default="none", readonly=True, copy=False,
-    )
-    cancel_version = fields.Integer(string="Phiên bản khi xin hủy", readonly=True, copy=False)
+        help='Khách xin hủy sau khi đã duyệt thì việc chi bị tạm giữ cho đến khi quản lý quyết định.')
+    cancel_version = fields.Integer(string="Phiên bản khi xin hủy", readonly=True, copy=False,
+        help='Phiên bản Ticket tại lúc khách xin hủy, dùng để đối chiếu.')
 
     version = fields.Integer(
         string="Phiên bản dữ liệu",

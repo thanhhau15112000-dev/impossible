@@ -9,6 +9,8 @@
                 <field name="matched_by" invisible="1"/>
                 <field name="selected_id" invisible="1"/>
                 <field name="has_more" invisible="1"/>
+                <div class="text-muted mb-2" invisible="selected_id">Bước 1/2: tìm và chọn đơn khách muốn trả hàng.</div>
+                <div class="text-muted mb-2" invisible="not selected_id">Bước 2/2: chọn sản phẩm và lý do, rồi bấm Tạo Ticket.</div>
                 <div invisible="selected_id">
                     <div class="nav nav-tabs mb-3">
                         <button name="action_tab" type="object" string="Gần đây" class="nav-link" context="{'lookup_tab': 'recent'}" invisible="matched_by == 'recent'"/>
@@ -162,7 +164,7 @@
     </record>
 
     <record id="refund_order_lookup_action" model="ir.actions.act_window">
-        <field name="name">Tra cứu đơn</field>
+        <field name="name">Tạo Ticket trả hàng · Tra cứu đơn</field>
         <field name="res_model">refund.order.lookup</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>

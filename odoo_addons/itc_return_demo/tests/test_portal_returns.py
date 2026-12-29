@@ -52,6 +52,8 @@ class TestReturnPortalBlockedOrder(HttpCase):
             page = self._page()
             self.assertIn(self.usd_order.name, page)
             self.assertIn("Đơn không tính bằng VND.", page)
+            self.assertIn(f"báo mã đơn {self.usd_order.name}", page)
+            self.assertIn("Hàng thử USD", page)
             self.assertIn(f"/my/returns/request/sales/{self.so001.id}", page)
             self.assertNotIn(f"/my/returns/request/sales/{self.usd_order.id}", page)
             token = self._csrf(page)
@@ -69,7 +71,7 @@ class TestReturnPortalBlockedOrder(HttpCase):
                 "csrf_token": token, f"reason_{mouse.id}": "damaged", f"qty_{mouse.id}": "1"})
             case = self._cases() - before
             self.assertEqual(len(case), 1)
-            self.assertIn(case.name, page)
+            self.assertIn(f"Đã gửi yêu cầu <strong>{case.name}</strong>", page)
             self.assertIn("Đơn không tính bằng VND.", page)
         self.assertIn("Chỉ hỗ trợ đơn hàng tính bằng VND.", "\n".join(logs.output))
 

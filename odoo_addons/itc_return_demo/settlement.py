@@ -15,7 +15,7 @@ class CompensationEdit(models.TransientModel):
     _name = "refund.compensation.edit"
     _description = "Sửa bồi thường trước khi chi"
 
-    case_id = fields.Many2one("refund.case", required=True, readonly=True)
+    case_id = fields.Many2one("refund.case", string="Ticket", required=True, readonly=True)
     revision = fields.Integer(required=True, readonly=True)
     assessment_id = fields.Many2one("refund.assessment", required=True, readonly=True)
     amount = fields.Integer(string="Bồi thường mới (đồng)", required=True)
@@ -43,17 +43,22 @@ class Settlement(models.Model):
 
     # Bản demo chỉ chi qua chuyển khoản; ghi ngay khi tạo để không đổi phiên bản đã tính.
     refund_method = fields.Selection(default="bank_transfer")
-    payee_info = fields.Char(compute="_payee_info", string="Người nhận")
+    payee_info = fields.Char(compute="_payee_info", string="Người nhận",
+        help='Người nhận tiền hoàn và tài khoản trên hồ sơ. Bản thử nghiệm không chuyển tiền thật.')
     evidence_ids = fields.Many2many("ir.attachment", compute="_evidence", string="Bằng chứng của khách")
     customer_choice = fields.Selection([
         ("decline", "Không đồng ý"), ("review", "Yêu cầu xem xét lại"), ("accept", "Đã đồng ý"),
-    ], string="Phản hồi của khách", readonly=True, copy=False)
+    ], string="Phản hồi của khách", readonly=True, copy=False,
+        help='Câu trả lời của khách trên cổng khách hàng: đồng ý, xin xem xét lại, hoặc không đồng ý và nhận lại hàng.')
     customer_feedback = fields.Text(string="Nội dung phản hồi", readonly=True, copy=False)
     return_channel = fields.Selection([("counter", "Khách đến lấy"), ("carrier", "Gửi qua vận chuyển")],
-                                      string="Cách trả lại hàng", copy=False)
-    outbound_tracking = fields.Char(string="Mã vận đơn gửi lại", copy=False)
+                                      string="Cách trả lại hàng", copy=False,
+        help='Cách giao lại cho khách món không được hoàn.')
+    outbound_tracking = fields.Char(string="Mã vận đơn gửi lại", copy=False,
+        help='Mã vận đơn của chuyến gửi trả hàng lại cho khách, tạo ở đơn vị vận chuyển.')
     has_rejected = fields.Boolean(compute="_is_unpaid")
-    approval_level = fields.Char(compute="_is_unpaid", string="Cấp duyệt")
+    approval_level = fields.Char(compute="_is_unpaid", string="Cấp duyệt",
+        help='Ai cần duyệt khoản này, tùy theo số tiền. Khoản vượt hạn mức trưởng ca phải do quản lý duyệt.')
     checking_payment = fields.Boolean(string="Đang đối soát", readonly=True, copy=False)
     compensation_payment_id = fields.Many2one(
         "account.payment", string="Phiếu chi bồi thường", readonly=True, copy=False,
@@ -96,6 +101,28 @@ class Settlement(models.Model):
             case.approval_level = {"manager": "Quản lý", "shift_lead": "Trưởng ca"}.get(
                 evidence.get("settlement", {}).get("approver"))
             case.demo_unpaid = case.customer_choice == "decline" or row.route in ("unpaid", "reject")
+
+    def _turn_role(self):
+        if not self._next_step() and (self.state == "paid" or (self.state == "inspected" and self.demo_unpaid)):
+            return "intake" if self._handoff_missing() else self._close_role()
+        role = super()._turn_role()
+        if role == "approval":
+            settlement = (self.current_assessment_id.sudo().evidence or {}).get("settlement", {})
+            if settlement.get("approver") == "manager":
+                return "manager"
+        return role
+
+    def _turn_mine(self, role):
+        # Người đã duyệt không được tự chi hoặc đối soát khoản đó.
+        if role == "payout" and self.demo_approver_id == self.env.user:
+            return False
+        return super()._turn_mine(role)
+
+    def _handoff_missing(self) -> bool:
+        """Còn hàng bị từ chối mà chưa chọn cách trả lại cho khách."""
+        return (self.state in ("inspected", "paid") and self.has_rejected
+                and (not self.return_channel
+                     or (self.return_channel == "carrier" and not (self.outbound_tracking or "").strip())))
 
     def _close_role(self):
         """Trả lại toàn bộ hàng, không chi: người duyệt đóng. Còn lại: tiếp nhận đóng."""
@@ -212,6 +239,12 @@ class Settlement(models.Model):
     def _next_hint(self):
         if self.checking_payment:
             return "Đối soát chứng từ chi trước khi chi lại."
+        if self.state == "received" and self.customer_choice == "review":
+            return "Khách yêu cầu xem xét lại. Kiểm lại hàng và ghi kết quả."
+        if not self._next_step() and self._handoff_missing():
+            return "Chọn cách trả lại hàng bị từ chối cho khách (gửi vận chuyển thì nhập mã vận đơn)."
+        if self.state == "paid":
+            return "Đóng Ticket để kết thúc."
         return super()._next_hint()
 
     def _next_step(self):
