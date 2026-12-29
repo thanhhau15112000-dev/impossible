@@ -167,6 +167,28 @@ class TestGocSetUpSetup(TransactionCase):
             2,
         )
 
+    def test_new_order_defaults_to_vnd_pricelist(self):
+        # Tắt tính năng bảng giá thì đơn lấy VND từ công ty và test không chứng minh được gì.
+        self.env.ref("base.group_user").implied_ids |= self.env.ref("product.group_product_pricelist")
+        usd = self.env.ref("base.USD")
+        usd.active = True
+        self.env["product.pricelist"].create(
+            {"name": "Mặc định USD", "currency_id": usd.id, "company_id": self.company.id, "sequence": 10}
+        )
+        pricelist = self.env["product.pricelist"].search(
+            [("name", "=", PRICELIST_NAME), ("company_id", "=", self.company.id)],
+        )
+        website = self.env["website"].search([("company_id", "=", self.company.id)], limit=1)
+        self.assertTrue(pricelist._is_available_on_website(website))
+
+        for partner in (
+            self.env.ref("gocsetup_demo.portal_user_kh01").partner_id,
+            self.env["res.partner"].create({"name": "Khách mới"}),
+        ):
+            order = self.env["sale.order"].create({"partner_id": partner.id})
+            self.assertEqual(order.pricelist_id, pricelist)
+            self.assertEqual(order.currency_id.name, "VND")
+
     def test_sales_order_delivery_and_payment_flow(self):
         partner = self.env.ref("gocsetup_demo.partner_demo_online")
         pricelist = self.env["product.pricelist"].search(

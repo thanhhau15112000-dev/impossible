@@ -1,6 +1,6 @@
 {
     "name": "GocSetUp Demo",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "summary": "Cửa hàng merchant mẫu GocSetUp trên Odoo 19 Community",
     "category": "Sales",
     "author": "Impossible Team",

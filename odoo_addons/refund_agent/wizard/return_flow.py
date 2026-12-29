@@ -46,7 +46,7 @@ STEPS = {
 STEP_HINTS = {
     "verify": "Xác minh khách hàng.",
     "reserve": "Chọn cách khách trả hàng.",
-    "shipping": "Chờ đơn vị vận chuyển giao hàng về kho.",
+    "shipping": "Cập nhật vận đơn đến khi hàng giao về kho.",
     "receive": "Xác nhận nhận hàng.",
     "inspect": "Ghi nhận kết quả kiểm hàng.",
     "calculate": "Tính tiền hoàn.",
@@ -59,6 +59,16 @@ STATE_HINTS = {
     "approved": "Chi hoàn tiền.",
 }
 
+# Vai đang giữ việc tiếp theo, hiện trên đầu Ticket.
+TURN_LABELS = {
+    "intake": "Tiếp nhận", "inspection": "Kho", "approval": "Người duyệt", "manager": "Quản lý",
+    "payout": "Kế toán chi", "customer": "Khách hàng",
+}
+STEP_ROLES = {
+    "verify": "intake", "reserve": "intake", "shipping": "intake", "receive": "inspection",
+    "inspect": "inspection", "serial": "manager", "calculate": "intake", "resolve": "intake",
+}
+STATE_ROLES = {"waiting_confirm": "customer", "waiting_approval": "approval", "approved": "payout"}
 
 # Kho đã cầm hàng nhưng chưa đối chiếu được sê-ri, chờ Quản lý quyết định (CS-3.4).
 SERIAL_PENDING = ("unreadable", "mismatched")
@@ -106,9 +116,7 @@ def clean_reasons(explanation: str, seal: str | bool = False) -> list[str]:
             code = seal or entry.split(":", 1)[1].strip(" .")
             labels = {"còn nguyên": "Còn nguyên", "đã mở": "Đã mở", "không áp dụng": "Không có niêm phong"}
             entry = "Niêm phong · " + dict(SEALS).get(code, labels.get(code, "Chưa rõ"))
-        if entry.startswith("Trừ "):
-            entry = entry.replace(",", ".")
-        reasons.append(entry)
+        reasons.append(re.sub(r"(?<=\d),(?=\d{3}(?!\d))", ".", entry))
     return reasons
 
 
@@ -314,13 +322,19 @@ class ReturnCase(models.Model):
     can_cancel = fields.Boolean(compute="_can_cancel")
     flow_step = fields.Char(compute="_flow_display")
     next_hint = fields.Char(compute="_flow_display")
+    turn_hint = fields.Char(string="Lượt xử lý", compute="_flow_display",
+                            help="Ai đang giữ việc tiếp theo của Ticket, tính theo tài khoản đang đăng nhập.")
+    turn_mine = fields.Boolean(compute="_flow_display")
+    assessment_reasons = fields.Text(compute="_assessment_reasons", compute_sudo=False)
+    assessment_money = fields.Char(string="Số tiền đề xuất", compute="_assessment_reasons", compute_sudo=False,
+                                   help="Số tiền của lần tính gần nhất. Đây chưa phải số đã chi.")
     flow_product = fields.Char(compute="_flow_display")
     flow_order = fields.Char(compute="_flow_display")
     flow_amount = fields.Char(compute="_flow_display")
     amount_label = fields.Char(compute="_flow_display")
     flow_message = fields.Text(compute="_flow_display")
     received_count = fields.Integer(compute="_flow_display")
-    finding = fields.Char(compute="_flow_display")
+    finding = fields.Char(compute="_flow_display", string="Kết luận kho")
     request_note = fields.Text(compute="_flow_display")
 
     serial_report_read = fields.Char(string="Sê-ri kho đọc được", readonly=True, copy=False)
@@ -409,11 +423,16 @@ class ReturnCase(models.Model):
 
     def _next_hint(self) -> str | bool:
         step = self._next_step()
+        if step == "shipping" and self.shipping_status == "failed":
+            return "Đơn vị vận chuyển lấy hàng thất bại. Cập nhật để hẹn lấy lại, hoặc hủy vận đơn."
         if step == "calculate" and self.current_assessment_id:
             row = self.current_assessment_id
             if row.has_access("read") and row.case_version == self.version:
+                if row.route == "review":
+                    return "Chưa đủ căn cứ để tính. Xem lý do bên dưới. Nếu kết quả kiểm chưa đúng, Kho sửa rồi Tiếp nhận tính lại."
                 if row.route == "exchange":
-                    return "Xem điều kiện đổi hàng. Chỉ tính lại khi có thông tin mới."
+                    return ("Đổi hàng cho khách ngoài hệ thống. Bản này chưa có bước đổi hàng nên Ticket giữ nguyên trạng thái."
+                            " Chỉ tính lại khi có thông tin mới.")
                 if any(f.get("calculation", {}).get("blocked_reason") == "full_group"
                        for f in self._assessment_facts().values()):
                     return "Đối chiếu các món còn thiếu. Chưa được hoàn riêng."
@@ -425,6 +444,23 @@ class ReturnCase(models.Model):
         if self.state == "inspected":
             return "Không phát sinh hoàn tiền. Bàn giao lại hàng bị từ chối (nếu có) rồi đóng Ticket."
         return STATE_HINTS.get(self.state, False)
+
+    def _turn_role(self) -> str | bool:
+        """Vai đang giữ việc tiếp theo, False nếu không còn ai phải làm."""
+        step = self._next_step()
+        if step:
+            return STEP_ROLES.get(step, False)
+        return STATE_ROLES.get(self.state, False)
+
+    def _turn_mine(self, role: str) -> bool:
+        return role != "customer" and self.env.user.has_group(f"refund_agent.group_refund_{role}")
+
+    @api.depends("assessment_details", "assessment_amount")
+    @api.depends_context("uid")
+    def _assessment_reasons(self):
+        for case in self:
+            case.assessment_reasons = "\n".join(clean_reasons(case.assessment_details or ""))
+            case.assessment_money = (case.assessment_amount or "").replace(",", ".") or False
 
     def _hold_problem(self) -> str | None:
         """Lý do không thể giữ hàng cho bản nháp này, hoặc None nếu còn đủ số lượng."""
@@ -455,6 +491,14 @@ class ReturnCase(models.Model):
             case.received_count = sum(case.line_ids.mapped("received_qty"))
             case.flow_step = case._next_step() if line else False
             case.next_hint = case._next_hint() if line else False
+            role = case._turn_role() if line else False
+            case.turn_mine = bool(role) and case._turn_mine(role)
+            if case.state in ("closed", "cancelled"):
+                case.turn_hint = "Đã kết thúc"
+            elif role:
+                case.turn_hint = "Đến lượt bạn" if case.turn_mine else f"Đang chờ: {TURN_LABELS[role]}"
+            else:
+                case.turn_hint = False
             case.flow_product = ", ".join(case.line_ids.mapped("return_product"))
             case.flow_order = case.verification_ref if case.verified_at else (source.order_id.name if source else False)
             case.request_note = "\n".join(filter(None, case.line_ids.mapped("customer_note")))
@@ -476,6 +520,10 @@ class ReturnCase(models.Model):
                        or getattr(case, "customer_choice", False) == "decline")
             if row.amount_status == "known" and (paid or not refused):
                 case.flow_amount = row._customer_total_display()
+            if not paid and getattr(case, "customer_choice", False) == "decline":
+                # Lý do của phương án cũ còn ghi số tiền, để lại sẽ gây hiểu nhầm.
+                case.flow_message = "Khách không đồng ý phương án và nhận lại toàn bộ hàng. Không hoàn tiền."
+                continue
             if len(case.line_ids) > 1:
                 case.flow_message = "\n".join(clean_reasons(row.explanation))
                 continue
@@ -557,8 +605,9 @@ class ReturnFlow(models.TransientModel):
     assessment = fields.Integer()
     resolution = fields.Selection([("accept", "Xác nhận theo kết quả kho"),
                                    ("recheck", "Yêu cầu kiểm tra lại"),
-                                   ("reject", "Từ chối yêu cầu")])
-    decision_note = fields.Text(string="Lý do quyết định")
+                                   ("reject", "Từ chối yêu cầu")], string="Cách xử lý")
+    decision_note = fields.Text(string="Lý do quyết định",
+        help='Ghi căn cứ để người sau xem lại được trong nhật ký.')
     product = fields.Char(compute="_show_products")
     inspection_line = fields.Many2one("refund.case.line", compute="_show_products")
 
@@ -574,14 +623,19 @@ class ReturnFlow(models.TransientModel):
     order_code = fields.Char(related="case_id.flow_order")
     requested = fields.Integer(related="case_id.requested_qty")
     reason = fields.Selection(related="inspection_line.reason_code")
-    serials = fields.Text(string="Sê-ri trả hàng")
+    serials = fields.Text(string="Sê-ri trả hàng",
+        help='Số sê-ri in trên sản phẩm, dùng để đối chiếu đúng chiếc đã bán.')
     serial_hint = fields.Char(compute="_serial_hint")
-    quantity = fields.Integer(string="Số lượng thực nhận")
-    condition = fields.Selection(CONDITIONS, string="Kết quả kiểm hàng")
-    seal = fields.Selection(SEALS, string="Niêm phong")
+    quantity = fields.Integer(string="Số lượng thực nhận",
+        help='Số món kho thực sự nhận được, đếm tại chỗ.')
+    condition = fields.Selection(CONDITIONS, string="Kết quả kiểm hàng",
+        help='Tình trạng kho thấy khi kiểm, không phải lý do khách khai.')
+    seal = fields.Selection(SEALS, string="Niêm phong",
+        help='Tem hoặc màng niêm phong của sản phẩm lúc nhận lại.')
     inspection_photo = fields.Image(string="Ảnh kiểm hàng", max_width=1600, max_height=1600)
     inspection_note = fields.Text(string="Ghi chú kiểm hàng")
-    disposition = fields.Selection(DESTINATIONS, string="Kho nhận hàng nếu chấp nhận trả", default="fault")
+    disposition = fields.Selection(DESTINATIONS, string="Kho nhận hàng nếu chấp nhận trả", default="fault",
+        help="Kho sẽ chuyển món này đến đâu nếu yêu cầu được chấp nhận. Chưa chuyển ngay.")
     missing_box = fields.Boolean(string="Thiếu hộp")
     inspection_category = fields.Char(compute="_inspection_category")
     account_logout_status = fields.Selection(
@@ -592,9 +646,11 @@ class ReturnFlow(models.TransientModel):
         selection=lambda self: self.env["refund.case.line"].fields_get(["activation_status"])["activation_status"]["selection"],
         string="Trạng thái kích hoạt", default="unknown",
     )
-    missing_accessory_count = fields.Integer(string="Số loại phụ kiện thiếu")
+    missing_accessory_count = fields.Integer(string="Số loại phụ kiện thiếu",
+        help='Đếm số loại, không đếm số cái. Thiếu 2 dây cùng loại vẫn là 1.')
     missing_accessories = fields.Text(string="Phụ kiện thiếu")
-    complete = fields.Boolean(string="Đã ghi nhận phụ kiện và xác nhận quà tặng, số sê-ri khớp")
+    complete = fields.Boolean(string="Đã ghi nhận phụ kiện và xác nhận quà tặng, số sê-ri khớp",
+        help='Tick khi đã đối chiếu phụ kiện, quà tặng và số sê-ri với đơn hàng.')
 
     @api.depends("inspection_line", "inspection_line.sale_line_id.product_id.categ_id.name",
                  "inspection_line.pos_line_id.product_id.categ_id.name")
