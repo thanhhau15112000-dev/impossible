@@ -47,7 +47,7 @@ Mỗi Ticket hoàn gồm **các dòng bán khách chọn trong một lần yêu 
 
 ### 3. Cửa hàng nhận và kiểm hàng
 
-Khách mang hàng đến quầy hoặc xác nhận thông tin để đặt Giao Hàng Nhanh (GHN) đến lấy. Nếu thiếu kết nối GHN, nhân viên có thể tiếp nhận tại quầy. Khi hãng vận chuyển báo đã giao, kho vẫn phải xác nhận đúng sản phẩm, số lượng, serial và tình trạng thực tế.
+Khách mang hàng đến quầy hoặc xác nhận thông tin để đặt Giao Hàng Nhanh (GHN) đến lấy. Nếu thiếu kết nối GHN, nhân viên có thể tiếp nhận tại quầy. Khi hãng vận chuyển báo đã giao, kho vẫn phải xác nhận đúng sản phẩm, số lượng, serial và tình trạng thực tế. Nếu sê-ri không đọc được hoặc không khớp, cửa hàng tạm giữ hàng, chưa nhập kho, và kho chuyển Quản lý xác minh.
 
 Trong ca này, kho nhận một chuột và xác nhận lỗi. Nếu chưa tái hiện được lỗi, nhân viên ghi kết quả tạm thời và giữ hồ sơ mở để bổ sung bằng chứng.
 

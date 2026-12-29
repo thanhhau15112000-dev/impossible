@@ -156,7 +156,9 @@ class CustomerReturns(http.Controller):
             else:
                 out["next"] = "Cửa hàng đang cập nhật phương án. Bạn chưa cần làm gì."
         elif case.state == "waiting_return":
-            if case.return_method != "ghn":
+            if case._serial_pending():
+                out["next"] = "Cửa hàng đang giữ hàng để xác minh số sê-ri. Bạn chưa cần làm gì."
+            elif case.return_method != "ghn":
                 out["mine"] = True
                 out["next"] = "Mang hàng và phụ kiện đến cửa hàng."
             elif case.shipping_status == "failed":

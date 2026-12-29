@@ -128,6 +128,15 @@
                     <div class="fs-5 mb-2" invisible="not next_hint">Tiếp theo: <field name="next_hint" class="oe_inline fw-bold"/></div>
                     <field name="no_collection" invisible="not no_collection" class="fw-bold text-primary w-100 mb-2"/>
                     <field name="masked_email" widget="refund_email_code" class="w-100" invisible="flow_step != 'verify'" groups="refund_agent.group_refund_intake"/>
+                    <div invisible="flow_step != 'serial'" class="mb-2">
+                        <group>
+                            <field name="serial_expected"/>
+                            <field name="serial_report_read" invisible="not serial_report_read"/>
+                            <field name="serial_report_note"/>
+                            <field name="serial_report_photo" widget="image" options="{'size': [160, 160]}"/>
+                        </group>
+                        <div class="text-muted">Cửa hàng đang tạm giữ hàng, chưa nhập kho.</div>
+                    </div>
                     <div invisible="not flow_amount or no_collection" class="mb-2">
                         <field name="amount_label" nolabel="1" class="d-block w-100 text-muted"/>
                         <field name="flow_amount" class="fs-2 fw-bold text-success"/>
@@ -161,6 +170,11 @@
                             <button name="action_flow" type="object" context="{'resolution': 'accept'}" string="Xác nhận theo kết quả kho" class="btn-primary"/>
                             <button name="action_flow" type="object" context="{'resolution': 'recheck'}" string="Yêu cầu kiểm tra lại" class="btn-secondary"/>
                             <button name="action_flow" type="object" context="{'resolution': 'reject'}" string="Từ chối yêu cầu" class="btn-outline-danger" groups="refund_agent.group_refund_approval"/>
+                        </div>
+                        <div invisible="flow_step != 'serial'" class="d-flex flex-wrap gap-2" groups="refund_agent.group_refund_manager">
+                            <field name="serial_mismatched" invisible="1"/>
+                            <button name="action_flow" type="object" context="{'serial_decision': 'accept'}" string="Đúng chiếc đã giữ" class="btn-primary" invisible="serial_mismatched"/>
+                            <button name="action_flow" type="object" context="{'serial_decision': 'reject'}" string="Không chấp nhận, trả lại khách" class="btn-outline-danger"/>
                         </div>
                         <field name="can_cancel" invisible="1"/>
                         <button name="action_cancel_request" type="object" string="Hủy yêu cầu" class="btn-link text-danger ms-auto" invisible="not can_cancel" groups="refund_agent.group_refund_intake"/>
@@ -335,16 +349,40 @@
                 <field name="choose_serial" invisible="1"/>
                 <field name="serial_required" invisible="1"/>
                 <group invisible="not choose_serial">
+                    <!-- Chỉ gửi khi phải chọn: người không có quyền kho vẫn lưu được các bước khác. -->
                     <field name="selected_lots" widget="many2many_tags" domain="[('id','in',available_lots)]"
-                           options="{'no_create': True, 'no_open': True}" required="choose_serial"/>
+                           options="{'no_create': True, 'no_open': True}" required="choose_serial" readonly="not choose_serial"/>
                 </group>
                 <group invisible="not serial_required">
-                    <field name="serials" string="Số sê-ri trên hàng nhận lại" required="serial_required" placeholder="Quét hoặc nhập mã trên sản phẩm"/>
+                    <field name="serials" string="Số sê-ri trên hàng nhận lại" required="serial_required and not serial_escalate" placeholder="Quét hoặc nhập mã trên sản phẩm"/>
                 </group>
                 <div class="text-muted small mb-2" invisible="not serial_required"><field name="serial_hint"/></div>
                 <group invisible="step != 'receive'">
                     <field name="quantity"/>
                 </group>
+                <div invisible="not serial_required" class="mb-2">
+                    <field name="serial_escalate" class="oe_inline"/> <label for="serial_escalate"/>
+                </div>
+                <group invisible="not serial_escalate">
+                    <field name="serial_photo" widget="image" options="{'size': [110, 110]}" required="serial_escalate"/>
+                    <field name="serial_note" required="serial_escalate" placeholder="Ví dụ: tem bị mờ, hoặc mã trên hàng khác mã đã giữ"/>
+                </group>
+                <div class="alert alert-warning border border-warning" role="status" invisible="not serial_escalate">Cửa hàng tạm giữ hàng, chưa nhập kho.</div>
+                <div invisible="step != 'serial'">
+                    <group>
+                        <field name="serial_expected"/>
+                        <field name="serial_report_read" invisible="not serial_report_read"/>
+                        <field name="serial_report_note"/>
+                        <field name="serial_report_photo" widget="image" options="{'size': [160, 160]}"/>
+                        <field name="serial_decision" readonly="1" force_save="1"/>
+                        <field name="decision_note" string="Căn cứ" required="step == 'serial'" placeholder="Ghi căn cứ quyết định"/>
+                    </group>
+                    <div invisible="serial_decision != 'accept'">Nhập kho đúng sê-ri đã giữ rồi chuyển sang kiểm hàng.</div>
+                    <div invisible="serial_decision != 'reject'">
+                        <p>Yêu cầu bị hủy và sê-ri đã giữ được nhả ra.</p>
+                        <field name="handed_back" class="oe_inline"/> <label for="handed_back"/>
+                    </div>
+                </div>
                 <div invisible="step != 'inspect'">
                     <group>
                         <field name="inspection_photo" widget="image" options="{'size': [110, 110]}" required="step == 'inspect' and condition == 'loi_nsx'"/>
@@ -368,7 +406,9 @@
                     <button name="action_apply" type="object" string="Xác nhận" class="btn-primary" invisible="step != 'resolve'"/>
                     <button name="action_apply" type="object" string="Hủy yêu cầu" class="btn-danger" invisible="step != 'cancel'"/>
                     <button name="action_apply" type="object" string="Hoàn tất kiểm hàng" class="btn-primary" invisible="step != 'inspect'"/>
-                    <button name="action_apply" type="object" string="Xác nhận nhận hàng" class="btn-primary" invisible="step != 'receive'"/>
+                    <button name="action_apply" type="object" string="Xác nhận nhận hàng" class="btn-primary" invisible="step != 'receive' or serial_escalate"/>
+                    <button name="action_apply" type="object" string="Chuyển Quản lý xác minh" class="btn-primary" invisible="step != 'receive' or not serial_escalate"/>
+                    <button name="action_apply" type="object" string="Xác nhận quyết định" class="btn-primary" invisible="step != 'serial'"/>
                     <button name="action_apply" type="object" string="Xác nhận phương thức trả" class="btn-primary" invisible="step != 'reserve' or (method == 'ghn' and not confirm_pickup)"/>
                     <!-- Odoo không nhận điều kiện ở disabled, nên dùng nút khóa riêng khi chưa tick. -->
                     <button name="action_apply" type="object" string="Xác nhận phương thức trả" class="btn-primary" disabled="disabled" invisible="step != 'reserve' or method != 'ghn' or confirm_pickup"/>

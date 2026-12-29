@@ -12,6 +12,7 @@ _WAITING = {
     "shipping": ("refund_agent.group_refund_intake", "Chờ nhân viên tiếp nhận cập nhật vận đơn."),
     "receive": ("refund_agent.group_refund_inspection", "Chờ kho nhận hàng."),
     "inspect": ("refund_agent.group_refund_inspection", "Chờ kho kiểm hàng."),
+    "serial": ("refund_agent.group_refund_manager", "Chờ Quản lý xác minh sê-ri."),
 }
 
 

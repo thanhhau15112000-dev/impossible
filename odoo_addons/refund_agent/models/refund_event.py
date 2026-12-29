@@ -60,6 +60,7 @@ class RefundEvent(models.Model):
             "line_updated": "Cập nhật sản phẩm", "note_updated": "Sửa ghi chú",
             "evidence_updated": "Cập nhật bằng chứng", "assessment": "Đánh giá chính sách",
             "inspection_resolution": "Xử lý chênh lệch",
+            "serial_report": "Báo không đối chiếu được sê-ri", "serial_decision": "Quản lý xác minh sê-ri",
         }
         stages = {"draft": 0, "verified": 0, "waiting_return": 1, "received": 1,
                   "inspected": 2, "waiting_confirm": 3, "waiting_approval": 3,
@@ -73,10 +74,11 @@ class RefundEvent(models.Model):
                 data = {}
             kind = event.event_type
             stage = 0
-            if kind in ("return_picking", "ghn_booking", "ghn_status") or "received_qty" in data:
+            if kind in ("return_picking", "ghn_booking", "ghn_status", "serial_report",
+                        "serial_decision") or {"received_qty", "serial_status"} & set(data):
                 stage = 1
             if kind in ("inspection_resolution", "assessment", "evidence_updated") or (
-                kind == "line_updated" and set(data) - {"received_qty", "return_move_id", "serial_ids"}
+                kind == "line_updated" and set(data) - {"received_qty", "return_move_id", "serial_ids", "serial_status"}
             ):
                 stage = 2
             details = []
