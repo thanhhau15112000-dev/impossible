@@ -42,6 +42,21 @@ class TestOrderSource(TransactionCase):
         })
         self.order.action_confirm()
 
+    def test_discount_reward_is_not_a_returnable_product(self) -> None:
+        discount = self.order.order_line[-1]
+        discount.price_unit = -10000
+        with self.assertRaises(ValidationError):
+            read_order_lines(self.session, "sales", self.order.id)
+        # Emulate optional sale_loyalty metadata without requiring the addon.
+        reward = property(lambda line: line.id == discount.id)
+        with patch.object(type(discount), "reward_id", reward, create=True):
+            lines = read_order_lines(self.session, "sales", self.order.id)
+            self.assertEqual([line.line_ref.line_id for line in lines], [self.order.order_line[1].id])
+            self.assertEqual(self.order.amount_total, 180000)
+            self.assertIsNone(lines[0].net_paid_amount)
+            discount.price_unit = 0
+            self.assertEqual(len(read_order_lines(self.session, "sales", self.order.id)), 2)
+
     def test_lines_and_permissions(self) -> None:
         lines = read_order_lines(self.session, "sales", self.order.id)
         self.assertEqual([line.discounted_line_amount for line in lines], [200000, 400000])
