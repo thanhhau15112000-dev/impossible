@@ -580,7 +580,11 @@ class ReturnCase(models.Model):
                 "default_pickup_name": address.name or partner.name,
                 "default_pickup_phone": address.phone or partner.phone,
                 "default_pickup_address": address.street,
-                "default_pickup_ward": address.street2,
+                "default_pickup_ward": (
+                    address.vn_ward_id.name
+                    if "vn_ward_id" in address._fields and address.vn_ward_id
+                    else (address.city if "vn_ward_id" in address._fields else address.street2)
+                ),
                 "default_pickup_province": address.state_id.name or address.city,
                 "default_grams": round(sum((x.sale_line_id or x.pos_line_id).product_id.weight * x.requested_qty for x in self.line_ids) * 1000),
                 "default_length": max(products.mapped("return_length")),
