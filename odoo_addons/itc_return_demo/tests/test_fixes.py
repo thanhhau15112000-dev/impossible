@@ -1,5 +1,6 @@
 from io import BytesIO
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError
@@ -8,6 +9,7 @@ from odoo.tests import Form, TransactionCase, tagged
 from odoo.addons.refund_agent.services import read_order_snapshot
 from odoo.addons.refund_agent.wizard.return_flow import clean_reasons
 
+from .. import portal
 from ..portal import IMAGE_BYTES, read_evidence
 
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -19,6 +21,21 @@ def upload(name, data):
 
 @tagged("post_install", "-at_install")
 class TestReturnFixes(TransactionCase):
+    def test_returns_requires_portal_owner_in_current_company(self) -> None:
+        customer = self.env.ref("gocsetup_demo.portal_user_kh01")
+        order = self.env.ref("gocsetup_demo.order_so001")
+        controller = portal.CustomerReturns()
+        with patch.object(portal, "request", SimpleNamespace()) as req:
+            req.env = self.env(user=customer.id, su=False)
+            self.assertEqual(controller._order("sales", order.id), order)
+            req.env = self.env(user=self.env.ref("gocsetup_demo.portal_user_kh02").id, su=False)
+            with self.assertRaises(portal.NotFound):
+                controller._order("sales", order.id)
+            for user in ("base.user_admin", "base.public_user"):
+                req.env = self.env(user=self.env.ref(user).id, su=False)
+                with self.assertRaises(portal.Forbidden):
+                    controller._owner()
+
     def test_evidence_checked_by_content(self):
         files = read_evidence([upload("a.png", PNG), upload("b.mp4", b"0000ftypisom")])
         self.assertEqual([kind for _, _, kind in files], ["image/png", "video/mp4"])

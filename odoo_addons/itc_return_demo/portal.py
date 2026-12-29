@@ -111,7 +111,7 @@ class CustomerReturns(http.Controller):
         return card
 
     def _owner(self):
-        if request.env.cr.dbname != "gocsetup_demo" or not request.env.user.has_group("base.group_portal"):
+        if not request.env.user.has_group("base.group_portal"):
             raise Forbidden()
         return request.env.user.partner_id
 

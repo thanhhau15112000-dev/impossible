@@ -297,6 +297,8 @@ class RefundOrderSource(models.AbstractModel):
                 return lines.filtered(
                     lambda line: not line.display_type and not line.is_downpayment
                     and line.product_id and line.product_uom_qty > 0
+                    # sale_loyalty is optional. Discount lines are not returnable goods.
+                    and not (line.price_total < 0 and getattr(line, "reward_id", False))
                 )
             return lines.filtered(
                 lambda line: line.qty > 0 and not line.refunded_orderline_id
