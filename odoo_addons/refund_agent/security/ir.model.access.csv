@@ -41,3 +41,9 @@ access_refund_lookup_item,refund.lookup.item intake,model_refund_lookup_item,ref
 access_flow_intake,refund.flow intake,model_refund_flow,group_refund_intake,1,1,1,1
 access_flow_inspection,refund.flow inspection,model_refund_flow,group_refund_inspection,1,1,1,1
 access_flow_manager,refund.flow manager,model_refund_flow,group_refund_manager,1,1,1,1
+access_inspection_rule_admin,inspection_rule admin,model_refund_inspection_rule,group_refund_admin,1,1,1,1
+access_inspection_rule_intake,inspection_rule intake,model_refund_inspection_rule,group_refund_intake,1,0,0,0
+access_inspection_rule_inspection,inspection_rule inspection,model_refund_inspection_rule,group_refund_inspection,1,0,0,0
+access_inspection_rule_approval,inspection_rule approval,model_refund_inspection_rule,group_refund_approval,1,0,0,0
+access_inspection_rule_payout,inspection_rule payout,model_refund_inspection_rule,group_refund_payout,1,0,0,0
+access_inspection_rule_report,inspection_rule report,model_refund_inspection_rule,group_refund_report,1,0,0,0

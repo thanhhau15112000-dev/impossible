@@ -52,8 +52,10 @@ class TestCompensation(TransactionCase):
                 lambda p: p.state == "done" and p.picking_type_code == "outgoing"
             )
             anchor = max(deliveries.mapped("date_done"))
+        # SO001/SO006 arrive yesterday at 10:00 VN. The next morning can still be
+        # in the future on a fresh installation. Request one hour after delivery.
         case = self.env["refund.case"].create({
-            "requested_at": anchor + timedelta(days=1),
+            "requested_at": anchor + timedelta(hours=1),
             "line_vals": {
                 ("sale_line_id" if sales else "pos_line_id"): source.id, "requested_qty": 1,
                 "reason_code": "change_of_mind" if opened else "damaged",
