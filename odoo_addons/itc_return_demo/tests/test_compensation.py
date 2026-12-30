@@ -5,7 +5,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools import file_open
 
@@ -248,6 +248,43 @@ class TestCompensation(TransactionCase):
             case.with_user(both).action_demo_pay()
         self.assertFalse(case.payment_id)
         self._pay(case, 840000, 100000)
+
+    def _open_as_cashier(self, *documents):
+        """Đọc như lúc bấm mở chứng từ, và chắc chắn Kế toán không sửa được."""
+        for document in documents:
+            self.assertTrue(document)
+            opened = document.with_user(self.cashier)
+            self.env.invalidate_all()
+            self.assertEqual(len(opened.web_read({"name": {}, "state": {}, "partner_id": {}})), 1)
+            with self.assertRaises(AccessError):
+                opened.check_access("write")
+
+    def test_cashier_opens_sales_documents(self):
+        case = self._ticket("SO001", "GS-09", 200000)
+        self._pay(case, 840000, 200000)
+        self._open_as_cashier(case.credit_id, case.payment_id, case.compensation_payment_id)
+
+    def test_cashier_sees_payee_and_approver_before_paying(self):
+        case = self._ticket("SO001", "GS-09", 0)
+        view = case.with_user(self.cashier).get_view(view_type="form")["arch"]
+        for name in ("flow_amount", "payee_info", "refund_approver_id"):
+            self.assertIn(f'name="{name}"', view)
+        ticket = case.with_user(self.cashier)
+        self.assertEqual(ticket.flow_amount, "840.000đ")
+        self.assertIn(case.partner_id.name, ticket.payee_info)
+        self.assertEqual(ticket.refund_approver_id, self.manager)
+
+    def test_cashier_cannot_pay_before_approval_or_twice(self):
+        case = self._ticket("SO001", "GS-09", 0, approve=False)
+        with self.assertRaises(UserError):
+            case.with_user(self.cashier).action_demo_pay()
+        self.assertFalse(case.credit_id or case.payment_id)
+        self._approve(case)
+        self._pay(case, 840000, 0)
+        documents = case.credit_id, case.payment_id
+        with self.assertRaises(UserError):
+            case.with_user(self.cashier).action_demo_pay()
+        self.assertEqual((case.credit_id, case.payment_id), documents)
 
     def test_voucher_two_open_tickets(self):
         self._sales_voucher()
