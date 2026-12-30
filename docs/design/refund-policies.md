@@ -91,7 +91,7 @@ Mỗi dòng dưới đây là một mục cần đối chiếu khi cấu hình h
 | 16 | **Xin hủy và giữ chi.** Áp dụng bảng mục 1 cho từng thời điểm. Ghi người yêu cầu, lý do, lúc chặn, người phụ trách và kết quả bàn giao. K05 · Chờ xét hủy (`requested`) chặn cả duyệt lẫn chi. K11 · Đã rút hoặc bị bác, chờ gỡ giữ (`withdrawn_hold`) chỉ cho duyệt bản mới đã được khách xác nhận. Chặn chi đến khi quản lý gỡ giữ riêng theo C6. | Q09, Q10, T04, T09 |
 | 17 | **Chi và đối soát.** Một đề xuất đã duyệt có tối đa một chứng từ, mỗi lần thực hiện có mã giao dịch riêng, tối đa một lần thành công. Gửi lại cùng mã và nội dung để tra kết quả. Cùng mã khác tiền phải từ chối. Chỉ thử lại sau thất bại chắc chắn, không còn chặn và đã kiểm lại số dư, quyền, phiên bản. | Q05, Q09, T09, T10, H10 |
 | 18 | **Bồi thường.** Ghi riêng người duyệt, lý do và nguồn tiền. Hoàn hàng 400.000đ cộng bồi thường 20.000đ thì khách nhận 420.000đ. Chỉ 400.000đ trừ vào nguồn thu đơn gốc. Nếu một khoản chưa rõ thì không tự chi lại cả hai. | Q05, Q09 |
-| 19 | **Từ chối, khiếu nại, đóng và mở lại.** Từ chối có lý do và hướng tiếp theo. Trước chi thì xem lại hồ sơ, sau chi thì điều chỉnh riêng phần chênh lệch. Không xóa giao dịch gốc. Chỉ kết thúc khi xong nghĩa vụ hàng, tiền hoặc bàn giao có xác nhận và không còn đối soát. | Q08, Q09 |
+| 19 | **Từ chối, khiếu nại, đóng và mở lại.** Từ chối có lý do và hướng tiếp theo. Trước chi thì xem lại hồ sơ, sau chi không nhận khiếu nại về kết quả. Không xóa giao dịch gốc. Chỉ kết thúc khi xong nghĩa vụ hàng, tiền hoặc bàn giao có xác nhận và không còn đối soát. | Q08, Q09 |
 | 20 | **AI, thông báo và báo cáo.** AI dùng cùng số liệu và quyền với biểu mẫu. Phản hồi sai, cũ hoặc mất kết nối thì dừng lượt AI. Lưu kết quả gửi thông báo, giao người theo dõi khi lỗi. Báo cáo theo quyền, đối chiếu được người duyệt, người chi, khoản giữ và khoản bồi thường. | Q07, Q10, H06, T12 |
 
 ### Các giá trị có thể dùng ngay khi trình diễn
@@ -121,14 +121,14 @@ Cả hai mẫu đều tách người duyệt và người chi, không cho tách 
 | C5 · Sản phẩm | Cộng tỷ lệ phí hợp lệ trên cùng giá thực trả, tính một lần cho mỗi loại thiếu. Cộng khoản cố định sau đó. Làm tròn tổng phí một lần đến đồng gần nhất, đúng nửa đồng làm tròn xuống có lợi cho khách. Chia phần dư tiền hàng theo thứ tự chiếc trên đơn gốc. | Combo không tách trong hai mẫu. Nếu lỗi shop, ưu tiên đổi riêng món lỗi khi khách đồng ý, nếu muốn hoàn thì quản lý xét ngoại lệ có căn cứ, không tự phạt khách. Thiếu giá quà hoặc thiếu điều khoản TechMart thì chặn khoản đang xét, quản lý đối chiếu chứng từ gốc, không mượn điều khoản shop khác. |
 | C6 · Quản lý và kế toán | Sau duyệt, khách chỉ được xin hủy. Chỉ quản lý được kết thúc hủy khi đã xong hàng, vận chuyển, phí và đối soát. Xử lý trong một ngày làm việc, quá hạn thì báo Quản lý và vẫn chặn chi. Chỉ quản lý được gỡ giữ sau khi khách xác nhận lại, kho còn giữ đúng hàng, đối soát xong và có phê duyệt mới. Người chi không tự gỡ. | Loại riêng khoản bị giữ khỏi danh sách chi. Nếu danh sách đã gửi đi hoặc nghi đã trao tiền bên ngoài, kế toán kiểm tra biên nhận và kết quả trước khi hủy. Hết hạn xử lý vẫn chặn. Trường hợp rút hủy chuyển sang xét lại, cho phép duyệt bản mới nhưng vẫn chặn xuất tiền đến khi quản lý gỡ giữ. |
 | C7 · Kế toán | Chỉ cộng bồi thường khi tính tổng khách nhận để xét hạn mức tiền mặt. D24 giữ trần hoàn hàng theo thực trả và thực thu còn lại. Mọi khoản bồi thường dương cần quỹ riêng và quản lý duyệt như mọi khoản khác, kể cả tổng dưới 5 triệu tại GocSetUp hoặc 2 triệu tại TechMart. Ví dụ hoàn đủ 4.990.000đ cộng 20.000đ thì tổng 5.010.000đ vượt hạn mức tiền mặt GocSetUp. Trần hàng vẫn là 4.990.000đ. Phân bổ tiền hàng vào nguồn thu đã xác minh của dòng, theo thứ tự thu sớm trước, cùng giờ theo mã nguồn, không vượt số dư từng nguồn. | Không rõ liên kết nguồn thì dừng. Chuyển sai người hoặc nhiều nguồn báo kết quả khác nhau thì giữ từng kết quả, quản lý mở vụ việc truy soát và yêu cầu thu hồi nếu cần. Không chi bù hoặc đảo khoản đã thành công khi chưa có quyết định điều chỉnh. |
-| C8 · Dịch vụ khách hàng | Nhận khiếu nại kể cả sau đóng. Xác nhận tiếp nhận trong một ngày làm việc, cập nhật ít nhất mỗi hai ngày làm việc đến khi có kết luận. Sau hai lần liên hệ không thành công, chuyển quản lý ngay. | Khách phản đối phí thì dừng thu phí, cung cấp căn cứ và xin xác nhận lại. Khách báo chưa nhận dù đã có kết quả thành công thì kiểm tra người nhận và chứng từ, giữ nguyên khoản gốc. Không đóng do im lặng. |
+| C8 · Dịch vụ khách hàng | Nhận khiếu nại trước khi chi, kể cả Ticket đã đóng mà chưa chi. Xác nhận tiếp nhận trong một ngày làm việc, cập nhật ít nhất mỗi hai ngày làm việc đến khi có kết luận. Sau hai lần liên hệ không thành công, chuyển quản lý ngay. | Khách phản đối phí thì dừng thu phí, cung cấp căn cứ và xin xác nhận lại. Khách báo chưa nhận dù đã có kết quả thành công thì kiểm tra người nhận và chứng từ, giữ nguyên khoản gốc. Không đóng do im lặng. |
 
 **Ghi nhận mỗi lần bàn giao** — Mã hồ sơ và phiên bản, người thực hiện, thời điểm, yêu cầu của khách, hàng ở đâu, tiền đang ở bước nào, bằng chứng, lý do chặn, người nhận xử lý tiếp và hạn phản hồi. Chỉ hiển thị thông tin cần thiết cho từng vai trò.
 
 <a id="han"></a>
 ## 5. Hạn xử lý từng bước
 
-Mỗi việc của từng vai có một hạn. Trễ hạn thì Ticket hiện Quá hạn và báo Quản lý, hệ thống không tự hủy. Số ngày thuộc về phiên bản chính sách, nhập và duyệt theo [hướng dẫn nhập điều khoản](../policy-clause-inputs.md). Ticket dùng phiên bản tại thời điểm mua, giống hạn hoàn và khoản trừ. Dòng ghi "Đề xuất" là số chưa có trong chính sách, cần chốt trước khi thêm.
+Mỗi việc của từng vai có một hạn. Trễ hạn thì Ticket hiện Quá hạn và báo Quản lý. Riêng H6 và phần thiếu món, chưa đăng xuất của H7 thì hết hạn là kết thúc không hoàn. Số ngày thuộc về phiên bản chính sách, nhập và duyệt theo [hướng dẫn nhập điều khoản](../policy-clause-inputs.md). Ticket dùng phiên bản tại thời điểm mua, giống hạn hoàn và khoản trừ. Dòng ghi "Đề xuất" là số chưa có trong chính sách, đã chốt dùng ngày 30/12/2026.
 
 | Mã | Vai | Việc phải làm | Bắt đầu tính từ | GocSetUp | TechMart | Số lấy từ đâu | Quá hạn thì |
 |---|---|---|---|---|---|---|---|
@@ -137,8 +137,8 @@ Mỗi việc của từng vai có một hạn. Trễ hạn thì Ticket hiện Qu
 | H3 | Khách | Mang hàng tới hoặc giao cho GHN | Ngày nhận hướng dẫn trả | 7 ngày | 10 ngày | `return_handover_days`, chính sách đã lưu nhưng form chưa có ô nhập | Quản lý gia hạn hoặc hủy, phải ghi lý do |
 | H4 | Kho | Nhận và kiểm hàng | Lúc hàng tới cửa hàng | 2 ngày làm việc | 2 ngày làm việc | Đề xuất | Báo Quản lý |
 | H5 | Tiếp nhận | Lập và gửi phương án cho khách | Lúc Kho kiểm xong | 1 ngày làm việc | 1 ngày làm việc | Đề xuất | Báo Quản lý |
-| H6 | Khách | Đồng ý hoặc từ chối phương án | Lúc phương án được gửi | 3 ngày | 3 ngày | Đề xuất | Tiếp nhận liên hệ, hai lần không được thì chuyển Quản lý (C8). Im lặng không phải là đồng ý |
-| H7 | Khách | Bổ sung ảnh, chứng từ, món còn thiếu hoặc đăng xuất tài khoản | Lúc được yêu cầu bổ sung | 3 ngày | 3 ngày | Đề xuất | Như H6 |
+| H6 | Khách | Đồng ý hoặc từ chối phương án | Lúc phương án được gửi | 3 ngày | 3 ngày | Đề xuất | Tự kết thúc là không hoàn. Còn giữ hàng thì trả hàng, đóng Ticket khi khách nhận lại. Im lặng không phải là đồng ý |
+| H7 | Khách | Bổ sung ảnh, chứng từ, món còn thiếu hoặc đăng xuất tài khoản | Lúc được yêu cầu bổ sung | 3 ngày | 3 ngày | Đề xuất | Thiếu món hoặc chưa đăng xuất: như H6. Thiếu bằng chứng lỗi: xét theo chính sách, không có thì kết luận thiếu bằng chứng xác thực. Thiếu chứng từ: Quản lý xử lý |
 | H8 | Quản lý | Duyệt, từ chối hoặc xử lý sai lệch | Lúc Ticket tới Quản lý | 1 ngày làm việc | 1 ngày làm việc | Đề xuất | Báo Quản lý |
 | H9 | Kế toán | Chi chuyển khoản | Lúc được duyệt | 5 ngày làm việc | 3 ngày làm việc | Mốc cuối của `bank_transfer_sla_business_days`, chỉ có khi nhập từ mẫu, form chưa có ô nhập | Báo Quản lý |
 | H10 | Kế toán | Chi tiền mặt, khi chính sách cho chi tiền mặt và số tiền trong hạn mức | Lúc được duyệt | 1 ngày làm việc | 1 ngày làm việc | Đề xuất | Báo Quản lý |
@@ -185,7 +185,7 @@ Số ngày lấy theo GocSetUp, "nlv" là ngày làm việc. Ô "–" là vai đ
 | Voucher, trả lẻ có khấu trừ | Như hoàn tiền cơ bản | Như hoàn tiền cơ bản. Số dư ưu đãi đổi thì tính và gửi lại: 1 nlv | Nhận và kiểm: 2 nlv | Duyệt: 1 nlv | Như hoàn tiền cơ bản, phải tính lại thì tính từ lần duyệt mới |
 | Voucher, phải trả cả nhóm | Đồng ý trả thêm món thiếu: 3 ngày. Gửi các món đó: 7 ngày | Báo món còn thiếu: 1 nlv | Kiểm món gửi thêm: 2 nlv | Duyệt khi đủ nhóm: 1 nlv | Chỉ tính sau khi đủ nhóm và đã duyệt |
 | Từ chối | Nhận lại hàng: 7 ngày | Hẹn trả hàng: 1 nlv. Đóng: 1 nlv | Nhận và kiểm: 2 nlv | Từ chối kèm lý do: 1 nlv | – |
-| Kho chưa thấy lỗi | Gửi thêm ảnh, video: 3 ngày | Yêu cầu bổ sung: 1 nlv | Kiểm lại: 2 nlv từ lúc có bằng chứng mới | Khách không bổ sung thì Quản lý quyết định: 1 nlv | – |
+| Kho chưa thấy lỗi | Gửi thêm ảnh, video: 3 ngày | Yêu cầu bổ sung: 1 nlv | Kiểm lại: 2 nlv từ lúc có bằng chứng mới | Khách không bổ sung thì xét theo chính sách, không có thì từ chối vì thiếu bằng chứng xác thực: 1 nlv | – |
 | Sai sê-ri, chưa đăng xuất tài khoản, hoặc có điều kiện chờ xác minh của chính sách | Đăng xuất hoặc phản hồi: 3 ngày | Báo khách: 1 nlv | Nhận và kiểm: 2 nlv. Phải kiểm lại: 2 nlv | Quản lý xác minh sê-ri: 1 nlv | – |
 | Thiếu dữ liệu tiền hoặc chính sách | Bổ sung chứng từ: 3 ngày | Báo phần còn thiếu: 1 nlv | Nhận và kiểm: 2 nlv nếu có hàng | Quản lý xử lý phần khách không bổ sung được: 1 nlv | – |
 | COD chưa thu tiền | Gửi hàng: 7 ngày nếu đã nhận | Tiếp nhận: 1 nlv. Đóng: 1 nlv | Nhận và kiểm: 2 nlv nếu đã giao | – | – |
@@ -193,4 +193,4 @@ Số ngày lấy theo GocSetUp, "nlv" là ngày làm việc. Ô "–" là vai đ
 | Hủy yêu cầu | Nhận lại hàng: 7 ngày | Trước duyệt, xử lý hủy: 1 nlv. Hẹn trả hàng: 1 nlv | – | Đã duyệt, Quản lý quyết định hủy: 1 nlv | Bị chặn chi, dừng tính hạn |
 | Khiếu nại trước khi chi | Trả lời mỗi phương án mới: 3 ngày, tối đa 3 lần khiếu nại | Xác nhận đã nhận: 1 nlv. Báo tiến độ: mỗi 2 nlv | Kiểm lại nếu cần: 2 nlv | Duyệt lại: 1 nlv. Hết 3 lần thì Quản lý hủy và trả hàng | Chỉ tính sau lần duyệt mới |
 
-Ca kiểm tra đúng hạn và quá hạn ở [HX01–HX17](../policy-scenarios.md#han-xu-ly).
+Ca kiểm tra đúng hạn và quá hạn ở [HX01–HX19](../policy-scenarios.md#han-xu-ly).

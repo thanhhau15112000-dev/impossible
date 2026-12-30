@@ -105,7 +105,7 @@ Theo [hạn xử lý từng bước](design/refund-policies.md#han). Dùng chín
 | HX05 | Khách gửi yêu cầu thứ Sáu 08/01, chưa được tiếp nhận | Hạn hết thứ Hai 11/01, sang 12/01 hiện Quá hạn |
 | HX06 | Khách gửi yêu cầu thứ Năm 31/12/2026 | Bỏ qua ngày nghỉ và cuối tuần, hạn hết thứ Hai 04/01 |
 | HX07 | Hàng tới cửa hàng thứ Năm 07/01 | Hạn kiểm hàng của Kho hết thứ Hai 11/01 |
-| HX08 | Phương án gửi 05/01, tới 09/01 khách chưa trả lời | Quá hạn, Tiếp nhận liên hệ, không tự chuyển sang Chờ phê duyệt |
+| HX08 | Phương án gửi 05/01, tới 09/01 khách chưa trả lời | Tự kết thúc là không hoàn, chuyển sang trả hàng. Đóng Ticket khi khách nhận lại. Không sang Chờ phê duyệt |
 | HX09 | Phương án chuyển khoản được duyệt 05/01 | Hạn chi hết 12/01. Ở TechMart hết 08/01 |
 | HX10 | Khách xin hủy khi đang chờ Kế toán chi | Hạn chi dừng, có hạn xử lý hủy 1 ngày làm việc. Quá hạn vẫn không chi được |
 | HX11 | Quản lý gia hạn tới 20/01, không nhập lý do | Không lưu |
@@ -115,5 +115,7 @@ Theo [hạn xử lý từng bước](design/refund-policies.md#han). Dùng chín
 | HX15 | Khách khiếu nại lần 3 rồi vẫn từ chối | Không gửi được lần 4. Quản lý hủy sau khi trả hàng |
 | HX16 | Quản trị tạo phiên bản kế tiếp, đổi hạn khách trả lời phương án từ 3 thành 5 ngày. Đơn mua trước ngày hiệu lực mới | Ticket của đơn cũ vẫn dùng 3 ngày. Đơn mua sau dùng 5 ngày |
 | HX17 | Đơn dùng phiên bản chính sách chưa có hạn kiểm hàng | Ticket không hiện hạn ở bước kiểm hàng, Kho vẫn kiểm được, số tiền hoàn không đổi |
+| HX18 | Kho chưa thấy lỗi, khách không gửi thêm bằng chứng trong 3 ngày, chính sách không quy định | Kết luận thiếu bằng chứng xác thực, Quản lý từ chối có lý do, trả hàng. Không trừ phí đổi ý |
+| HX19 | Hàng chưa đăng xuất tài khoản, khách không đăng xuất trong 3 ngày | Tự kết thúc là không hoàn, chuyển sang trả hàng |
 
 **Điểm cần đối chiếu khi bàn giao.** Tân kiểm tra màn hình, duyệt, hủy và chi. Hậu kiểm tra hai thao tác đồng thời và việc gửi lại. Quỳnh đối chiếu điều khoản, số lượng và tiền. Phong ghi kết quả từng ca và xác nhận không có lần chi ngoài dự kiến.
