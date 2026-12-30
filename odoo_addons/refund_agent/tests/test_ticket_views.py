@@ -277,6 +277,7 @@ class TestTicketEditAndLog(TransactionCase):
 
     def _create_case(self) -> Any:
         return self.env["refund.case"].with_user(self.intake).create({
+            "refund_method": False,
             "partner_id": self.customer.id,
             "intake_channel": "counter",
             "verification_method": "invoice",
