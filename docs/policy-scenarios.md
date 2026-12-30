@@ -91,4 +91,27 @@ Kho đã nhận và kiểm đúng một chuột, khách đã đồng ý số ti�
 | K27 | Khách đã có hai lần hoàn trong 30 ngày tại TechMart. Hai dòng tiền cùng một lần hoàn được ghi riêng | Chỉ đếm hai lần, chuyển quản lý xét cảnh báo. Không tự từ chối và không gộp lịch sử khách vãng lai |
 | K28 | Người duyệt bị thu hồi quyền sau khi mở hồ sơ, thử duyệt hoặc gỡ tạm giữ từ màn hình cũ | Kiểm lại quyền khi xử lý, từ chối thao tác và chuyển người có quyền khác |
 
+<a id="han-xu-ly"></a>
+## Ca kiểm tra hạn xử lý
+
+Theo [hạn xử lý từng bước](design/refund-policies.md#han). Dùng chính sách GocSetUp, trừ ca ghi TechMart. Khai 01/01/2027 là ngày nghỉ. Các ca này chưa chạy vì code chưa có hạn xử lý.
+
+| Mã | Tình huống | Kết quả mong đợi |
+|---|---|---|
+| HX01 | Khách nhận hướng dẫn trả 05/01/2027, giao hàng 12/01 | Còn hạn, đúng ngày cuối |
+| HX02 | Như HX01, tới 13/01 chưa giao hàng | Hiện Quá hạn, báo Quản lý, Ticket không bị hủy |
+| HX03 | TechMart, nhận hướng dẫn 05/01, giao hàng 15/01 | Còn hạn. Sang 16/01 mới quá hạn |
+| HX04 | Khách hẹn GHN lấy ngày 12/01, GHN không tới | Không tính khách trễ, hạn theo lịch lấy bù đầu tiên hai bên xác nhận |
+| HX05 | Khách gửi yêu cầu thứ Sáu 08/01, chưa được tiếp nhận | Hạn hết thứ Hai 11/01, sang 12/01 hiện Quá hạn |
+| HX06 | Khách gửi yêu cầu thứ Năm 31/12/2026 | Bỏ qua ngày nghỉ và cuối tuần, hạn hết thứ Hai 04/01 |
+| HX07 | Hàng tới cửa hàng thứ Năm 07/01 | Hạn kiểm hàng của Kho hết thứ Hai 11/01 |
+| HX08 | Phương án gửi 05/01, tới 09/01 khách chưa trả lời | Quá hạn, Tiếp nhận liên hệ, không tự chuyển sang Chờ phê duyệt |
+| HX09 | Quản lý duyệt chuyển khoản 05/01 | Hạn chi hết 12/01. Ở TechMart hết 08/01 |
+| HX10 | Khách xin hủy khi đang chờ Kế toán chi | Hạn chi dừng, có hạn xử lý hủy 1 ngày làm việc. Quá hạn vẫn không chi được |
+| HX11 | Quản lý gia hạn tới 20/01, không nhập lý do | Không lưu |
+| HX12 | Quản lý gia hạn tới 20/01, có lý do | Hạn mới 20/01, hết dấu Quá hạn, lịch sử có hạn cũ và hạn mới |
+| HX13 | Tiếp nhận hoặc Kho thử gia hạn | Bị từ chối |
+| HX14 | Phương án đổi, gửi lại ngày 08/01 | Hạn trả lời tính lại, hết 11/01 |
+| HX15 | Khách khiếu nại lần 3 rồi vẫn từ chối | Không gửi được lần 4. Quản lý hủy sau khi trả hàng |
+
 **Điểm cần đối chiếu khi bàn giao.** Tân kiểm tra màn hình, duyệt, hủy và chi. Hậu kiểm tra hai thao tác đồng thời và việc gửi lại. Quỳnh đối chiếu điều khoản, số lượng và tiền. Phong ghi kết quả từng ca và xác nhận không có lần chi ngoài dự kiến.

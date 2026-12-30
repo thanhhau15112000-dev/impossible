@@ -2,7 +2,7 @@
 
 **Khi khách yêu cầu hủy sau duyệt, hãy xác định kế toán đã bắt đầu chi chưa.** Nếu yêu cầu hủy hợp lệ được ghi nhận trước, dừng cả chi tiền mặt lẫn chuyển khoản ngay. Nếu giao dịch đã bắt đầu, chỉ tiếp nhận yêu cầu và theo dõi kết quả. Chưa được hứa với khách rằng tiền đã dừng.
 
-[Bảng xử lý hủy](#huy) · [Quyền của từng người](#vai) · [Danh sách chính sách](#ds) · [8 quyết định cho bản demo](#chot) · [Kịch bản kiểm tra](../policy-scenarios.md)
+[Bảng xử lý hủy](#huy) · [Quyền của từng người](#vai) · [Danh sách chính sách](#ds) · [8 quyết định cho bản demo](#chot) · [Hạn xử lý từng bước](#han) · [Kịch bản kiểm tra](../policy-scenarios.md)
 
 Đây là bản tổng hợp phục vụ thiết kế và nghiệm thu cho Odoo 19, chi tiền mô phỏng. Q01 và Q04 đã có tài liệu. Tám việc chính còn lại là Q02, Q03, Q05 (gồm Q05.1–Q05.3), Q06, Q07, Q08, Q09 và Q10. Q11 và Q12 dùng kết quả để báo cáo, bảo vệ. Số nhóm dưới đây là cách sắp xếp để dễ tra cứu, không thay đổi 42 quy tắc hay 61 ca mẫu.
 
@@ -120,8 +120,59 @@ Cả hai mẫu đều tách người duyệt và người chi, không cho tách 
 | C3 · Vận chuyển | Lỗi cửa hàng, giao sai hoặc lỗi sản phẩm đã xác nhận thì shop chịu phí trả và giao lại cần thiết. Đổi ý hoặc hủy theo nhu cầu cá nhân thì khách chịu chi phí thực phát sinh đã đồng ý trước, gồm lấy hụt, đổi hướng và giao lại. Chưa phát sinh thì không thu. | Phí giao ban đầu chỉ hoàn một lần khi trả toàn đơn do lỗi shop hoặc sản phẩm. Phí theo dõi riêng. Không tự trừ vào tiền hàng. Thất lạc hoặc lỗi vận chuyển thì cửa hàng làm việc với GHN, không buộc khách ứng phí và không mặc định được bảo hiểm bồi thường. |
 | C4 · Kho | Giữ riêng hàng trong lúc chờ chi hoặc hủy. Không sửa, bán lại hay giao cho bên khác khi chưa có căn cứ bàn giao. Hủy xong thì ẩn bằng chứng và bắt đầu thời hạn lưu như khi đóng, theo bộ gốc 90 hoặc 30 ngày. | Nếu hàng đã sửa, bán lại, hỏng tại kho hay không giao được thì lập biên bản, giữ chứng cứ và chuyển quản lý đề nghị hàng tương đương hoặc bồi thường riêng. Chờ khách chấp nhận. Không tự thay hàng, kết thúc hủy hoặc cho xóa bằng chứng đang tranh chấp. |
 | C5 · Sản phẩm | Cộng tỷ lệ phí hợp lệ trên cùng giá thực trả, tính một lần cho mỗi loại thiếu. Cộng khoản cố định sau đó. Làm tròn tổng phí một lần đến đồng gần nhất, đúng nửa đồng làm tròn xuống có lợi cho khách. Chia phần dư tiền hàng theo thứ tự chiếc trên đơn gốc. | Combo không tách trong hai mẫu. Nếu lỗi shop, ưu tiên đổi riêng món lỗi khi khách đồng ý, nếu muốn hoàn thì quản lý xét ngoại lệ có căn cứ, không tự phạt khách. Thiếu giá quà hoặc thiếu điều khoản TechMart thì chặn khoản đang xét, quản lý đối chiếu chứng từ gốc, không mượn điều khoản shop khác. |
-| C6 · Quản lý và kế toán | Sau duyệt, khách chỉ được xin hủy. Chỉ quản lý được kết thúc hủy khi đã xong hàng, vận chuyển, phí và đối soát. Xử lý trong một ngày làm việc hoặc chuyển cấp phụ trách. Chỉ quản lý được gỡ giữ sau khi khách xác nhận lại, kho còn giữ đúng hàng, đối soát xong và có phê duyệt mới. Người chi không tự gỡ. | Loại riêng khoản bị giữ khỏi danh sách chi. Nếu danh sách đã gửi đi hoặc nghi đã trao tiền bên ngoài, kế toán kiểm tra biên nhận và kết quả trước khi hủy. Hết hạn xử lý vẫn chặn. Trường hợp rút hủy chuyển sang xét lại, cho phép duyệt bản mới nhưng vẫn chặn xuất tiền đến khi quản lý gỡ giữ. |
+| C6 · Quản lý và kế toán | Sau duyệt, khách chỉ được xin hủy. Chỉ quản lý được kết thúc hủy khi đã xong hàng, vận chuyển, phí và đối soát. Xử lý trong một ngày làm việc, quá hạn thì báo Quản lý và vẫn chặn chi. Chỉ quản lý được gỡ giữ sau khi khách xác nhận lại, kho còn giữ đúng hàng, đối soát xong và có phê duyệt mới. Người chi không tự gỡ. | Loại riêng khoản bị giữ khỏi danh sách chi. Nếu danh sách đã gửi đi hoặc nghi đã trao tiền bên ngoài, kế toán kiểm tra biên nhận và kết quả trước khi hủy. Hết hạn xử lý vẫn chặn. Trường hợp rút hủy chuyển sang xét lại, cho phép duyệt bản mới nhưng vẫn chặn xuất tiền đến khi quản lý gỡ giữ. |
 | C7 · Kế toán | Chỉ cộng bồi thường khi tính tổng khách nhận để xét hạn mức tiền mặt và cấp duyệt. D24 giữ trần hoàn hàng theo thực trả và thực thu còn lại. Mọi khoản bồi thường dương đều cần quản lý duyệt và quỹ riêng, kể cả tổng dưới 5 triệu tại GocSetUp hoặc 2 triệu tại TechMart. Ví dụ hoàn đủ 4.990.000đ cộng 20.000đ thì tổng 5.010.000đ vượt hạn mức tiền mặt GocSetUp. Trần hàng vẫn là 4.990.000đ. Phân bổ tiền hàng vào nguồn thu đã xác minh của dòng, theo thứ tự thu sớm trước, cùng giờ theo mã nguồn, không vượt số dư từng nguồn. | Không rõ liên kết nguồn thì dừng. Chuyển sai người hoặc nhiều nguồn báo kết quả khác nhau thì giữ từng kết quả, quản lý mở vụ việc truy soát và yêu cầu thu hồi nếu cần. Không chi bù hoặc đảo khoản đã thành công khi chưa có quyết định điều chỉnh. |
 | C8 · Dịch vụ khách hàng | Nhận khiếu nại kể cả sau đóng. Xác nhận tiếp nhận trong một ngày làm việc, cập nhật ít nhất mỗi hai ngày làm việc đến khi có kết luận. Sau hai lần liên hệ không thành công, chuyển quản lý ngay. | Khách phản đối phí thì dừng thu phí, cung cấp căn cứ và xin xác nhận lại. Khách báo chưa nhận dù đã có kết quả thành công thì kiểm tra người nhận và chứng từ, giữ nguyên khoản gốc. Không đóng do im lặng. |
 
 **Ghi nhận mỗi lần bàn giao** — Mã hồ sơ và phiên bản, người thực hiện, thời điểm, yêu cầu của khách, hàng ở đâu, tiền đang ở bước nào, bằng chứng, lý do chặn, người nhận xử lý tiếp và hạn phản hồi. Chỉ hiển thị thông tin cần thiết cho từng vai trò.
+
+<a id="han"></a>
+## 5. Hạn xử lý từng bước
+
+Mỗi việc của từng vai có một hạn. Trễ hạn thì Ticket hiện Quá hạn và báo Quản lý, hệ thống không tự hủy. Dòng ghi "Mặc định" là số đề xuất cho bản demo, cửa hàng sửa được trong chính sách. Các dòng còn lại lấy theo quy định đã có.
+
+| Mã | Vai | Việc phải làm | Bắt đầu tính từ | GocSetUp | TechMart | Nguồn | Quá hạn thì |
+|---|---|---|---|---|---|---|---|
+| H1 | Khách | Gửi yêu cầu hoàn tiền | Ngày nhận hàng, mua tại quầy thì ngày mua | 7 ngày | 15 ngày | BR17 | Không hoàn tiền, xét đổi hoặc hướng khác theo chính sách |
+| H2 | Tiếp nhận | Xác minh đơn, gửi hướng dẫn trả hàng | Lúc nhận yêu cầu | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
+| H3 | Khách | Mang hàng tới hoặc giao cho GHN | Ngày nhận hướng dẫn trả | 7 ngày | 10 ngày | C2, BR19 | Quản lý gia hạn hoặc hủy, phải ghi lý do |
+| H4 | Kho | Nhận và kiểm hàng | Lúc hàng tới cửa hàng | 2 ngày làm việc | 2 ngày làm việc | Mặc định | Báo Quản lý |
+| H5 | Tiếp nhận | Lập và gửi phương án cho khách | Lúc Kho kiểm xong | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
+| H6 | Khách | Đồng ý hoặc từ chối phương án | Lúc phương án được gửi | 3 ngày | 3 ngày | Mặc định | Tiếp nhận liên hệ, hai lần không được thì chuyển Quản lý (C8). Im lặng không phải là đồng ý |
+| H7 | Khách | Bổ sung ảnh, chứng từ, món còn thiếu hoặc đăng xuất tài khoản | Lúc được yêu cầu bổ sung | 3 ngày | 3 ngày | Mặc định | Như H6 |
+| H8 | Quản lý | Duyệt, từ chối hoặc xử lý sai lệch | Lúc Ticket tới Quản lý | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Hiện Quá hạn ở đầu danh sách của Quản lý |
+| H9 | Kế toán | Chi chuyển khoản | Lúc được duyệt | 5 ngày làm việc | 3 ngày làm việc | Mốc cuối của 3–5 và 2–3 ngày ở mục 3 | Báo Quản lý |
+| H10 | Kế toán | Chi tiền mặt | Lúc được duyệt | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
+| H11 | Tiếp nhận, Quản lý | Xử lý yêu cầu hủy | Lúc khách xin hủy | 1 ngày làm việc | 1 ngày làm việc | C6, BR25 | Báo Quản lý, vẫn chặn chi |
+| H12 | Tiếp nhận | Xác nhận đã nhận khiếu nại, sau đó báo tiến độ ít nhất mỗi 2 ngày làm việc | Lúc khách khiếu nại | 1 ngày làm việc | 1 ngày làm việc | C8, BR25 | Báo Quản lý |
+| H13 | Tiếp nhận | Hẹn khách nhận lại hàng | Lúc có kết luận trả hàng | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
+| H14 | Khách | Nhận lại hàng | Ngày được hẹn nhận lại | 7 ngày | 7 ngày | Mặc định | Quản lý xử lý. Chưa đóng Ticket khi cửa hàng còn giữ hàng |
+| H15 | Tiếp nhận | Đóng Ticket | Lúc chi xong hoặc khách đã nhận lại hàng | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
+
+### Cách tính
+
+- Hạn của khách tính theo ngày lịch. Ngày bắt đầu là ngày 0, hết ngày cuối vẫn còn hạn.
+- Hạn của nhân viên tính theo ngày làm việc ở C2, bắt đầu từ ngày làm việc kế tiếp.
+- Mỗi lúc Ticket chỉ có một hạn đang chạy, thuộc về vai đang phải làm. Sang bước mới thì tính hạn mới.
+- GHN hoặc cửa hàng làm trễ thì không tính là khách trễ (C2).
+- Chính sách đã duyệt trước đây chưa có các số mặc định thì dùng số trong bảng, không sửa bản đã duyệt.
+
+### Hạn của từng vai trong các luồng hoàn tiền
+
+Số ngày lấy theo GocSetUp, "nlv" là ngày làm việc. Ô "–" là vai đó không có việc cần tính hạn.
+
+| Luồng | Khách | Tiếp nhận | Kho | Quản lý | Kế toán |
+|---|---|---|---|---|---|
+| Hoàn tiền cơ bản | Gửi yêu cầu: 7 ngày. Gửi hàng: 7 ngày. Trả lời phương án: 3 ngày | Tiếp nhận: 1 nlv. Gửi phương án: 1 nlv. Đóng: 1 nlv | Nhận và kiểm: 2 nlv | Duyệt: 1 nlv | Chuyển khoản: 5 nlv. Tiền mặt: 1 nlv |
+| Voucher, trả lẻ có khấu trừ | Như hoàn tiền cơ bản | Như hoàn tiền cơ bản. Số dư ưu đãi đổi thì tính và gửi lại: 1 nlv | Nhận và kiểm: 2 nlv | Duyệt: 1 nlv | Như hoàn tiền cơ bản, phải tính lại thì tính từ lần duyệt mới |
+| Voucher, phải trả cả nhóm | Đồng ý trả thêm món thiếu: 3 ngày. Gửi các món đó: 7 ngày | Báo món còn thiếu: 1 nlv | Kiểm món gửi thêm: 2 nlv | Duyệt khi đủ nhóm: 1 nlv | Chỉ tính sau khi đủ nhóm và đã duyệt |
+| Từ chối | Nhận lại hàng: 7 ngày | Hẹn trả hàng: 1 nlv. Đóng: 1 nlv | Nhận và kiểm: 2 nlv | Từ chối kèm lý do: 1 nlv | – |
+| Kho chưa thấy lỗi | Gửi thêm ảnh, video: 3 ngày | Yêu cầu bổ sung: 1 nlv | Kiểm lại: 2 nlv từ lúc có bằng chứng mới | Khách không bổ sung thì quyết định: 1 nlv | – |
+| Sai sê-ri, chưa đăng xuất tài khoản | Đăng xuất hoặc phản hồi: 3 ngày | Báo khách: 1 nlv | Nhận và kiểm: 2 nlv | Xác minh sê-ri: 1 nlv | – |
+| Thiếu dữ liệu tiền hoặc chính sách | Bổ sung chứng từ: 3 ngày | Báo phần còn thiếu: 1 nlv | Nhận và kiểm: 2 nlv nếu có hàng | Phần khách không bổ sung được: 1 nlv | – |
+| COD chưa thu tiền | Gửi hàng: 7 ngày nếu đã nhận | Tiếp nhận: 1 nlv. Đóng: 1 nlv | Nhận và kiểm: 2 nlv nếu đã giao | – | – |
+| Đổi thông tin sau khi đồng ý hoặc duyệt | Trả lời phương án mới: 3 ngày | Gửi phương án mới: 1 nlv | Kiểm lại nếu cần: 2 nlv | Duyệt lại: 1 nlv | Tính lại từ lần duyệt mới |
+| Hủy yêu cầu | Nhận lại hàng: 7 ngày | Trước duyệt, xử lý hủy: 1 nlv. Hẹn trả hàng: 1 nlv | – | Đã duyệt, quyết định hủy: 1 nlv | Bị chặn chi, dừng tính hạn |
+| Khiếu nại trước khi chi | Trả lời mỗi phương án mới: 3 ngày, tối đa 3 lần khiếu nại | Xác nhận đã nhận: 1 nlv. Báo tiến độ: mỗi 2 nlv | Kiểm lại nếu cần: 2 nlv | Duyệt lại: 1 nlv. Hết 3 lần thì hủy và trả hàng | Chỉ tính sau lần duyệt mới |
+
+Ca kiểm tra đúng hạn và quá hạn ở [HX01–HX15](../policy-scenarios.md#han-xu-ly).
