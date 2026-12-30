@@ -313,6 +313,7 @@ class TicketSnapshot:
     extra_refund: int = 0
     recent_refunds: int = 0
     promotion: "Promotion | None" = None
+    inspection_rule_ids: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         _require_utc("requested_at", self.requested_at)

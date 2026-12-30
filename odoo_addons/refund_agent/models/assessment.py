@@ -78,6 +78,8 @@ class RefundAssessment(models.Model):
             "quantity": ticket.requested_qty,
             "received_qty": ticket.received_qty,
             "reason": ticket.reason_code,
+            "missing_box": ticket.missing_box,
+            "inspection_rule_ids": ticket.inspection_rule_ids,
             "inspection": asdict(ticket.inspection) if ticket.inspection else None,
             "requested_at": ticket.requested_at,
             "purchased_at": order.purchased_at,
@@ -113,6 +115,8 @@ class RefundAssessment(models.Model):
         details += list(result.warnings)
         if result.blocked_reason:
             messages = {
+                "inspection_rule_review": "Kho ghi nhận điều khoản cần xác minh. Chưa đề xuất tiền hoàn.",
+                "deduction_policy": "Cần đối chiếu lại điều khoản và kết quả kiểm hàng.",
                 "inspection_mismatch": "Cần xác minh lại với khách trước khi tính tiền.",
                 "inspection": "Cần xác minh lại kết quả kiểm hàng.",
                 "activated": "Từ chối hoàn vì mã phần mềm đã kích hoạt.",
@@ -139,6 +143,8 @@ class RefundAssessment(models.Model):
         route = eligibility.route
         if result.blocked_reason == "unpaid":
             route = "unpaid"
+        elif result.blocked_reason in ("inspection_rule_review", "deduction_policy"):
+            route = "review"
         elif result.blocked_reason == "full_group":
             route = "blocked"
         row = self.sudo().create(

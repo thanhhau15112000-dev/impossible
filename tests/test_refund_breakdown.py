@@ -57,3 +57,11 @@ def test_approval_names_the_role_and_limit() -> None:
     assert stage and stage.value == "Trưởng ca"
     assert ("Trưởng ca duyệt đến", "4.999.999đ") in stage.details
     assert approval_stage(None, 0, None) is None
+
+
+def test_missing_box_waiver_uses_recorded_evidence() -> None:
+    data = evidence(400000, [], reason="wrong_item", net_paid=400000)
+    data["policy"]["parameters"]["missing_box_applies_to_defect"] = False
+    assert not any("Thiếu hộp" in text for text, _ in build(data)["Khoản trừ"].details)
+    data["missing_box"] = True
+    assert any("Thiếu hộp · miễn phí" in text for text, _ in build(data)["Khoản trừ"].details)
