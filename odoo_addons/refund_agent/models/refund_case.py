@@ -13,6 +13,7 @@ from ..services.ticket_flow import Role, check_step
 
 
 _STATE_TRANSITION = object()
+_CASE_CORRECTION = object()
 
 DECISION_FIELDS = frozenset(
     {"return_picking_id", "credit_id", "payment_id", "pos_refund_id", "return_method",
@@ -442,7 +443,12 @@ class RefundCase(models.Model):
                     raise UserError("Chỉ nhập bồi thường cho Ticket một dòng để tránh cộng trùng.")
                 if case.cancel_hold == "requested" or case.approved_assessment_id:
                     raise UserError("Không chỉnh bồi thường khi đang xét hủy hoặc đã duyệt.")
-            if any(case.state != "inspected" for case in self):
+            allowed_comp_states = (
+                ("inspected", "waiting_confirm", "waiting_approval")
+                if self.env.context.get("refund_case_correction") is _CASE_CORRECTION
+                else ("inspected",)
+            )
+            if any(case.state not in allowed_comp_states for case in self):
                 raise UserError("Chỉ sửa bồi thường khi Ticket ở bước đã kiểm hàng.")
         if not self.env.su and DECISION_FIELDS.intersection(vals):
             raise AccessError("Không được sửa trực tiếp kết quả đánh giá hoặc giữ chi.")

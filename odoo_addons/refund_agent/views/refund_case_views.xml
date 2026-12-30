@@ -33,6 +33,8 @@
             <form string="Ticket hoàn tiền" create="0" duplicate="0">
                 <sheet>
                     <field name="name" invisible="1"/>
+                    <field name="case_edit_info" invisible="1"/>
+                    <field name="can_change_return_method" invisible="1"/>
                     <field name="state" widget="refund_progress" readonly="1" class="w-100"/>
                     <field name="flow_step" invisible="1"/>
                     <field name="review_summary" invisible="1"/>
@@ -177,6 +179,7 @@
                             <button name="action_flow" type="object" context="{'serial_decision': 'reject'}" string="Không chấp nhận, trả lại khách" class="btn-outline-danger"/>
                         </div>
                         <field name="can_cancel" invisible="1"/>
+                        <field name="can_change_return_method" widget="refund_change_method" nolabel="1" class="oe_inline" invisible="not can_change_return_method"/>
                         <button name="action_cancel_request" type="object" string="Hủy yêu cầu" class="btn-link text-danger ms-auto" invisible="not can_cancel" groups="refund_agent.group_refund_intake"/>
                     </div>
                     </div>
