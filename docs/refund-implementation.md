@@ -51,6 +51,22 @@ Sau khi ghép, nâng cấp Refund Agent và thử một đơn POS đã giao, thu
 - **K11.** Chủ đơn rút hoặc quản lý bác có lý do thì `reassess_cancel` chuyển sang `withdrawn_hold`. Tăng phiên bản Ticket, ghi xác nhận khách và duyệt lại theo T07. Chỉ sau khi đọc lại phê duyệt mới đã lưu thì quản lý mới được gọi `release_hold`. Không cấp quyền chi ngay khi duyệt. Truyền quyền từ phiên máy chủ. Khi chi đã thành công, chuyển sang xử lý điều chỉnh riêng.
 - **C7.** Mọi bồi thường dương cần quản lý duyệt. Hoàn hàng 4.990.000đ cộng 20.000đ làm tổng 5.010.000đ vượt ngưỡng tiền mặt GocSetUp. Trần hoàn hàng vẫn là 4.990.000đ. T07 chịu trách nhiệm kiểm tra đúng cấp duyệt từ kết quả `plan`.
 
+## Việc khách tự làm trên trang trả hàng (ITCP-96)
+
+Trang `/my/returns` của `itc_return_demo`. Mỗi thao tác đều kiểm khách đang đăng nhập đúng là chủ Ticket.
+
+| Việc | Cách hệ thống xử lý |
+|---|---|
+| Chọn cách trả | Tự mang đến cửa hàng hoặc GHN đến lấy. Chọn GHN thì bắt buộc đủ người gửi, số điện thoại Việt Nam và địa chỉ. Tiếp nhận thấy điền sẵn khi đặt vận đơn |
+| Gửi thêm ảnh, video | Nhận khi Ticket đã tiếp nhận và chưa chi. Giới hạn 6 ảnh, 1 video, 80 MB tính trên cả Ticket |
+| Xin hủy, hàng còn ở khách | Hủy ngay, phiếu nhập trả chưa nhận bị hủy theo |
+| Xin hủy, cửa hàng đã giữ hàng hoặc vận đơn đang chạy | Ghi `requested`, chặn duyệt và chi. Kho vẫn nhận và kiểm hàng. Quản lý đồng ý (trả lại hàng rồi hủy) hoặc không đồng ý (tính lại, khách xác nhận, duyệt lại, Quản lý gỡ tạm dừng chi) |
+| Xin hủy khi đang đối soát chi | Chỉ ghi nhận yêu cầu, chờ kết quả giao dịch |
+| Khiếu nại | Trước khi chi, có lý do, tối đa 3 lần cho một Ticket. Ticket quay về Đã nhận hàng để kiểm lại. Hết 3 lần mà khách vẫn không đồng ý và nhận lại hàng thì Quản lý trả hàng rồi hủy Ticket |
+| Gửi trùng | Bấm gửi hai lần chỉ ra một Ticket. Số lượng đang nằm trong Ticket chờ xử lý không chọn lại được trên trang khách |
+
+Chưa làm: khiếu nại trên Ticket đã đóng mà chưa chi, ghi người nhận và phí khi giao lại hàng.
+
 ## Kiểm tra và phần chưa nghiệm thu
 
 ### Đợt kiểm tra #28 ngày 23/12/2026

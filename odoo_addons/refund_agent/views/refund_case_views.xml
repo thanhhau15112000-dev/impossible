@@ -234,6 +234,7 @@
                 <field name="partner_id" string="Khách đã xác minh"
                        filter_domain="[('partner_id', 'ilike', self), ('verified_at', '!=', False), ('verified_by_id', '!=', False), ('verification_method', 'not in', (False, ''))]"/>
                 <filter name="open" string="Đang xử lý" domain="[('state', 'not in', ('closed', 'cancelled'))]"/>
+                <filter name="cancel_requested" string="Khách xin hủy" domain="[('cancel_hold', '=', 'requested'), ('state', 'not in', ('paid', 'closed', 'cancelled'))]"/>
                 <filter name="mine" string="Tôi tạo" domain="[('created_by_id', '=', uid)]"/>
                 <separator/>
                 <filter name="state_draft" string="Nháp tiếp nhận" domain="[('state', '=', 'draft')]"/>
