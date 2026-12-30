@@ -297,6 +297,8 @@ class RefundOrderSource(models.AbstractModel):
                 return lines.filtered(
                     lambda line: not line.display_type and not line.is_downpayment
                     and line.product_id and line.product_uom_qty > 0
+                    # sale_loyalty is optional. Discount lines are not returnable goods.
+                    and not (line.price_total < 0 and getattr(line, "reward_id", False))
                 )
             return lines.filtered(
                 lambda line: line.qty > 0 and not line.refunded_orderline_id
@@ -414,6 +416,7 @@ class RefundOrderSource(models.AbstractModel):
         returns = self._pos_return_lines(list(by_id))
         entries = []
         totals: dict[int, int] = {}
+        released: dict[int, int] = {}
         for refund in returns.order_id:
             payouts = refund.payment_ids
             payouts.check_access("read")
@@ -433,7 +436,21 @@ class RefundOrderSource(models.AbstractModel):
                 line = by_id[original.id]
                 total += int(amount)
                 totals[original.id] = totals.get(original.id, 0) + int(amount)
-                if line.net_paid_amount is None or totals[original.id] > line.net_paid_amount:
+                if order.sudo().refund_vouchers:
+                    # D21a: only restore credit evidenced by this exact POS refund.
+                    links = self.env["refund.case.line"].sudo().search([
+                        ("pos_line_id", "=", original.id), ("case_id.pos_refund_id", "=", refund.id),
+                        ("company_id", "=", order.company_id.id),
+                    ])
+                    if len(links) == 1 and self._ticket_paid(links.case_id):
+                        evidence = links.case_id._line_evidence(links)
+                        promo = evidence.get("promotion") or {}
+                        if promo and evidence["calculation"]["refund_amount"] == amount:
+                            released[original.id] = released.get(original.id, 0) + max(
+                                0, -(promo.get("adjustment") or 0)
+                            )
+                if (line.net_paid_amount is None or
+                        totals[original.id] > line.net_paid_amount + released.get(original.id, 0)):
                     return None
                 entries.append(RefundHistoryEntry(
                     reference_key=f"pos.order.line:{row.id}", payment_source_key=source_key,
@@ -490,7 +507,10 @@ class RefundOrderSource(models.AbstractModel):
             ) == 0
             if qty > 0 and qty.is_integer() and row.price_total > 0 and (full_value or row.refund_stock_move_id):
                 if row.refund_stock_move_id:
-                    row._check_refund_stock_move()
+                    try:
+                        row._check_refund_stock_move()
+                    except OdooValidationError as error:
+                        raise ValidationError(str(error)) from error
                     linked += int(qty)
                 if credit.payment_state == "paid":
                     units += int(qty)
@@ -538,7 +558,7 @@ class RefundOrderSource(models.AbstractModel):
         tickets = self.env["refund.case.line"].search([
             ("company_id", "=", company),
             ("sale_line_id" if sales else "pos_line_id", "=", line.id),
-            ("case_id.state", "not in", ["draft", "cancelled"]),
+            ("case_id.state", "not in", ["draft", "verified", "cancelled"]),
         ])
         held = paid = 0
         ticket_moves = self.env["stock.move"]

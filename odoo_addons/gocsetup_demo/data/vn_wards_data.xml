@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Bật bắt buộc chọn Tỉnh/Thành phố cho Việt Nam để đồng bộ dropdown 2 cấp (Tỉnh/TP -> Phường/Xã) -->
+    <record id="base.vn" model="res.country">
+        <field name="state_required" eval="True"/>
+    </record>
+
+    <!-- Nạp idempotent 3.321 phường/xã/đặc khu theo 34 tỉnh/thành phố 2025 khi cài mới hoặc nâng cấp -->
+    <function model="gocsetup.vn.ward" name="_load_vn_wards_2025"/>
+</odoo>

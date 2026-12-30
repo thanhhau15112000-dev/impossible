@@ -1,6 +1,6 @@
 {
     "name": "GocSetUp Demo",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "summary": "Cửa hàng merchant mẫu GocSetUp trên Odoo 19 Community",
     "category": "Sales",
     "author": "Impossible Team",
@@ -18,12 +18,17 @@
         "website_sale",
     ],
     "data": [
+        "security/ir.model.access.csv",
+        "data/vn_wards_data.xml",
         "data/store_config.xml",
+        "views/res_partner_views.xml",
+        "views/address_templates.xml",
         "views/website_templates.xml",
     ],
     "assets": {
         "web.assets_frontend": [
             "gocsetup_demo/static/src/scss/gocsetup_theme.scss",
+            "gocsetup_demo/static/src/js/vn_address.js",
         ],
     },
     "post_init_hook": "post_init_hook",

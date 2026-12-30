@@ -1,6 +1,7 @@
 """Q05/Q06. Whole VND, original unit positions and shared voucher balance."""
 
 from dataclasses import replace
+from typing import Any
 
 from .contracts import (
     EligibilityResult,
@@ -13,6 +14,7 @@ from .contracts import (
 from .eligibility import (
     CHANGE_OF_MIND,
     DEFECT_OR_WRONG_ITEM,
+    accessory_charge_applies,
     clause,
     inspection_mismatch,
     selected_line,
@@ -35,29 +37,62 @@ def unit_value(total: int, quantity: int, positions: tuple[int, ...]) -> int:
     return base * len(positions) + sum(i < remainder for i in positions)
 
 
+def inspection_rates(reason: str, policy: PolicySnapshot) -> tuple[int, int | None, int]:
+    """Percentage per condition. None means the missing box is exempt."""
+    charge_box = reason not in DEFECT_OR_WRONG_ITEM or policy.parameters["missing_box_applies_to_defect"]
+    return (
+        number(policy, "opened_box_restocking_pct") if reason in CHANGE_OF_MIND else 0,
+        number(policy, "missing_box_deduction_pct") if charge_box else None,
+        number(policy, "missing_accessory_deduction_pct_each"),
+    )
+
+
+def _inspection_rules(policy: PolicySnapshot) -> list[dict[str, Any]]:
+    rules = policy.parameters.get("inspection_rules", [])
+    if not isinstance(rules, list) or any(
+        not isinstance(rule, dict) or type(rule.get("id")) is not int
+        or not isinstance(rule.get("reasons"), list) or "kind" not in rule
+        for rule in rules
+    ):
+        raise ValidationError("Điều khoản kiểm hàng không hợp lệ.")
+    return rules
+
+
 def _fees(t: TicketSnapshot, policy: PolicySnapshot, base: int) -> tuple[tuple[str, int], ...]:
-    defect = t.reason_code in DEFECT_OR_WRONG_ITEM
+    opened, box, accessory = inspection_rates(t.reason_code, policy)
     rates: list[tuple[str, int]] = []
-    if (
-        t.reason_code in CHANGE_OF_MIND
-        and t.inspection
-        and t.inspection.seal_status == "broken"
-    ):
-        rates.append(("2.3", number(policy, "opened_box_restocking_pct")))
-    if t.missing_box and (not defect or policy.parameters["missing_box_applies_to_defect"]):
-        rates.append(("4.1", number(policy, "missing_box_deduction_pct")))
-    if t.missing_accessories and (
-        not defect or policy.parameters["missing_accessory_applies_to_defect"]
-    ):
-        rates.append(
-            ("4.2", number(policy, "missing_accessory_deduction_pct_each") * t.missing_accessories)
-        )
+    if t.reason_code in CHANGE_OF_MIND and t.inspection and t.inspection.seal_status == "broken":
+        rates.append(("2.3", opened))
+    if t.missing_box and box is not None:
+        rates.append(("4.1", box))
+    if accessory_charge_applies(t, policy):
+        rates.append(("4.2", accessory * t.missing_accessories))
     deductions = []
+    selected = set(t.inspection_rule_ids)
+    if len(selected) != len(t.inspection_rule_ids):
+        raise ValidationError("Điều khoản bị lặp.")
+    for rule in _inspection_rules(policy):
+        if rule["id"] not in selected:
+            continue
+        selected.remove(rule["id"])
+        if t.reason_code not in rule["reasons"] or rule["kind"] not in ("fixed", "percent"):
+            raise ValidationError("Cần xác minh điều khoản kiểm hàng.")
+        value = rule["amount"]
+        if type(value) is not int or value <= 0 or (rule["kind"] == "percent" and value > 100):
+            raise ValidationError("Mức trừ không hợp lệ.")
+        code = f"KH-{rule['id']}"
+        if rule["kind"] == "percent":
+            rates.append((code, value))
+        else:
+            deductions.append((code, value))
+    if selected:
+        raise ValidationError("Điều khoản không thuộc phiên bản chính sách.")
     accumulated = rounded = 0
     for suffix, rate in rates:
         accumulated += base * rate
         current = (accumulated + 49) // 100
-        deductions.append((clause(policy, suffix, "D22"), current - rounded))
+        code = suffix if suffix.startswith("KH-") else clause(policy, suffix, "D22")
+        deductions.append((code, current - rounded))
         rounded = current
     if t.retained_gift_value:
         if policy.parameters.get("missing_gift_deduction_mode") != "historical_list_price":
@@ -218,6 +253,9 @@ def _calculate(
         return stop("unit_indices")
     base = unit_value(line.net_paid_amount, line.ordered_qty, positions)
     try:
+        if any(rule["id"] in t.inspection_rule_ids and rule["kind"] == "review"
+               for rule in _inspection_rules(p)):
+            return stop("inspection_rule_review")
         fees = _fees(t, p, base)
     except (KeyError, ValidationError):
         return stop("deduction_policy")
@@ -242,7 +280,23 @@ def _calculate(
         ):
             return stop("group_balance")
         available = group.group_paid - group.group_used - group.prior_deductions
-        if not group.kept_lines:
+        if group.adjustment is not None:
+            delta = group.adjustment
+            lost = group.remaining_before_discount < group.threshold
+            if (type(delta) is not int or available < 0 or delta < -group.recovered
+                    or delta > group.discount_on_kept_items
+                    or p.voucher_rule not in ("return_full_group", "recover_difference")):
+                return stop("group_balance")
+            if group.kept_lines and (delta >= amount or
+                    (group.combo and not p.parameters.get("combo_allow_split")) or
+                    (lost and p.voucher_rule == "return_full_group")):
+                return RefundCalculation("not_applicable", None, missing_items=group.kept_lines,
+                                         blocked_reason="full_group")
+            if delta > 0:
+                fees += ((clause(p, "4.5", "D21a"), delta),)
+            amount -= delta
+            line_cap = min(line_cap + max(0, -delta), available, sum(source_limits.values()))
+        elif not group.kept_lines:
             if available < 0:
                 return stop("group_balance")
             if group.remaining_before_discount or group.discount_on_kept_items:
@@ -290,6 +344,8 @@ def _calculate(
         fees,
         cap,
         consumed,
-        basis_refs=tuple(c.clause_ref for c in eligibility.criteria if c.clause_ref)
-        + tuple(code for code, _ in fees),
+        basis_refs=tuple(dict.fromkeys(
+            [c.clause_ref for c in eligibility.criteria if c.clause_ref]
+            + [code for code, _ in fees]
+        )),
     )

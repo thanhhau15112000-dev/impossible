@@ -9,6 +9,7 @@
     "data": [
         "security/groups.xml",
         "security/ir.model.access.csv",
+        "security/company_rules.xml",
         "security/rules.xml",
         "data/ir_sequence.xml",
         "views/refund_case_views.xml",

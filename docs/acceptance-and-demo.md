@@ -4,6 +4,8 @@
 
 Đây là tiêu chí để kiểm chứng khi có addon. Chưa xác nhận các ca sau đã chạy. Lệnh kiểm tra khung Python trong [README](../README.md) chỉ kiểm tra CLI.
 
+**Kiểm tra bổ sung theo vai trò.** [Demo dừng chi và các ca K01–K28](policy-scenarios.md) tách các kết quả mong đợi khỏi kết quả đã chạy. Ưu tiên thử cả hai thứ tự khi khách xin hủy cùng lúc kế toán bắt đầu chi.
+
 ## Kiểm tra hai addon
 
 | Ca | Thiết lập | Kết quả cần chứng minh |
@@ -31,7 +33,7 @@ Dùng dữ liệu mới hoặc khôi phục trạng thái trước mỗi ca. Xá
 | P0-01 · Quyền | Tìm theo SĐT chưa xác minh, gửi hỗ trợ, thử xem chi tiết đơn khác | Dữ liệu nhạy cảm được che, chưa giữ hàng, không đọc được hồ sơ ngoài quyền |
 | P0-02 · Dòng bán | Cùng mã sản phẩm ở hai dòng khác giá, chọn dòng thứ hai | Tính đúng giá của dòng được chọn. ID Sales và POS trùng số vẫn tách nguồn |
 | P0-03 · Số lượng | Mua 2, đã hoàn 1. Thử yêu cầu 0, −1, 2 rồi gửi hai yêu cầu đồng thời cho chiếc cuối | Ba số lượng sai bị chặn. Chỉ một yêu cầu hợp lệ giữ được chiếc cuối. Hủy hợp lệ giải phóng đúng một chiếc |
-| P0-04 · Serial | Hai chiếc cùng mã, một serial có Ticket đang mở | Chặn trùng serial. Chiếc còn lại vẫn xử lý được |
+| P0-04 · Serial | Hai chiếc cùng mã, một serial có Ticket đang mở. Khi kho nhận hàng, thử sê-ri khác và tem không đọc được | Chặn trùng serial. Chiếc còn lại vẫn xử lý được. Hàng chưa nhập kho và không hiện số tiền cho tới khi Quản lý quyết định. Sê-ri khác không được nhận vào lô đã giữ |
 | P0-05 · Thực thu | Thử chưa thu, chưa rõ giao dịch, thiếu giá phân bổ, đề xuất vượt tiền đã thu | Chưa thu không lập chứng từ. Các trường hợp còn lại dừng, nêu rõ dữ kiện thiếu hoặc phần vượt |
 | P0-06 · Đồng lẻ | Trả hai chiếc tổng 1.752.507đ qua hai lần, không khấu trừ | Hai phần 876.254đ và 876.253đ theo phân bổ gốc. Không mất đồng lẻ |
 | P0-07 · Voucher | A 600.000đ, B 400.000đ, giảm 100.000đ khi đủ 1 triệu. Mẫu cho trừ chênh lệch. Trả B rồi A | Hoàn 300.000đ rồi 600.000đ. Nếu A chịu khấu hao 50.000đ thì lần cuối 550.000đ |

@@ -57,11 +57,13 @@ def test_same_line_id_from_other_source_is_rejected() -> None:
         check_choices([_line(7)], [choice])
 
 
-@pytest.mark.parametrize("delivered", [None, 0])
-def test_missing_delivery_cannot_be_selected(delivered: int | None) -> None:
+@pytest.mark.parametrize(
+    ("delivered", "message"), [(None, "chưa xác nhận giao hàng"), (0, "hướng dẫn khách hủy đơn")]
+)
+def test_missing_delivery_cannot_be_selected(delivered: int | None, message: str) -> None:
     line = replace(_line(7), delivered_qty=delivered)
     assert available_quantity(line) == 0
-    with pytest.raises(ValidationError, match="chưa xác nhận giao hàng"):
+    with pytest.raises(ValidationError, match=message):
         check_choices([line], [_choice(7)])
 
 

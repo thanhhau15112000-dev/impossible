@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Protocol, get_args
 
 from .contracts import (
+    InvoiceInfo,
     OrderLookupMatchBy,
     OrderLookupResult,
     OrderSource,
@@ -47,7 +48,7 @@ class OrderRecord:
     # repr=False: không in tên và SĐT thật ra log.
     customer_name: str | None = field(repr=False)
     phone: str | None = field(repr=False)
-    invoice_names: tuple[str, ...] = ()
+    invoices: tuple[InvoiceInfo, ...] = ()
 
 
 class OrderReader(Protocol):
@@ -62,6 +63,13 @@ class OrderReader(Protocol):
     ) -> tuple[OrderRecord, ...]:
         """Trả mọi đơn Sales và POS trong công ty khớp y nguyên, hoặc khớp phần cuối."""
         ...
+
+
+@dataclass(frozen=True, kw_only=True)
+class OrderLookupSession(SessionContext):
+    """Phiên do Odoo tạo, kèm nguồn đọc đơn của chính người đang thao tác."""
+
+    order_reader: OrderReader = field(repr=False, compare=False)
 
 
 def normalize_phone(phone: str) -> str:
@@ -125,23 +133,26 @@ def search_orders(
             masked_customer=mask_name(order.customer_name),
             matched_by=matched_by,
             is_masked=True,
-            invoice_names=_matched_invoices_first(order.invoice_names, value, matched_by),
+            invoices=_matched_invoices_first(order.invoices, value, matched_by),
         )
         for order in orders[:limit]
     )
 
 
 def _matched_invoices_first(
-    names: tuple[str, ...], value: str, matched_by: OrderLookupMatchBy
-) -> tuple[str, ...]:
+    invoices: tuple[InvoiceInfo, ...], value: str, matched_by: OrderLookupMatchBy
+) -> tuple[InvoiceInfo, ...]:
     """Đơn có nhiều hóa đơn thì đưa hóa đơn khớp nội dung tìm lên đầu."""
     if matched_by != "invoice":
-        return names
+        return invoices
     forms = tuple(form.casefold() for form in _code_forms(value, matched_by))
+
     # Khớp y nguyên đứng trước, rồi đến khớp phần cuối, rồi các mã còn lại.
-    return tuple(
-        sorted(names, key=lambda n: (n.casefold() not in forms, not n.casefold().endswith(forms)))
-    )
+    def rank(invoice: InvoiceInfo) -> tuple[bool, bool]:
+        name = invoice.name.casefold()
+        return (name not in forms, not name.endswith(forms))
+
+    return tuple(sorted(invoices, key=rank))
 
 
 def _code_forms(value: str, matched_by: OrderLookupMatchBy) -> list[str]:

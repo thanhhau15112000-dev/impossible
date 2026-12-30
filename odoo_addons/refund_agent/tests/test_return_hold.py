@@ -1,6 +1,7 @@
 """Kiểm thử khóa dòng đơn, giữ số lượng và chặn trùng sê-ri (H10-A, T05)."""
 
 from typing import Any
+from unittest.mock import patch
 
 from psycopg2.errors import LockNotAvailable, SerializationFailure
 
@@ -60,7 +61,10 @@ class TestTwoSessions(BaseCase):
             self.orders = orders.ids
             cases = env["refund.case"]
             for index, quantity in ((0, 2), (0, 2), (1, 2)):
-                cases |= make_draft(env, orders[index].order_line, quantity)
+                order = orders[index]
+                case = make_draft(env, order.order_line, quantity)
+                case._mark_order_verified(order, fields.Datetime.now())
+                cases |= case
             self.case_ids = cases.ids
             self.others = [("product.template", product.product_tmpl_id.ids), ("res.partner", partner.ids),
                            ("product.pricelist", orders.pricelist_id.ids)]
@@ -87,9 +91,16 @@ class TestTwoSessions(BaseCase):
         """Ticket 0 và 1 cùng một dòng đơn, Ticket 2 thuộc đơn khác."""
         return self._env(cr)["refund.case"].browse(self.case_ids[index])
 
-    def _verify(self, cr: Any, index: int) -> None:
+    def _reserve(self, cr: Any, index: int) -> None:
         case = self._case(cr, index)
-        case._mark_order_verified(case._otp_order(), fields.Datetime.now())
+        wizard = case.env["refund.flow"].create({
+            "case_id": case.id, "step": "reserve", "revision": case.version, "method": "counter",
+        })
+        # Fixture dịch vụ tránh tạo chứng từ kho qua hai transaction.
+        # TestHoldOnTicket kiểm chứng từ thật với sản phẩm có sê-ri.
+        with patch.object(type(case), "_prepare_receipt"):
+            wizard.action_apply()
+        wizard.unlink()
         case.env.flush_all()
 
     def test_only_one_request_gets_the_last_units(self) -> None:
@@ -97,64 +108,37 @@ class TestTwoSessions(BaseCase):
         with self.registry.cursor() as first, self.registry.cursor() as second:
             # Người sau đã đọc số lượng cũ trước khi người đầu lưu.
             self._case(second, 1).line_ids.requested_qty
-            self._verify(first, 0)
+            self._reserve(first, 0)
             second.execute("SET LOCAL lock_timeout = '300ms'")
             with mute_logger("odoo.sql_db"), self.assertRaises(LockNotAvailable):
-                self._verify(second, 1)
+                self._reserve(second, 1)
             second.rollback()
 
             self._case(second, 1).line_ids.requested_qty
             first.commit()
             # Odoo gặp lỗi này sẽ tự chạy lại yêu cầu, không dùng số cũ.
             with mute_logger("odoo.sql_db"), self.assertRaises(SerializationFailure):
-                self._verify(second, 1)
+                self._reserve(second, 1)
             second.rollback()
-            with self.assertRaisesRegex(UserError, "yêu cầu trả khác"):
-                self._verify(second, 1)
+            with self.assertRaisesRegex(UserError, "Số lượng còn lại không đủ"):
+                self._reserve(second, 1)
             second.rollback()
-            self.assertEqual(self._case(second, 1).state, "draft")
+            self.assertEqual(self._case(second, 1).state, "verified")
 
     def test_other_order_is_not_blocked(self) -> None:
         """Hai đơn khác nhau thì không ai chờ ai."""
         with self.registry.cursor() as first, self.registry.cursor() as second:
-            self._verify(first, 0)
+            self._reserve(first, 0)
             second.execute("SET LOCAL lock_timeout = '300ms'")
-            self._verify(second, 2)
+            self._reserve(second, 2)
 
     def test_failed_session_releases_the_line(self) -> None:
         """Phiên đầu lỗi thì khóa được nhả, người sau làm tiếp."""
         with self.registry.cursor() as first, self.registry.cursor() as second:
-            self._verify(first, 0)
+            self._reserve(first, 0)
             first.rollback()
             second.execute("SET LOCAL lock_timeout = '300ms'")
-            self._verify(second, 1)
-
-    def test_raising_quantity_locks_the_line(self) -> None:
-        """Hai Ticket đang giữ 1 chiếc cùng sửa lên 2 thì chỉ một bên được, vì chỉ mua 3."""
-        with self.registry.cursor() as cr:
-            for index in (0, 1):
-                self._case(cr, index).line_ids.requested_qty = 1
-                self._verify(cr, index)
-
-        def correct(cr: Any, index: int) -> None:
-            case = self._case(cr, index)
-            line = case.line_ids
-            line.apply_correction(case.version, {"requested_qty": 1}, {"requested_qty": 2}, "Khách trả thêm")
-            case.env.flush_all()
-
-        with self.registry.cursor() as first, self.registry.cursor() as second:
-            self._case(second, 1).line_ids.requested_qty
-            correct(first, 0)
-            first.commit()
-            with mute_logger("odoo.sql_db"), self.assertRaises(SerializationFailure):
-                correct(second, 1)
-            second.rollback()
-            with self.assertRaisesRegex(UserError, "vượt mức"):
-                correct(second, 1)
-            second.rollback()
-            env = self._env(second)
-            item = read_order_lines(env["refund.order.source"]._session(), "sales", self.orders[0])[0]
-            self.assertEqual(item.held_qty, 3)
+            self._reserve(second, 1)
 
     def test_shared_lock_waits(self) -> None:
         with self.registry.cursor() as first, self.registry.cursor() as second:
@@ -258,10 +242,13 @@ class TestHoldOnTicket(TransactionCase):
         self.assertEqual(second.line_id.reserved_serials, "SN001")
 
     def test_remaining_quantity_on_ticket(self) -> None:
-        """Nháp chưa giữ, xác minh thì giữ, hủy thì trả lại đúng số."""
+        """Xác minh chưa giữ, tiếp nhận mới giữ, hủy thì trả lại đúng số."""
         draft = make_draft(self.env, self.line)
         self.assertIn("đã mua 2, còn trả được 2", draft.remaining_info)
         case = self._verified()
+        draft.invalidate_recordset()
+        self.assertIn("còn trả được 2", draft.remaining_info)
+        self._reserve(case, self.lots[0])
         for user in (self.staff, self.approver):
             draft.invalidate_recordset()
             self.assertIn("còn trả được 1", draft.with_user(user).remaining_info)

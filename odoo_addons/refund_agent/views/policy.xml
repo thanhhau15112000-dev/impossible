@@ -7,6 +7,7 @@
                 <field name="code" string="Mã bộ"/>
                 <field name="name" string="Chính sách"/>
                 <field name="version" string="Phiên bản"/>
+                <field name="previous_policy_id" string="Bản trước" optional="show"/>
                 <field name="effective_from" string="Từ ngày"/>
                 <field name="effective_to" string="Đến trước"/>
                 <field name="channel" string="Kênh"/>
@@ -26,14 +27,21 @@
                             confirm="Sau khi duyệt không thể sửa nội dung. Tiếp tục?"/>
                     <button name="action_stop" type="object" string="Ngừng áp dụng"
                             groups="refund_agent.group_refund_admin" invisible="state != 'approved'"/>
+                    <button name="action_create_next_version" type="object" string="Tạo phiên bản kế tiếp"
+                            groups="refund_agent.group_refund_admin" invisible="state == 'draft'"
+                            class="btn-secondary"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
+                    <div invisible="not gap_warning" class="alert alert-warning" role="alert">
+                        <field name="gap_warning" nolabel="1"/>
+                    </div>
                     <group>
                         <group>
                             <field name="name" string="Tên chính sách" readonly="state != 'draft'"/>
                             <field name="code" string="Mã bộ" readonly="state != 'draft'"/>
                             <field name="version" string="Phiên bản" readonly="state != 'draft'"/>
+                            <field name="previous_policy_id" string="Phiên bản trước" readonly="state != 'draft'"/>
                             <field name="company_id" string="Công ty" readonly="state != 'draft'"/>
                             <field name="channel" string="Kênh bán" readonly="state != 'draft'"/>
                         </group>
@@ -48,29 +56,138 @@
                     </group>
                     <notebook>
                         <page string="Điều khoản">
+                            <div class="d-flex align-items-center gap-2 mb-2 text-muted">
+                                <field name="code" readonly="1" class="oe_inline mb-0"/>
+                                <span>· Phiên bản</span><field name="version" readonly="1" class="oe_inline mb-0 fw-bold"/>
+                            </div>
+                            <p class="text-muted" invisible="state == 'draft'">
+                                Bản này đã khóa. Tạo phiên bản kế tiếp để thay đổi điều khoản cho đơn mới.
+                            </p>
+                            <div class="rp_policy">
+                                <div class="rp_heading"><span>01</span><h4>Thời hạn đổi trả</h4><small>Tính cả ngày cuối cùng</small></div>
+                                <div class="rp_row">
+                                    <div><label for="refund_days" string="Hạn hoàn tiền"/></div>
+                                    <div class="rp_value"><field name="refund_days" readonly="state != 'draft'"/><span>ngày</span></div>
+                                    <div class="rp_hint">Ngày 0 là ngày nhận hàng với đơn trực tuyến hoặc ngày mua tại quầy.</div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'refund_days'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="exchange_days" string="Hạn đổi hàng lỗi"/></div>
+                                    <div class="rp_value"><field name="exchange_days" readonly="state != 'draft'"/><span>ngày</span></div>
+                                    <div class="rp_hint">Tính từ cùng ngày mốc với hạn hoàn. Hết hạn đổi mới xét bảo hành.</div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'exchange_days'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_heading"><span>02</span><h4>Khoản trừ khi kiểm hàng</h4><small>Ba khoản mặc định tính trên giá thực trả. Nhập 0 để miễn.</small></div>
+                                <div class="rp_row">
+                                    <div><label for="opened_pct" string="Đổi ý và đã mở hộp"/></div>
+                                    <div class="rp_value"><field name="opened_pct" readonly="state != 'draft'"/><span>%</span></div>
+                                    <div class="rp_hint">Chỉ trừ khi khách đổi ý, hàng không lỗi và còn hạn hoàn.</div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'opened_pct'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="box_pct" string="Thiếu hộp"/></div>
+                                    <div class="rp_value"><field name="box_pct" readonly="state != 'draft'"/><span>%</span></div>
+                                    <div class="rp_hint"><field name="box_on_defect" readonly="state != 'draft'"/>
+                                        <label for="box_on_defect" string="Trừ cả khi lỗi nhà sản xuất hoặc giao sai"/></div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'box_pct'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="accessory_pct" string="Thiếu phụ kiện"/></div>
+                                    <div class="rp_value"><field name="accessory_pct" readonly="state != 'draft'"/><span>% / loại</span></div>
+                                    <div class="rp_hint"><field name="accessory_on_defect" readonly="state != 'draft'"/>
+                                        <label for="accessory_on_defect" string="Trừ cả khi lỗi nhà sản xuất hoặc giao sai"/></div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'accessory_pct'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_rules">
+                                    <div class="rp_note"><strong>Khoản trừ và điều kiện bổ sung</strong> · Chọn lý do áp dụng. Kho chỉ thấy những dòng đang bật và phù hợp.</div>
+                                    <field name="inspection_rule_ids" readonly="state != 'draft'">
+                                        <list editable="bottom" decoration-muted="not enabled">
+                                            <control>
+                                                <create string="Thêm khoản trừ (đ)" context="{'default_kind': 'fixed'}"/>
+                                                <create string="Thêm khoản trừ (%)" context="{'default_kind': 'percent'}"/>
+                                                <create string="Thêm điều kiện chờ xác minh" context="{'default_kind': 'review'}"/>
+                                            </control>
+                                            <field name="enabled" widget="boolean_toggle" width="62px"/>
+                                            <field name="name" string="Tình trạng cần kiểm" placeholder="Ví dụ: Thiếu sách hướng dẫn"/>
+                                            <field name="kind" string="Cách xử lý"/>
+                                            <field name="amount" string="Mức trừ" invisible="kind == 'review'" readonly="kind == 'review'" force_save="1" width="110px"/>
+                                            <field name="change" width="78px"/>
+                                            <field name="defect" width="88px"/>
+                                            <field name="wrong" width="85px"/>
+                                            <field name="misdescribed" width="100px"/>
+                                            <button type="object" name="action_choose_clauses"
+                                                    string="Liên kết văn bản" class="btn-link"/>
+                                            <field name="description" optional="hide"/>
+                                        </list>
+                                    </field>
+                                    <div class="rp_note">Tiền cố định trừ một lần mỗi dòng hàng. Tỷ lệ tính trên giá thực trả. Chờ xác minh sẽ tạm dừng tính tiền.</div>
+                                </div>
+                                <div class="rp_heading"><span>03</span><h4>Ưu đãi và chi hoàn</h4></div>
+                                <div class="rp_row">
+                                    <div><label for="voucher_mode" string="Trả một phần đơn có ưu đãi"/></div>
+                                    <div class="rp_value"><field name="voucher_mode" readonly="state != 'draft'"/></div>
+                                    <div class="rp_hint"><span invisible="voucher_mode != 'recover_difference'">Thu lại ưu đãi trên hàng khách giữ nếu đơn không còn đủ điều kiện.</span>
+                                        <span invisible="voucher_mode != 'return_full_group'">Yêu cầu trả cả nhóm khi trả lẻ làm mất ưu đãi.</span></div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'voucher_mode'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="refund_methods" string="Phương thức hoàn"/></div>
+                                    <div class="rp_value"><field name="refund_methods" readonly="state != 'draft'" required="1"/></div>
+                                    <div class="rp_hint">Chọn chuyển khoản, tiền mặt tại quầy hoặc cả hai.</div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'refund_methods'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_row" invisible="refund_methods == &quot;bank_transfer&quot;">
+                                    <div><label for="cash_limit" string="Tiền mặt tối đa"/></div>
+                                    <div class="rp_value"><field name="cash_limit" readonly="state != 'draft'"/><span>đ</span></div>
+                                    <div class="rp_hint">Tính trên tổng tiền khách nhận, gồm bồi thường. Quầy phải đủ tiền.</div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'cash_limit'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_heading"><span>04</span><h4>Phê duyệt và lưu bằng chứng</h4></div>
+                                <div class="rp_row">
+                                    <div><label for="lead_limit" string="Trưởng ca duyệt tối đa"/></div>
+                                    <div class="rp_value"><field name="lead_limit" readonly="state != 'draft'"/><span>đ</span></div>
+                                    <div class="rp_hint">Vượt mức này hoặc có bồi thường thì cần Quản lý duyệt.</div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'lead_limit'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="separate_roles" string="Tách người duyệt và người chi"/></div>
+                                    <div class="rp_value"><field name="separate_roles" readonly="state != 'draft'"/></div>
+                                    <div class="rp_hint">Khi bật, người đã duyệt phiếu không thể tự chi phiếu đó.</div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'separate_roles'}" string="Liên kết văn bản"/>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="retention" string="Thời gian lưu bằng chứng"/></div>
+                                    <div class="rp_value"><field name="retention" readonly="state != 'draft'"/><span>ngày</span></div>
+                                    <div class="rp_hint">Thời hạn lưu ảnh và tài liệu kiểm hàng theo quy định của cửa hàng.</div>
+                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
+                                            context="{'policy_topic': 'retention'}" string="Liên kết văn bản"/>
+                                </div>
+                            </div>
+                            <field name="parameters" invisible="1"/>
+                        </page>
+                        <page string="Văn bản chính sách">
+                            <div class="d-flex align-items-center gap-2 mb-2 text-muted">
+                                <field name="code" readonly="1" class="oe_inline mb-0"/>
+                                <span>· Phiên bản</span><field name="version" readonly="1" class="oe_inline mb-0 fw-bold"/>
+                            </div>
                             <field name="clauses" readonly="state != 'draft'">
                                 <list editable="bottom">
-                                    <field name="code" string="Mã"/>
-                                    <field name="summary" string="Nội dung"/>
+                                    <control><create string="Thêm dòng văn bản"/></control>
+                                    <field name="code" string="Mã điều khoản" width="150px"/>
+                                    <field name="link_summary" readonly="1" width="220px"/>
+                                    <field name="summary" string="Nội dung gốc"/>
                                 </list>
                             </field>
-                        </page>
-                        <page string="Tham số">
-                            <group>
-                                <group>
-                                    <field name="refund_days" readonly="state != 'draft'"/>
-                                    <field name="exchange_days" readonly="state != 'draft'"/>
-                                    <field name="retention" readonly="state != 'draft'"/>
-                                    <field name="separate_roles" readonly="state != 'draft'"/>
-                                </group>
-                                <group>
-                                    <field name="opened_pct" readonly="state != 'draft'"/>
-                                    <field name="box_pct" readonly="state != 'draft'"/>
-                                    <field name="accessory_pct" readonly="state != 'draft'"/>
-                                    <field name="voucher_mode" readonly="state != 'draft'"/>
-                                </group>
-                            </group>
-                            <field name="parameters" readonly="state != 'draft'"/>
                         </page>
                     </notebook>
                 </sheet>

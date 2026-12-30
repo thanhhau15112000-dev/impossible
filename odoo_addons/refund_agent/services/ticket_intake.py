@@ -40,7 +40,11 @@ def check_choices(lines: Sequence[OrderLineData], choices: Sequence[ReturnChoice
         if choice.line_ref in seen:
             raise ValidationError(f"{line.product_name}: một dòng chỉ được chọn một lần.")
         seen.add(choice.line_ref)
-        if not line.delivered_qty:
+        if line.delivered_qty == 0:
+            raise ValidationError(
+                f"{line.product_name}: chưa giao cho khách nên không thể trả. Hãy hướng dẫn khách hủy đơn."
+            )
+        if line.delivered_qty is None:
             raise ValidationError(f"{line.product_name}: chưa xác nhận giao hàng.")
         available = available_quantity(line)
         if available == 0:
