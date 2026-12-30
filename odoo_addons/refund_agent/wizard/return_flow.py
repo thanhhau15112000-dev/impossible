@@ -16,6 +16,7 @@ from ..services.refund_calc import inspection_rates
 from ..services.ticket_intake import available_quantity
 from ..services.settlement import SettlementState
 from ..services.contracts import InspectionResult, PermissionDeniedError, RefundServiceError, TicketSnapshot
+from ..models.refund_case import _CASE_CORRECTION, LOCKED_STATES, serialize_event_value
 from ..models.order_source import _refund_category
 
 
@@ -186,8 +187,8 @@ class ReturnLine(models.Model):
                             info["product"] = {"value": str(source.id), "label": "Sản phẩm cùng đơn", "options": options}
                 if (self.env.user.has_group("refund_agent.group_refund_inspection")
                         and line.inspected_at and line.inspection_state == "inspected"):
-                    keys.extend(["condition_code", "return_seal", "disposition",
-                                 "missing_accessory_count", "missing_accessories"])
+                    keys.extend(["condition_code", "return_seal", "disposition", "box_missing",
+                                 "missing_accessory_count", "missing_accessories", "inspection_note"])
                     category = _inspection_category_for_line(line)
                     if category == "account_device":
                         keys.append("account_logout_status")
@@ -197,7 +198,27 @@ class ReturnLine(models.Model):
                     field = line._fields[key]
                     options = CONDITIONS if key == "condition_code" else (
                         field._description_selection(self.env) if field.type == "selection" else [])
-                    info[key] = {"value": line[key] if field.type == "integer" else line[key] or "", "label": field.string, "options": options}
+                    if field.type == "boolean":
+                        val = bool(line[key])
+                    elif field.type == "integer":
+                        val = line[key]
+                    else:
+                        val = line[key] or ""
+                    info[key] = {
+                        "value": val,
+                        "label": field.string,
+                        "options": options,
+                        "type": field.type,
+                    }
+                if (self.env.user.has_group("refund_agent.group_refund_inspection")
+                        and line.inspected_at and line.inspection_state == "inspected"):
+                    info["inspection_photo"] = {
+                        "value": "",
+                        "label": "Ảnh kiểm hàng",
+                        "options": [],
+                        "type": "image",
+                        "has_photo": bool(line.inspection_photo),
+                    }
             line.edit_info = info
 
     @api.depends("case_id.current_assessment_id", "case_id.version", "case_id.state",
@@ -228,7 +249,7 @@ class ReturnLine(models.Model):
         allowed = self.edit_info
         if (revision != case.version or not isinstance(changes, dict) or not changes
                 or not isinstance(original, dict) or not changes.keys() <= allowed.keys()
-                or any(original.get(k) != allowed[k]["value"] for k in changes)):
+                or any(k != "inspection_photo" and original.get(k) != allowed[k]["value"] for k in changes)):
             raise UserError("Ticket đã thay đổi hoặc trường này đã khóa. Hãy tải lại trang.")
         if not isinstance(reason, str) or not reason.strip():
             raise UserError("Cần ghi lý do chỉnh sửa.")
@@ -240,16 +261,32 @@ class ReturnLine(models.Model):
                     or not 0 < qty <= available_quantity(item)):
                 raise UserError("Sản phẩm đã chọn hoặc số lượng vượt mức còn có thể trả.")
         for key, value in changes.items():
-            if key not in ("requested_qty", "missing_accessory_count") and (
-                not isinstance(value, str) or (key not in ("customer_note", "missing_accessories") and value not in dict(allowed[key]["options"]))
+            if key in ("requested_qty", "missing_accessory_count"):
+                if type(value) is not int:
+                    raise UserError("Giá trị số không hợp lệ.")
+            elif key == "box_missing":
+                if not isinstance(value, bool):
+                    raise UserError("Giá trị thiếu hộp không hợp lệ.")
+            elif key == "inspection_photo":
+                if not isinstance(value, str) or not value or len(value) > 7_000_000:
+                    raise UserError("Ảnh kiểm hàng không hợp lệ hoặc vượt quá 5 MB.")
+            elif (
+                not isinstance(value, str)
+                or (key not in ("customer_note", "missing_accessories", "inspection_note")
+                    and value not in dict(allowed[key]["options"]))
             ):
                 raise UserError("Giá trị cập nhật không hợp lệ.")
-        updates = {k: v for k, v in changes.items() if v != allowed[k]["value"]}
+        new_photo = changes.get("inspection_photo")
+        updates = {
+            k: v for k, v in changes.items()
+            if k != "inspection_photo" and v != allowed[k]["value"]
+        }
         if "product" in updates:
             updates["sale_line_id" if self.sale_line_id else "pos_line_id"] = int(updates.pop("product"))
-        if not updates:
+        if not updates and not new_photo:
             raise UserError("Chưa thay đổi dữ liệu.")
-        if {"condition_code", "return_seal", "disposition", *INSPECTION_DETAILS} & updates.keys():
+        if {"condition_code", "return_seal", "disposition", "box_missing",
+            "inspection_note", *INSPECTION_DETAILS} & updates.keys():
             _check_product_status(
                 _inspection_category_for_line(self),
                 updates.get("account_logout_status", self.account_logout_status),
@@ -265,9 +302,21 @@ class ReturnLine(models.Model):
             updates.update(inspected_by_id=self.env.uid, inspected_at=fields.Datetime.now())
         if case.state in ("waiting_approval", "approved") and getattr(case, "outbound_tracking", False):
             raise UserError("Cần đối chiếu vận đơn gửi trả trước khi điều chỉnh.")
+        if new_photo:
+            had_photo = bool(self.inspection_photo)
+            self.with_context(correction=_CORRECTION).write({"inspection_photo": new_photo})
+            case.record_evidence_change(
+                {"inspection_photo": {
+                    "old": "ảnh cũ" if had_photo else None,
+                    "new": "đã cập nhật ảnh",
+                }},
+                reason=f"{self.return_product} · {reason.strip()}",
+            )
+            if not updates:
+                return True
         self.with_context(correction=_CORRECTION, refund_creating_case=False,
                           refund_change_reason=reason.strip()).write(updates)
-        if set(updates) == {"customer_note"}:
+        if set(updates) <= {"customer_note"}:
             return True
         if case.state in ("waiting_confirm", "waiting_approval", "approved", "inspected"):
             case.sudo()._reset_after_correction(reason.strip())
@@ -319,6 +368,158 @@ class ReturnCase(models.Model):
     _inherit = "refund.case"
 
     can_cancel = fields.Boolean(compute="_can_cancel")
+    case_edit_info = fields.Json(compute="_compute_case_edit_info", string="Chỉnh sửa Ticket")
+    can_change_return_method = fields.Boolean(compute="_compute_can_change_return_method")
+
+    @api.depends(
+        "state", "version", "cancel_hold", "refund_method", "intake_channel",
+        "verification_method", "verification_ref", "extra_refund", "extra_refund_reason",
+        "approved_assessment_id", "payment_id", "credit_id", "pos_refund_id", "line_ids",
+    )
+    @api.depends_context("uid", "company")
+    def _compute_case_edit_info(self):
+        for case in self:
+            info = {}
+            editable = (
+                self.env.user.has_group("refund_agent.group_refund_intake")
+                and case.state not in LOCKED_STATES
+                and case.cancel_hold == "none"
+                and case.company_id == self.env.company
+                and not getattr(case, "checking_payment", False)
+                and not case.payment_id and not case.credit_id and not case.pos_refund_id
+            )
+            if editable:
+                keys = ["refund_method"]
+                if case.state in ("draft", "verified"):
+                    keys.extend(["intake_channel", "verification_method", "verification_ref"])
+                if (
+                    case.state in ("inspected", "waiting_confirm", "waiting_approval")
+                    and not case.approved_assessment_id
+                    and len(case.line_ids) == 1
+                ):
+                    keys.extend(["extra_refund", "extra_refund_reason"])
+                for key in keys:
+                    field = case._fields[key]
+                    options = (
+                        field._description_selection(self.env)
+                        if field.type == "selection" else []
+                    )
+                    if field.type == "integer":
+                        val = case[key]
+                    else:
+                        val = case[key] or ""
+                    info[key] = {
+                        "value": val,
+                        "label": field.string,
+                        "options": options,
+                        "type": field.type,
+                    }
+            case.case_edit_info = info
+
+    @api.depends(
+        "state", "cancel_hold", "return_method", "return_picking_id",
+        "line_ids.received_qty", "line_ids.serial_status",
+    )
+    @api.depends_context("uid", "company")
+    def _compute_can_change_return_method(self):
+        for case in self:
+            case.can_change_return_method = (
+                self.env.user.has_group("refund_agent.group_refund_intake")
+                and case.state == "waiting_return"
+                and case.return_method == "counter"
+                and case.cancel_hold == "none"
+                and case.company_id == self.env.company
+                and not any(case.line_ids.mapped("received_qty"))
+                and not case._serial_pending()
+                and case.return_picking_id.sudo().state != "done"
+            )
+
+    def apply_case_correction(self, revision: int, original: dict, changes: dict, reason: str) -> bool:
+        self.ensure_one()
+        self.check_access("write")
+        if not self.env.user.has_group("refund_agent.group_refund_intake"):
+            raise AccessError("Chỉ nhân viên tiếp nhận được chỉnh sửa thông tin Ticket.")
+        self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [self.id])
+        self.invalidate_recordset()
+        allowed = self.case_edit_info
+        if (
+            revision != self.version or not isinstance(changes, dict) or not changes
+            or not isinstance(original, dict) or not changes.keys() <= allowed.keys()
+            or any(original.get(k) != allowed[k]["value"] for k in changes)
+        ):
+            raise UserError("Ticket đã thay đổi hoặc trường này đã khóa. Hãy tải lại trang.")
+        if not isinstance(reason, str) or not reason.strip():
+            raise UserError("Cần ghi lý do chỉnh sửa.")
+        reason_text = reason.strip()
+
+        updates = {}
+        for key, value in changes.items():
+            if key == "extra_refund":
+                if type(value) is not int or value < 0:
+                    raise UserError("Tiền bồi thường phải là số nguyên không âm.")
+            elif allowed[key]["type"] == "selection":
+                if value != "" and value not in dict(allowed[key]["options"]):
+                    raise UserError("Giá trị cập nhật không hợp lệ.")
+                value = value or False
+            else:
+                if not isinstance(value, str):
+                    raise UserError("Giá trị cập nhật không hợp lệ.")
+                value = value.strip() or False
+            if key == "verification_method" and self.state == "verified" and not value:
+                raise UserError("Ticket đã xác minh không được để trống cách xác minh.")
+            if value != (self[key] or (0 if allowed[key]["type"] == "integer" else False)):
+                updates[key] = value
+        if not updates:
+            raise UserError("Chưa thay đổi dữ liệu.")
+
+        next_extra = updates.get("extra_refund", self.extra_refund)
+        next_extra_reason = updates.get("extra_refund_reason", self.extra_refund_reason)
+        if next_extra and not (next_extra_reason or "").strip():
+            raise UserError("Cần nhập lý do bồi thường.")
+
+        # intake_channel không ảnh hưởng phép tính tiền -> ghi log thay đổi, không tăng version.
+        if "intake_channel" in updates:
+            new_channel = updates.pop("intake_channel")
+            if not new_channel:
+                raise UserError("Cần chọn kênh tiếp nhận.")
+            old_channel = self.intake_channel
+            super(ReturnCase, self).write({"intake_channel": new_channel})
+            self._log_event(
+                event_type="data_updated",
+                changes={"intake_channel": {"old": serialize_event_value(old_channel), "new": serialize_event_value(new_channel)}},
+                reason=reason_text,
+            )
+
+        if updates:
+            self.with_context(
+                refund_case_correction=_CASE_CORRECTION,
+                refund_change_reason=reason_text,
+            ).write(updates)
+            if (
+                {"extra_refund", "extra_refund_reason", "refund_method"} & updates.keys()
+                and self.state in ("waiting_confirm", "waiting_approval", "approved")
+            ):
+                self.sudo()._reset_after_correction(reason_text)
+        return True
+
+    def action_reset_return_method(self, revision: int, reason: str) -> bool:
+        self.ensure_one()
+        self.check_access("write")
+        if not self.env.user.has_group("refund_agent.group_refund_intake"):
+            raise AccessError("Cần quyền tiếp nhận để đổi cách trả hàng.")
+        if not isinstance(reason, str) or not reason.strip():
+            raise UserError("Cần ghi lý do đổi cách trả hàng.")
+        self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [self.id])
+        self.invalidate_recordset()
+        if revision != self.version or not self.can_change_return_method:
+            raise UserError("Không thể đổi cách trả hàng lúc này. Hãy tải lại Ticket.")
+        self.line_ids.sudo().write({"reserved_serials": False})
+        self._transition_state("waiting_return", "verified", reason=reason.strip(), rule_code="D31")
+        self.sudo().write({
+            "return_method": False, "shipping_mode": False,
+            "shipping_status": False, "shipping_client": False, "tracking_code": False,
+        })
+        return True
     flow_step = fields.Char(compute="_flow_display")
     rule_review = fields.Boolean(compute="_flow_display")
     next_hint = fields.Char(compute="_flow_display")

@@ -6,6 +6,11 @@ from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 
+CHANGE_EVENT_TYPES = frozenset(
+    {"data_updated", "line_updated", "note_updated", "evidence_updated"}
+)
+
+
 class RefundEvent(models.Model):
     """Lịch sử thay đổi Ticket — chỉ ghi thêm, chặn sửa và xóa từ người dùng thường."""
 
@@ -47,14 +52,20 @@ class RefundEvent(models.Model):
 
     audit_title = fields.Char(string="Thao tác", compute="_compute_audit")
     audit_detail = fields.Text(string="Thay đổi", compute="_compute_audit")
+    audit_changes = fields.Json(string="Chi tiết thay đổi", compute="_compute_audit")
     audit_stage = fields.Integer(compute="_compute_audit")
+    log_category = fields.Selection(
+        [("change", "Thay đổi dữ liệu"), ("activity", "Hoạt động")],
+        string="Nhóm log",
+        compute="_compute_audit",
+    )
 
     @api.depends("event_type", "changes", "case_id.partner_id", "case_id.customer_display")
     def _compute_audit(self) -> None:
         from ..wizard.return_flow import CONDITIONS
 
         titles = {
-            "correction": "Điều chỉnh sản phẩm", "created": "Tạo ticket", "data_updated": "Cập nhật ticket",
+            "correction": "Ghi nhận điều chỉnh", "created": "Tạo ticket", "data_updated": "Cập nhật ticket",
             "state_changed": "Chuyển trạng thái", "return_picking": "Tạo phiếu nhận hàng",
             "ghn_booking": "Đặt đơn vị vận chuyển lấy hàng", "ghn_status": "Cập nhật vận đơn",
             "line_updated": "Cập nhật sản phẩm", "note_updated": "Sửa ghi chú",
@@ -62,6 +73,8 @@ class RefundEvent(models.Model):
             "inspection_policy": "Đối chiếu chính sách khi kiểm hàng",
             "inspection_resolution": "Xử lý chênh lệch",
             "serial_report": "Báo không đối chiếu được sê-ri", "serial_decision": "Quản lý xác minh sê-ri",
+            "cancel_request": "Khách yêu cầu hủy", "cancel_withdraw": "Rút yêu cầu hủy",
+            "cancel_release": "Gỡ tạm giữ chi", "cancel_reconcile": "Đối soát yêu cầu hủy",
         }
         stages = {"draft": 0, "verified": 0, "waiting_return": 1, "received": 1,
                   "inspected": 2, "waiting_confirm": 3, "waiting_approval": 3,
@@ -76,13 +89,16 @@ class RefundEvent(models.Model):
             kind = event.event_type
             stage = 0
             if kind in ("return_picking", "ghn_booking", "ghn_status", "serial_report",
-                        "serial_decision") or {"received_qty", "serial_status"} & set(data):
+                        "serial_decision") or {"received_qty", "serial_status", "return_method"} & set(data):
                 stage = 1
             if kind in ("inspection_policy", "inspection_resolution", "assessment", "evidence_updated") or (
                 kind == "line_updated" and set(data) - {"received_qty", "return_move_id", "serial_ids", "serial_status"}
             ):
                 stage = 2
+            if kind in ("cancel_request", "cancel_withdraw", "cancel_release", "cancel_reconcile"):
+                stage = 3
             details = []
+            rows = []
             for key, change in data.items():
                 if not isinstance(change, dict) or "new" not in change:
                     continue
@@ -95,16 +111,19 @@ class RefundEvent(models.Model):
                 # T08 ghi thay đổi ảnh bằng khóa riêng, không phải trường của Ticket.
                 if not field and kind != "evidence_updated":
                     continue
-                name = field.string if field else "Bằng chứng"
+                name = field.string if field else ("Ảnh kiểm hàng" if key == "inspection_photo" else "Bằng chứng")
                 labels = {}
+                is_bool = bool(field and field.type == "boolean")
                 if field and field.type == "selection":
                     labels = dict(field._description_selection(self.env))
                 elif key == "condition_code":
                     labels = dict(CONDITIONS)
 
-                def display(value, key=key, labels=labels):
+                def display(value, key=key, labels=labels, is_bool=is_bool):
                     if isinstance(value, (list, tuple)):
                         return ", ".join(display(item) for item in value) or "—"
+                    if is_bool and isinstance(value, bool):
+                        return "Có" if value else "Không"
                     if value is None or value is False or value == "":
                         return "—"
                     if isinstance(value, dict):
@@ -120,10 +139,15 @@ class RefundEvent(models.Model):
                         return value.get("name") or str(value.get("id") or "—")
                     return labels.get(str(value), str(value))
 
-                details.append(f"{name} · {display(change.get('old'))} → {display(change['new'])}")
+                old_disp = display(change.get("old"))
+                new_disp = display(change["new"])
+                details.append(f"{name} · {old_disp} → {new_disp}")
+                rows.append({"key": key, "label": name, "old": old_disp, "new": new_disp})
             event.audit_title = titles.get(kind, kind)
             event.audit_detail = "\n".join(details)
+            event.audit_changes = rows
             event.audit_stage = stage
+            event.log_category = "change" if kind in CHANGE_EVENT_TYPES else "activity"
 
     def write(self, vals: dict) -> bool:
         if not self.env.is_superuser():
