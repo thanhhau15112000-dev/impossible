@@ -29,8 +29,10 @@ def inspection_mismatch(ticket: TicketSnapshot) -> bool:
     inspection = ticket.inspection
     if not inspection or inspection.state != "inspected":
         return False
-    reason = ticket.reason_code
-    condition = inspection.condition_code
+    return finding_mismatch(ticket.reason_code, inspection.condition_code)
+
+
+def finding_mismatch(reason: str, condition: str | None) -> bool:
     return (
         (reason in CHANGE_OF_MIND and condition in CONFIRMED_FAULT)
         or (reason in DEFECT_REASONS and condition in CONFIRMED_WRONG_ITEM)
@@ -49,6 +51,24 @@ def selected_line(ticket: TicketSnapshot, order: OrderSnapshot) -> OrderLineData
 def clause(policy: PolicySnapshot, suffix: str, fallback: str) -> str:
     refs = [ref for ref in policy.clause_refs if ref.endswith("-" + suffix)]
     return refs[0] if len(refs) == 1 else fallback
+
+
+def _reject_opened_for_hygiene(category: str, rules: dict[str, object]) -> bool:
+    return category in ("in_ear", "wearable") and (
+        rules.get("in_ear_wearable_opened_no_defect") == "reject"
+    )
+
+
+def accessory_charge_applies(ticket: TicketSnapshot, policy: PolicySnapshot) -> bool:
+    """A missing accessory can affect the amount without blocking the return."""
+    return bool(ticket.missing_accessories) and accessory_fee_enabled(ticket.reason_code, policy)
+
+
+def accessory_fee_enabled(reason: str, policy: PolicySnapshot) -> bool:
+    return (
+        reason not in DEFECT_OR_WRONG_ITEM
+        or bool(policy.parameters["missing_accessory_applies_to_defect"])
+    )
 
 
 def evaluate(
@@ -176,7 +196,7 @@ def evaluate(
     record("category", True, "D11a", f"Nhóm hàng: {category}")
     if category == "software_key":
         if t.activated is None:
-            return need("activation", "D11a")
+            return need("activation", clause(p, "3.1", "D11a"))
         if t.activated and special.get("software_key_activated") == "reject":
             record("activation", False, clause(p, "3.1", "D11a"), "Đã kích hoạt.")
             return result("ineligible", "reject", "activated")
@@ -213,21 +233,33 @@ def evaluate(
         if not within:
             record("change", False, clause(p, "2.3", "D11a"), "Quá hạn hoàn.")
             return result("ineligible", "reject", "expired")
-        if seal == "unknown":
-            return need("seal", "D11b")
-        if (
-            seal == "broken"
-            and category in ("in_ear", "wearable")
-            and special.get("in_ear_wearable_opened_no_defect") == "reject"
-        ):
-            record("hygiene", False, clause(p, "3.2", "D11b"), "Đã mở hộp hàng vệ sinh cá nhân.")
+        hygiene = _reject_opened_for_hygiene(category, special)
+        ref = clause(p, "3.2" if hygiene else "2.3", "D11b")
+        if seal not in ("intact", "broken", "not_applicable"):
+            return need("seal", ref)
+        if (condition or "").strip().lower() in ("", "unknown"):
+            return need("inspection" if checked else "claimed_condition", ref)
+        if seal == "broken" and hygiene:
+            if condition in CONFIRMED_FAULT:
+                return need("inspection", ref)
+            record("hygiene", False, ref, "Hàng vệ sinh cá nhân không lỗi đã mở hộp.")
             return result("ineligible", "reject", "hygiene")
-        if checked and not condition:
-            return need("inspection", "D17")
-        record("seal", True, clause(p, "2.3", "D11b"), f"Tình trạng niêm phong: {seal}")
+        record("seal", True, ref, f"Tình trạng niêm phong: {seal}")
     else:
         return result(
             "needs_review", "consult" if t.reason_code == "consult" else "review", "other_reason"
+        )
+    if type(t.missing_accessories) is not int or t.missing_accessories < 0:
+        return need("deduction_basis", clause(p, "4.2", "D22"))
+    if t.missing_accessories:
+        applies = accessory_charge_applies(t, p)
+        note = "Khấu trừ theo chính sách." if applies else "Không khấu trừ cho trường hợp này."
+        criteria.append(
+            CriterionResult(
+                "accessories", "reference", "yellow" if applies else "green", None,
+                f"Thiếu {t.missing_accessories} loại phụ kiện. {note}",
+                clause(p, "4.2", "D22"), t.ticket_name,
+            )
         )
     record(
         "inspection",

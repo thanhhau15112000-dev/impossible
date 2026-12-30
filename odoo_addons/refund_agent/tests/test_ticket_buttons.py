@@ -8,6 +8,8 @@ from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 
+from ..services import read_order_lines
+
 ROLES = ("intake", "inspection", "approval", "payout", "admin", "report")
 
 
@@ -56,11 +58,17 @@ class TestTicketButtons(TransactionCase):
     def _moves(self, case: Any) -> Any:
         return case.event_ids.filtered(lambda event: event.event_type == "state_changed")
 
+    def _held_quantity(self) -> int:
+        session = self.env["refund.order.source"]._session()
+        return read_order_lines(session, "sales", self.order.id)[0].held_qty
+
     def test_intake_is_done_once_and_logged(self) -> None:
         case = self._case()
         before = self._moves(case)
+        self.assertEqual(self._held_quantity(), 0)
         self._apply(case, "intake", "reserve", method="counter")
         self.assertEqual(case.state, "waiting_return")
+        self.assertEqual(self._held_quantity(), 1)
         event = self._moves(case) - before
         self.assertEqual(len(event), 1)
         self.assertEqual(event.actor_id, self.users["intake"])
@@ -80,6 +88,7 @@ class TestTicketButtons(TransactionCase):
             with self.subTest(state=state):
                 case = self._case(state)
                 before = self._moves(case)
+                self.assertEqual(self._held_quantity(), int(state == "waiting_return"))
                 for note in (False, "", "   "):
                     with self.assertRaisesRegex(UserError, "lý do"):
                         self._apply(case, "intake", "cancel", decision_note=note)
@@ -90,6 +99,11 @@ class TestTicketButtons(TransactionCase):
                 self.assertEqual((len(event), event.reason, event.actor_id),
                                  (1, "Khách đổi ý", self.users["intake"]))
                 self.assertFalse(case.can_cancel)
+                self.assertEqual(self._held_quantity(), 0)
+                with self.assertRaises(UserError):
+                    self._apply(case, "intake", "cancel", decision_note="Lần hai")
+                self.assertEqual(self._held_quantity(), 0)
+                self.assertEqual(len(self._moves(case) - before), 1)
                 if case.return_picking_id:
                     self.assertEqual(case.return_picking_id.state, "cancel")
 

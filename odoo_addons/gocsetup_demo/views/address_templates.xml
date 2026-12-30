@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Mở rộng portal.address_form_fields (dùng chung cho /my/account, /my/address, /shop/address) -->
+    <template id="gocsetup_address_form_fields_vn" inherit_id="portal.address_form_fields" name="GocSetUp VN Address Dropdowns" priority="25">
+        <xpath expr="//div[@id='div_street']" position="before">
+            <t t-set="gs_effective_country" t-value="country or partner_sudo.country_id or res_company.country_id"/>
+            <t t-set="gs_is_vn" t-value="bool(gs_effective_country and gs_effective_country.code == 'VN')"/>
+            <t t-set="gs_selected_state_id" t-value="int(state_id) if (state_id and str(state_id).isdigit()) else partner_sudo.state_id.id"/>
+            <t t-set="gs_vn_states" t-value="gs_effective_country.sudo().state_ids.sorted(key=lambda s: s.name) if gs_is_vn else country_states"/>
+            <t t-set="gs_wards" t-value="request.env['gocsetup.vn.ward'].sudo().search([('state_id', '=', gs_selected_state_id)], order='name, code') if (gs_is_vn and gs_selected_state_id) else request.env['gocsetup.vn.ward']"/>
+            <t t-set="gs_ward_names" t-value="gs_wards.mapped('name')"/>
+            <t t-set="gs_current_city" t-value="(partner_sudo.city or '').strip()"/>
+            <t t-set="gs_has_legacy_city" t-value="bool(gs_is_vn and gs_current_city and gs_current_city not in gs_ward_names)"/>
+            <input type="hidden" id="o_vn_ward_id" name="vn_ward_id" t-att-value="partner_sudo.vn_ward_id.id if partner_sudo.vn_ward_id else ''"/>
+        </xpath>
+
+        <xpath expr="//div[@id='div_street']" position="attributes">
+            <attribute name="class" add="gs-addr-order-street" separator=" "/>
+        </xpath>
+        <xpath expr="//div[@id='div_street']/label[@for='o_street']" position="replace">
+            <label class="col-form-label" for="o_street">
+                Địa chỉ chi tiết (số nhà, tên đường, tòa nhà...)
+            </label>
+        </xpath>
+        <xpath expr="//div[@id='div_street']/input[@name='street']" position="attributes">
+            <attribute name="placeholder">Số nhà, tên đường, tòa nhà...</attribute>
+        </xpath>
+
+        <xpath expr="//div[@id='div_street2']" position="attributes">
+            <attribute name="class" add="gs-addr-order-note" separator=" "/>
+        </xpath>
+        <xpath expr="//div[@id='div_street2']/label[@for='o_street2']" position="replace">
+            <label class="col-form-label label-optional" for="o_street2">
+                Ghi chú thêm
+            </label>
+        </xpath>
+        <xpath expr="//div[@id='div_street2']/input[@name='street2']" position="attributes">
+            <attribute name="placeholder">Ví dụ: Gọi trước khi giao, gửi bảo vệ tầng 1...</attribute>
+        </xpath>
+
+        <xpath expr="//div[@id='div_city']" position="replace">
+            <div id="div_city" class="col-lg-12 mb-2 gs-addr-order-ward">
+                <label class="col-form-label" for="o_city">
+                    <t t-if="gs_is_vn">Phường / Xã / Đặc khu</t>
+                    <t t-else="">City</t>
+                </label>
+                <t t-if="gs_is_vn">
+                    <select id="o_city" name="city" class="form-select" t-att-data-initial-city="gs_current_city" t-att-data-initial-ward-id="partner_sudo.vn_ward_id.id if partner_sudo.vn_ward_id else ''">
+                        <option value="">Chọn phường / xã / đặc khu...</option>
+                        <option t-if="gs_has_legacy_city" t-att-value="gs_current_city" selected="selected" data-legacy="1">
+                            <t t-esc="gs_current_city"/> (cũ - chọn lại phường/xã)
+                        </option>
+                        <option
+                            t-foreach="gs_wards"
+                            t-as="w"
+                            t-att-value="w.name"
+                            t-att-data-ward-id="w.id"
+                            t-att-selected="w.id == partner_sudo.vn_ward_id.id or (not partner_sudo.vn_ward_id and w.name == gs_current_city)"
+                            t-out="w.name"
+                        />
+                    </select>
+                </t>
+                <t t-else="">
+                    <input
+                        id="o_city"
+                        type="text"
+                        name="city"
+                        class="form-control"
+                        t-att-value="partner_sudo.city"
+                    />
+                </t>
+            </div>
+        </xpath>
+
+        <xpath expr="//div[@id='div_country']" position="attributes">
+            <attribute name="class" add="gs-addr-order-country" separator=" "/>
+        </xpath>
+        <xpath expr="//div[@id='div_country']/label[@for='o_country_id']" position="replace">
+            <label class="col-form-label" for="o_country_id">Quốc gia</label>
+        </xpath>
+        <xpath expr="//div[@id='div_country']/select[@name='country_id']" position="replace">
+            <select
+                id="o_country_id"
+                name="country_id"
+                t-att-class="'pe-none opacity-50 form-select' if not can_edit_country else 'form-select'"
+            >
+                <option value="">Chọn quốc gia...</option>
+                <option
+                    t-foreach="countries"
+                    t-as="c"
+                    t-att-value="c.id"
+                    t-att-selected="c.id == (gs_effective_country.id if gs_effective_country else False)"
+                    t-att-code="c.code"
+                    t-out="c.name"
+                />
+            </select>
+        </xpath>
+
+        <xpath expr="//div[@id='div_state']" position="attributes">
+            <attribute name="class" add="gs-addr-order-state" separator=" "/>
+            <attribute name="t-att-style">None if gs_is_vn else (not country_states and 'display: none')</attribute>
+        </xpath>
+        <xpath expr="//div[@id='div_state']/label[@for='o_state_id']" position="replace">
+            <label class="col-form-label" for="o_state_id">Tỉnh / Thành phố</label>
+        </xpath>
+        <xpath expr="//div[@id='div_state']/select[@name='state_id']" position="replace">
+            <select id="o_state_id" name="state_id" class="form-select">
+                <option value="">Chọn tỉnh / thành phố...</option>
+                <option
+                    t-foreach="gs_vn_states"
+                    t-as="s"
+                    t-att-value="s.id"
+                    t-att-data-code="s.code"
+                    t-att-selected="s.id == gs_selected_state_id"
+                    t-out="s.name"
+                />
+            </select>
+        </xpath>
+    </template>
+</odoo>

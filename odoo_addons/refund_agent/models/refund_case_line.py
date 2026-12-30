@@ -28,7 +28,9 @@ LINE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
         "disposition",
         "inspection_note",
         "box_missing",
+        "inspection_rule_ids",
         "missing_accessories",
+        "missing_accessory_count",
         "gift_evidence",
     }
 )
@@ -159,6 +161,7 @@ class RefundCaseLine(models.Model):
             ("not_applicable", "Không áp dụng"),
             ("matched", "Khớp"),
             ("mismatched", "Không khớp"),
+            ("unreadable", "Không đọc được"),
         ],
         string="Trạng thái serial",
         default="unknown",
@@ -183,7 +186,11 @@ class RefundCaseLine(models.Model):
         string="Trạng thái kích hoạt",
         default="unknown",
     )
+    inspection_rule_ids = fields.Many2many(
+        "refund.inspection.rule", "refund_line_inspection_rule_rel", string="Điều khoản kho ghi nhận", copy=False,
+    )
     box_missing = fields.Boolean(string="Thiếu hộp", default=False)
+    missing_accessory_count = fields.Integer(string="Số loại phụ kiện thiếu", default=0)
     missing_accessories = fields.Text(string="Phụ kiện thiếu")
     gift_evidence = fields.Text(string="Căn cứ quà tặng")
 
@@ -235,9 +242,11 @@ class RefundCaseLine(models.Model):
 
         tracked_keys = LINE_VERSION_TRIGGER_FIELDS.intersection(vals.keys())
         note_changed = "customer_note" in vals
-        if self.env.context.get("refund_creating_case") or (not tracked_keys and not note_changed):
+        if not tracked_keys and not note_changed:
             return bool(super().write(vals))
 
+        if tracked_keys:
+            self.case_id._check_not_locked()
         before_map: dict[int, dict[str, Any]] = {
             line.id: {key: line[key] for key in tracked_keys} for line in self
         }

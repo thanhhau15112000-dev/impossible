@@ -10,6 +10,11 @@ from odoo.tests import TransactionCase, tagged
 from ..services.settlement import SettlementState
 from ..services import NotFoundError, PermissionDeniedError, ValidationError, read_order_lines, read_order_snapshot
 
+# Kho đã kiểm xong một chiếc và đủ điều kiện hoàn.
+INSPECTED = {
+    "received_qty": 1, "eligible_qty": 1, "inspection_state": "inspected", "condition_code": "loi_nsx",
+}
+
 
 @tagged("post_install", "-at_install")
 class TestOrderSource(TransactionCase):
@@ -36,6 +41,21 @@ class TestOrderSource(TransactionCase):
             ],
         })
         self.order.action_confirm()
+
+    def test_discount_reward_is_not_a_returnable_product(self) -> None:
+        discount = self.order.order_line[-1]
+        discount.price_unit = -10000
+        with self.assertRaises(ValidationError):
+            read_order_lines(self.session, "sales", self.order.id)
+        # Emulate optional sale_loyalty metadata without requiring the addon.
+        reward = property(lambda line: line.id == discount.id)
+        with patch.object(type(discount), "reward_id", reward, create=True):
+            lines = read_order_lines(self.session, "sales", self.order.id)
+            self.assertEqual([line.line_ref.line_id for line in lines], [self.order.order_line[1].id])
+            self.assertEqual(self.order.amount_total, 180000)
+            self.assertIsNone(lines[0].net_paid_amount)
+            discount.price_unit = 0
+            self.assertEqual(len(read_order_lines(self.session, "sales", self.order.id)), 2)
 
     def test_lines_and_permissions(self) -> None:
         lines = read_order_lines(self.session, "sales", self.order.id)
@@ -261,15 +281,26 @@ class TestOrderSource(TransactionCase):
         line = read_order_lines(self.session, "sales", self.order.id)[1]
         self.assertEqual((line.returned_qty, line.held_qty), (1, 0))
 
+        # Liên kết không còn khớp dữ liệu kho: dịch vụ báo bằng lỗi của hợp đồng đọc đơn.
+        mismatch = OdooValidationError("Phiếu trả phải khớp dòng bán, sản phẩm và số lượng.")
+        with patch.object(type(rows), "_check_refund_stock_move", side_effect=mismatch), \
+                self.assertRaisesRegex(ValidationError, "phải khớp"):
+            read_order_lines(self.session, "sales", self.order.id)
+
+    def _verified(self) -> dict:
+        """Căn cứ xác minh chủ đơn, thiếu thì Ticket không rời trạng thái nháp."""
+        return {"verification_method": "invoice", "verified_by_id": self.env.uid,
+                "verified_at": fields.Datetime.now()}
+
     def test_paid_ticket_with_credit_note_counts_once(self) -> None:
         sale, invoice = self._deliver_and_pay()
-        case = self.env["refund.case"].create({"line_vals": {
-            "sale_line_id": sale.id, "requested_qty": 1, "received_qty": 1, "eligible_qty": 1,
+        case = self.env["refund.case"].create({**self._verified(), "line_vals": {
+            "sale_line_id": sale.id, "requested_qty": 1, "reason_code": "damaged", **INSPECTED,
         }})
         move = self._return_one(sale)
         case.line_id.return_move_id = move
         success = SettlementState(payout="succeeded")
-        for state in ("verified", "waiting_return", "inspected", "waiting_confirm",
+        for state in ("verified", "waiting_return", "received", "inspected", "waiting_confirm",
                       "waiting_approval", "approved", "paid"):
             case._transition_state(case.state, state, settlement=success)
         credit = invoice._reverse_moves([{"invoice_date": fields.Date.today()}])
@@ -292,7 +323,7 @@ class TestOrderSource(TransactionCase):
                 "requested_qty": 1, "reason_code": "other",
             },
         })
-        for state, held in [("draft", 0), ("verified", 1), ("waiting_return", 1),
+        for state, held in [("draft", 0), ("verified", 0), ("waiting_return", 1),
                             ("cancelled", 0)]:
             if state != "draft":
                 case._transition_state(case.state, state, reason="H05 test")
@@ -300,14 +331,15 @@ class TestOrderSource(TransactionCase):
             self.assertEqual([line.held_qty for line in lines], [held, 0])
 
     def test_quantity_held_until_goods_and_payout_clear(self) -> None:
-        case = self.env["refund.case"].create({"line_vals": {
+        case = self.env["refund.case"].create({**self._verified(), "line_vals": {
             "sale_line_id": self.order.order_line[1].id,
             "requested_qty": 1, "reason_code": "damaged",
         }})
         case._transition_state("draft", "verified")
         case._transition_state("verified", "waiting_return")
-        case.line_id.received_qty = 1
-        case._transition_state("waiting_return", "inspected")
+        case._transition_state("waiting_return", "received")
+        case.line_id.write(INSPECTED)
+        case._transition_state("received", "inspected")
         for state in (
             SettlementState(shop_holds_item=True),
             SettlementState(payout="pending", handoff_confirmed=True),
@@ -320,12 +352,12 @@ class TestOrderSource(TransactionCase):
         self.assertEqual(read_order_lines(self.session, "sales", self.order.id)[0].held_qty, 0)
 
     def test_paid_unit_remains_unavailable_after_close(self) -> None:
-        case = self.env["refund.case"].create({"line_vals": {
+        case = self.env["refund.case"].create({**self._verified(), "line_vals": {
             "sale_line_id": self.order.order_line[1].id,
             "requested_qty": 1, "reason_code": "damaged",
         }})
-        case.line_id.eligible_qty = 1
-        for state in ("verified", "waiting_return", "inspected", "waiting_confirm",
+        case.line_id.write(INSPECTED)
+        for state in ("verified", "waiting_return", "received", "inspected", "waiting_confirm",
                       "waiting_approval", "approved"):
             case._transition_state(case.state, state)
         for status in ("pending", "reconciling"):
@@ -401,7 +433,7 @@ class TestOrderSource(TransactionCase):
                 case.action_send_otp(rev)
         self.assertEqual(case.state, "draft")
 
-    def test_verified_ticket_holds_quantity(self) -> None:
+    def test_verified_tickets_do_not_hold_quantity(self) -> None:
         def draft(qty):
             return self.env["refund.case"].create({"line_vals": {
                 "sale_line_id": self.order.order_line[1].id,
@@ -416,23 +448,18 @@ class TestOrderSource(TransactionCase):
 
         self.order.order_line[1].product_id.is_storable = False
         deliver()
-        first, second, third = draft(1), draft(2), draft(1)
-        first._mark_order_verified(self.order, fields.Datetime.now())
+        first, second = draft(1), draft(2)
+        for case in (first, second):
+            case._mark_order_verified(self.order, fields.Datetime.now())
+            self.assertEqual(case.state, "verified")
         item = read_order_lines(self.session, "sales", self.order.id)[0]
-        self.assertEqual(item.held_qty, 1)
-        with self.assertRaisesRegex(UserError, "yêu cầu trả khác"):
-            second._mark_order_verified(self.order, fields.Datetime.now())
-        third._mark_order_verified(self.order, fields.Datetime.now())
-        self.assertEqual(third.state, "verified")
-        # Ticket đang giữ không tự chặn mình.
-        line = first.line_id
-        self.assertEqual(line._own_hold(line.sale_line_id.id), 1)
+        self.assertEqual(item.held_qty, 0)
 
     def test_staff_cancel_releases_quantity(self) -> None:
         self.env.user.write({"group_ids": [Command.link(self.env.ref("refund_agent.group_refund_intake").id)]})
 
         def case_in(*states):
-            case = self.env["refund.case"].create({"line_vals": {
+            case = self.env["refund.case"].create({**self._verified(), "line_vals": {
                 "sale_line_id": self.order.order_line[1].id,
                 "requested_qty": 1, "reason_code": "damaged",
             }})

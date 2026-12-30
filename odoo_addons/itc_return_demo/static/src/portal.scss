@@ -15,6 +15,7 @@
     }
 
     .rf_card {
+        position: relative;
         background: var(--bs-body-bg);
         color: var(--bs-body-color);
         border: 1px solid var(--bs-border-color);
@@ -22,6 +23,31 @@
         padding: 20px;
         margin-bottom: 12px;
         overflow-wrap: anywhere;
+    }
+
+    .rf_mine {
+        display: inline-block; margin-left: 10px; vertical-align: middle;
+        border: 1px solid currentColor; border-radius: 999px; padding: 1px 10px; font-size: .8rem;
+    }
+    .rf_steps {
+        display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 14px 0 0; font-size: .85rem;
+        li { border: 1px solid var(--bs-border-color); border-radius: 999px; padding: 2px 10px; opacity: .6; }
+        .done { opacity: 1; &::before { content: "✓ "; } }
+        .current { opacity: 1; font-weight: 700; border-color: currentColor; }
+    }
+    // Khung chú thích neo theo thẻ, không theo dấu "?", để không tràn mép trên màn hình hẹp.
+    .rf_help {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 1.25rem; height: 1.25rem; margin-left: 6px; border: 1px solid currentColor; border-radius: 50%;
+        font-size: .8rem; font-weight: 700; cursor: help; vertical-align: middle;
+        [role="tooltip"] {
+            position: absolute; z-index: 20; left: 20px; right: 20px; max-width: 24rem; align-self: flex-start; margin-top: 1.75rem;
+            padding: 8px 10px; border-radius: 6px; text-align: left;
+            font-size: .85rem; font-weight: 400; line-height: 1.4;
+            background: var(--bs-body-color); color: var(--bs-body-bg);
+            visibility: hidden; opacity: 0;
+        }
+        &:hover [role="tooltip"], &:focus [role="tooltip"] { visibility: visible; opacity: 1; }
     }
 
     .rf_head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }

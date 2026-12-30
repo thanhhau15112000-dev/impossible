@@ -14,6 +14,8 @@ Tài liệu này là đầu ra của **Q04 (`ITCP-152`)**, cung cấp **hai bộ
 
 ## 1. So sánh hai bộ chính sách mẫu
 
+**Cách nạp demo theo [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24#issuecomment-7993505139).** Trên cùng Odoo, tạo hai công ty. Chọn GocSetUp khi nhập `GOCSETUP-V1`, chuyển sang TechMart trước khi nhập `TECHMART-V1`. Kiểm tra tên công ty trên từng bản nháp trước khi duyệt. Giữ ngày hiệu lực gốc của cả hai mẫu. Mỗi dòng bán chỉ khớp một bản theo công ty của đơn, ngày mua, kênh và sản phẩm. Không có bản hoặc có nhiều bản phù hợp thì dừng để xác minh. Thử ngày 10 ở cả hai công ty để đối chiếu kết quả.
+
 File máy đọc được nằm ở [sample-policies.json](sample-policies.json) để Hậu nạp trực tiếp vào `H03` (`gocsetup_demo`) và dùng cho `pytest` ở `Q03` / `P06`.
 
 | Tham số cấu hình | Bộ 1: `GOCSETUP-V1` (Mẫu chuẩn) | Bộ 2: `TECHMART-V1` (Đối chứng) | Ý nghĩa kiểm chứng |
@@ -82,6 +84,8 @@ Dữ liệu đầu vào lấy từ bộ mẫu tại commit `41ec0d0` (`data/mau/
 | **RC38** | `POS111` · `SP20` · 6.290.000 · 5 ngày · hỏng · lỗi NSX · tại quầy | 6.290.000 > hạn mức tiền mặt 5.000.000 → chuyển khoản | `known` | 6.290.000 | Hoàn tiền · Chờ Quản lý duyệt (`bank_transfer`) | `CS-2.1`, `CS-6.2`, `CS-8.2` | Khớp |
 | **RC39** | `SO188` · `SP02` · 450.000 · 0 ngày · đổi ý · còn seal · **COD chưa thu** | Đã xác minh chưa thu → 0đ, chặn chứng từ | `known` | 0 | Không chi tiền (`unpaid`), xử lý hàng rồi đóng | `CS-6.1`, `D13`, `D33`, `P0-05` | Khớp (nhấn mạnh không lập chứng từ 0đ) |
 | **RC40** | `SO189` · `SP38` (đồng hồ) · 990.000 · 4 ngày · hỏng · lỗi NSX | Thiết bị đeo bị lỗi NSX vẫn áp CS-2.1 → 990.000 | `known` | 990.000 | Hoàn tiền · Chờ Trưởng ca duyệt (`bank_transfer`) | `CS-2.1`, `CS-3.2`, `CS-8.1` | Khớp |
+
+**RC35 trên Ticket.** Kho phát hiện ở bước nhận hàng trả và chuyển Quản lý xác minh. Ticket giữ ở **Chờ nhận hàng trả**, hàng chưa nhập kho và chưa có đề xuất nên không hiện số tiền. Sê-ri khác thì Quản lý chỉ được từ chối nhận, trả hàng lại cho khách và hủy Ticket. Tem không đọc được thì Quản lý được xác nhận đúng chiếc, sau đó kiểm hàng và tính tiền như thường.
 
 ---
 

@@ -691,7 +691,7 @@ def test_service_boundaries() -> None:
         read_order_lines(session, "sales", 1)
     with pytest.raises(PermissionDeniedError):
         read_order_snapshot(session, "sales", 1)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(PermissionDeniedError):
         lookup_order(session, "SO001", "order_code")
     assert get_policy(session, sales_ref, "defect", order.purchased_at).missing_data
     assert check_eligibility(ticket, order, policy, UTC_NOW).criteria

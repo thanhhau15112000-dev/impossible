@@ -1,6 +1,19 @@
 """Truy vết từ lần giao gốc đến vị trí chờ kiểm, tách khỏi tồn bán được."""
+from markupsafe import Markup
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+
+# Chỉ bước nhận hàng của Ticket mang dấu này; RPC không truyền được một object.
+_RECEIPT = object()
+
+# Bước cần vai trò riêng; người khác đọc phiếu chỉ cần biết đang chờ ai.
+_WAITING = {
+    "shipping": ("refund_agent.group_refund_intake", "Chờ nhân viên tiếp nhận cập nhật vận đơn."),
+    "receive": ("refund_agent.group_refund_inspection", "Chờ kho nhận hàng."),
+    "inspect": ("refund_agent.group_refund_inspection", "Chờ kho kiểm hàng."),
+    "serial": ("refund_agent.group_refund_manager", "Chờ Quản lý xác minh sê-ri."),
+}
 
 
 class ReturnProduct(models.Model):
@@ -144,9 +157,93 @@ class ReturnStock(models.Model):
                 move.quantity = line.requested_qty
             move.picked = True
         if picking.state != "done":
-            picking.with_context(skip_sms=True, skip_backorder=True).button_validate()
+            picking.with_context(skip_sms=True, skip_backorder=True, refund_receipt=_RECEIPT).button_validate()
         for line in self.line_ids:
             move = picking.move_ids.filtered(lambda m: m.origin_returned_move_id == self._outgoing(line))
             if (picking.state != "done" or move.quantity != line.requested_qty
                     or sorted(move.move_line_ids.lot_id.mapped("name")) != sorted((line.reserved_serials or "").splitlines())):
                 raise UserError("Kho chưa xác nhận đủ số lượng và sê-ri.")
+
+
+class ReturnReceipt(models.Model):
+    """Phiếu nhập trả dẫn nhân viên về đúng Ticket để làm bước tiếp."""
+
+    _inherit = "stock.picking"
+
+    refund_case_id = fields.Many2one("refund.case", string="Ticket hoàn tiền", compute="_refund_guide")
+    refund_guide = fields.Html(compute="_refund_guide")
+    refund_next_step = fields.Char(compute="_refund_guide")
+    refund_ship_mode = fields.Char(compute="_refund_guide")
+    refund_ship_status = fields.Char(compute="_refund_guide")
+
+    def _action_done(self):
+        # Nhận thẳng trên phiếu sẽ bỏ qua đối chiếu sê-ri và làm Ticket lệch với kho.
+        if self.env.context.get("refund_receipt") is not _RECEIPT and self.env["refund.case"].sudo().search_count(
+                [("return_picking_id", "in", self.ids)], limit=1):
+            raise UserError("Phiếu này thuộc Ticket hoàn tiền. Cần nhận hàng trên Ticket để đối chiếu sê-ri.")
+        return super()._action_done()
+
+    @api.depends("state")
+    @api.depends_context("uid")
+    def _refund_guide(self):
+        cases = self.env["refund.case"]
+        for picking in self:
+            # Nhân viên kho không có quyền Ticket vẫn mở được phiếu như bình thường.
+            case = cases.has_access("read") and cases.search([("return_picking_id", "=", picking.id)], limit=1)
+            picking.refund_case_id = case or False
+            picking.refund_guide = picking.refund_next_step = False
+            picking.refund_ship_mode = picking.refund_ship_status = False
+            if not case:
+                continue
+            # Chỉ lấy tên bước; quyền xem Ticket đã kiểm ở trên.
+            step = picking.refund_next_step = case.sudo()._next_step()
+            if step == "shipping":
+                picking.refund_ship_mode = case.sudo().shipping_mode
+                picking.refund_ship_status = case.sudo().shipping_status
+            picking.refund_guide = picking._refund_guide_html(case, step)
+
+    def _refund_guide_html(self, case, step):
+        """Việc đã xong, việc còn lại và thao tác cần làm ngay trên phiếu nhập trả."""
+        group, waiting = _WAITING.get(step, (None, None))
+        if not group or self.env.user.has_group(group):
+            waiting = None
+        if any(case.line_ids.mapped("received_qty")):
+            count = sum(case.line_ids.mapped("received_qty"))
+            hint = case.sudo()._next_hint()
+            todo = Markup(" Tiếp theo: %s") % (hint[0].lower() + hint[1:]) if hint else ""
+            if waiting:
+                todo = Markup(" %s") % waiting
+            return Markup('<div class="fw-bold">✓ Đã nhận %s sản phẩm.%s</div>') % (count, todo)
+        parts = []
+        if case.return_method == "ghn":
+            status = dict(case._fields["shipping_status"]._description_selection(self.env)).get(case.shipping_status)
+            delivered = case.shipping_status == "delivered"
+            label = Markup("Vận đơn giao về kho")
+            if not delivered:
+                label += Markup(" (hiện: <b>%s</b>)") % (status or "chưa có")
+            parts.append((delivered, label))
+        parts.append((False, Markup("Xác nhận nhận hàng, đối chiếu số lượng và sê-ri")))
+        rows = Markup("").join(
+            Markup('<li class="%s">%s %s. %s</li>') % (
+                "text-success" if done else "", "✓" if done else "○", number, label)
+            for number, (done, label) in enumerate(parts, 1))
+        sync = "Cập nhật từ GHN" if case.sudo().shipping_mode == "sandbox" else "nút Mô phỏng"
+        action = {"shipping": f"Bấm {sync} cho đến khi bước 1 có dấu ✓.",
+                  "receive": "Bấm Xác nhận nhận hàng rồi nhập số sê-ri trên hàng."}.get(step) or case.sudo()._next_hint()
+        note = Markup('<div class="text-muted">Phiếu kho đã Done nhưng Ticket chưa ghi nhận hàng.</div>') if self.state == "done" else ""
+        todo = Markup("<div>%s</div>") % waiting if waiting else Markup("<div><b>Việc cần làm:</b> %s</div>") % (action or "")
+        return Markup('<div class="fw-bold">Chưa nhận xong: còn %s bước</div><ul class="list-unstyled mb-1">%s</ul>%s%s') % (
+            sum(not done for done, _ in parts), rows, todo, note)
+
+    def action_receive_refund(self):
+        self.ensure_one()
+        return self.refund_case_id.action_flow()
+
+    def action_sync_refund_shipping(self):
+        self.ensure_one()
+        return self.refund_case_id.action_shipping_sync()
+
+    def action_open_refund_case(self):
+        self.ensure_one()
+        return {"type": "ir.actions.act_window", "res_model": "refund.case",
+                "res_id": self.refund_case_id.id, "views": [(False, "form")]}
