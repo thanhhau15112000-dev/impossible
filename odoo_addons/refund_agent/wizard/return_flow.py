@@ -1,18 +1,21 @@
 import re
 from collections import Counter
 from dataclasses import replace
-from datetime import UTC
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import SQL
 
-from ..services import read_order_lines, read_order_snapshot
-from ..services.eligibility import inspection_mismatch
+from ..services import calculate_refund, check_eligibility, read_order_lines, read_order_snapshot
+from ..services.eligibility import (
+    CHANGE_OF_MIND, DEFECT_OR_WRONG_ITEM, accessory_fee_enabled, finding_mismatch, inspection_mismatch,
+)
+from ..services.refund_calc import inspection_rates
 from ..services.ticket_intake import available_quantity
 from ..services.settlement import SettlementState
-from ..services.contracts import InspectionResult, RefundServiceError, TicketSnapshot
+from ..services.contracts import InspectionResult, PermissionDeniedError, RefundServiceError, TicketSnapshot
 from ..models.refund_case import _CASE_CORRECTION, LOCKED_STATES, serialize_event_value
 from ..models.order_source import _refund_category
 
@@ -72,11 +75,12 @@ STEP_ROLES = {
 STATE_ROLES = {"waiting_confirm": "customer", "waiting_approval": "approval", "approved": "payout"}
 
 # Kho đã cầm hàng nhưng chưa đối chiếu được sê-ri, chờ Quản lý quyết định (CS-3.4).
+FINDING_REASONS = {"loi_nsx": "damaged", "giao_sai": "wrong_item"}
 SERIAL_PENDING = ("unreadable", "mismatched")
 
 _CORRECTION = object()
 INSPECTION_DETAILS = (
-    "account_logout_status", "activation_status", "missing_accessory_count", "missing_accessories",
+    "account_logout_status", "activation_status", "missing_accessory_count", "missing_accessories", "box_missing", "inspection_rule_ids",
 )
 
 
@@ -522,6 +526,7 @@ class ReturnCase(models.Model):
         })
         return True
     flow_step = fields.Char(compute="_flow_display")
+    rule_review = fields.Boolean(compute="_flow_display")
     next_hint = fields.Char(compute="_flow_display")
     turn_hint = fields.Char(string="Lượt xử lý", compute="_flow_display",
                             help="Ai đang giữ việc tiếp theo của Ticket, tính theo tài khoản đang đăng nhập.")
@@ -599,7 +604,14 @@ class ReturnCase(models.Model):
 
     def _mismatch_ids(self):
         return [key for key, data in self._assessment_facts().items()
-                if data.get("calculation", {}).get("blocked_reason") == "inspection_mismatch"]
+                if data.get("calculation", {}).get("blocked_reason") in (
+                    "inspection_mismatch", "inspection_rule_review", "deduction_policy",
+                )]
+
+    def _needs_rule_review(self):
+        return any(data.get("calculation", {}).get("blocked_reason") in (
+            "inspection_rule_review", "deduction_policy",
+        ) for data in self._assessment_facts().values())
 
     def _next_step(self):
         row = self.current_assessment_id
@@ -691,7 +703,9 @@ class ReturnCase(models.Model):
             source = line.sudo().sale_line_id or line.sudo().pos_line_id
             case.received_count = sum(case.line_ids.mapped("received_qty"))
             case.flow_step = case._next_step() if line else False
-            case.next_hint = case._next_hint() if line else False
+            case.rule_review = case.flow_step == "resolve" and case._needs_rule_review()
+            case.next_hint = ("Đối chiếu điều khoản đã đánh dấu và yêu cầu kho kiểm lại."
+                              if case.rule_review else case._next_hint()) if line else False
             role = case._turn_role() if line else False
             case.turn_mine = bool(role) and case._turn_mine(role)
             if case.state in ("closed", "cancelled"):
@@ -857,6 +871,155 @@ class ReturnFlow(models.TransientModel):
     complete = fields.Boolean(string="Đã ghi nhận phụ kiện và xác nhận quà tặng, số sê-ri khớp",
         help='Tick khi đã đối chiếu phụ kiện, quà tặng và số sê-ri với đơn hàng.')
 
+    available_rule_ids = fields.Many2many(
+        "refund.inspection.rule", "refund_flow_available_rule_rel", compute="_preview_inspection",
+    )
+    inspection_rule_ids = fields.Many2many(
+        "refund.inspection.rule", "refund_flow_selected_rule_rel", string="Tình trạng bổ sung",
+    )
+    policy_caption = fields.Char(compute="_preview_inspection")
+    policy_warning = fields.Char(compute="_preview_inspection")
+    seal_rule = fields.Char(compute="_preview_inspection")
+    box_rule = fields.Char(compute="_preview_inspection")
+    accessory_rule = fields.Char(compute="_preview_inspection")
+
+    preview_base = fields.Char(compute="_inspection_totals")
+    preview_fees = fields.Char(compute="_inspection_totals")
+    preview_refund = fields.Char(compute="_inspection_totals")
+    preview_note = fields.Char(compute="_inspection_totals")
+
+    @api.depends("policy_warning", "inspection_rule_ids", "available_rule_ids", "condition", "seal",
+                 "missing_box", "missing_accessory_count", "activation_status", "account_logout_status",
+                 "inspection_line", "case_id.version", "step")
+    def _inspection_totals(self):
+        for w in self:
+            w.preview_base = w.preview_fees = w.preview_refund = w.preview_note = False
+            if w.step != "inspect" or not w.condition or w.policy_warning:
+                continue
+            if w.inspection_rule_ids - w.available_rule_ids:
+                w.preview_note = "Kiểm tra lại các mục đã chọn sau khi đổi kết quả kho."
+                continue
+            if any(rule.kind == "review" for rule in w.inspection_rule_ids):
+                w.preview_note = "Có dấu hiệu cần xác minh. Tạm dừng tính tiền."
+                continue
+            if not w.seal:
+                w.preview_note = "Chọn niêm phong để xem tiền hoàn dự kiến."
+                continue
+            try:
+                w._preview_line_amount()
+            except (AccessError, PermissionDeniedError):
+                w.preview_note = "Tài khoản không có quyền xem đủ dữ liệu thanh toán. Kho vẫn có thể ghi nhận hiện trạng."
+            except (UserError, RefundServiceError):
+                w.preview_note = "Chưa đọc được đầy đủ dữ liệu đơn hoặc thanh toán. Tiếp nhận sẽ kiểm tra khi tính tiền."
+
+    def _preview_line_amount(self):
+        # Read only, with the current user's access. No state change, lock or assessment.
+        case, line = self.case_id, self.inspection_line
+        if (not line or case.state != "received" or case.cancel_hold == "requested"
+                or line.received_qty != line.requested_qty or line.serial_status in SERIAL_PENDING
+                or line.gift_evidence or not case.requested_at):
+            self.preview_note = "Cần đối chiếu hồ sơ và hàng đã nhận trước khi tính tiền."
+            return
+        policy = self._inspection_policy()
+        source = line.sale_line_id or line.pos_line_id
+        order = read_order_snapshot(self.env["refund.order.source"]._session(),
+                                    "sales" if line.sale_line_id else "pos", source.order_id.id)
+        item = next((x for x in order.lines if x.line_ref.line_id == source.id), None)
+        if not policy or not item or not item.delivered_qty or item.held_qty < line.requested_qty:
+            self.preview_note = "Cần đối chiếu số lượng đã giao và số lượng đang giữ."
+            return
+        ticket, order = self._calculation_inputs(case, line, source, order, item, preview=True)
+        eligibility = check_eligibility(ticket, order, policy, datetime.now(UTC))
+        result = calculate_refund(ticket, order, policy, eligibility)
+        if result.blocked_reason or result.refund_amount is None:
+            self.preview_note = {
+                "unpaid": "Đơn chưa thu tiền. Không phát sinh chi hoàn.",
+                "full_group": "Cần trả đủ nhóm sản phẩm trước khi tính tiền.",
+                "deductions_exceed_price": "Tổng khoản trừ vượt giá thực trả. Cần kiểm tra lại.",
+            }.get(result.blocked_reason, "Chưa đủ điều kiện đề xuất tiền hoàn. Tiếp nhận cần đối chiếu thêm.")
+            return
+        fees = sum(amount for _, amount in result.deductions)
+        self.preview_base = f"{result.refund_amount + fees:,}đ".replace(",", ".")
+        self.preview_fees = f"{fees:,}đ".replace(",", ".")
+        self.preview_refund = f"{result.refund_amount:,}đ".replace(",", ".")
+
+    @api.onchange("missing_accessory_count")
+    def _clear_accessory_names(self):
+        if self.missing_accessory_count == 0:
+            self.missing_accessories = False
+
+    def _inspection_policy(self):
+        case = self.case_id
+        line = self.inspection_line
+        if (self.step != "inspect" or not line or not case.verified_at or not case.verified_by_id
+                or case.company_id != self.env.company):
+            return None
+        source = line.sale_line_id or line.pos_line_id
+        source.check_access("read")
+        # Same restricted access to the verified Sales order as in action_apply.
+        order = source.order_id.sudo() if line.sale_line_id else source.order_id
+        if (order.company_id != case.company_id or order.name != case.verification_ref
+                or order.partner_id != case.partner_id):
+            return None
+        return self.env["refund.policy"]._policy_at_purchase(
+            source, "sales" if line.sale_line_id else "pos", order.date_order,
+        )
+
+    @api.onchange("condition")
+    def _keep_applicable_rules(self):
+        if self.step == "inspect":
+            self.inspection_rule_ids = self.inspection_rule_ids & self.available_rule_ids
+
+    @api.depends("step", "inspection_line", "reason", "condition", "seal",
+                 "missing_box", "missing_accessory_count")
+    def _preview_inspection(self):
+        for w in self:
+            w.available_rule_ids = False
+            w.policy_caption = w.policy_warning = False
+            w.seal_rule = w.box_rule = w.accessory_rule = False
+            if w.step != "inspect":
+                continue
+            policy = w._inspection_policy()
+            if not policy or policy.missing_data:
+                w.policy_warning = "Chưa xác định được chính sách lúc mua. Ghi nhận hiện trạng, chưa tính phí."
+                continue
+            w.policy_caption = f"{policy.policy_code} · Bản {policy.version} · Hạn hoàn {policy.return_window_days} ngày"
+            if not w.condition:
+                w.policy_warning = "Chọn kết quả kiểm hàng để xem mức trừ."
+                continue
+            # A D19 acceptance will evaluate the warehouse finding, not the original claim.
+            mismatch = finding_mismatch(w.reason, w.condition)
+            reason = FINDING_REASONS.get(w.condition, w.reason) if mismatch else w.reason
+            if w.reason == "other" or (w.reason in DEFECT_OR_WRONG_ITEM and w.condition == "khong_loi"):
+                w.policy_warning = "Chưa xác nhận được lý do trả. Cần xác minh trước khi tính phí."
+                continue
+            w.available_rule_ids = self.env["refund.inspection.rule"].browse([
+                r["id"] for r in policy.parameters["inspection_rules"] if reason in r["reasons"]
+            ])
+            if mismatch:
+                w.policy_warning = "Kết quả kho khác lời khách. Ghi nhận theo thực tế và chờ xác minh trước khi tính phí."
+                continue
+            opened, box, accessory = inspection_rates(w.reason, policy)
+            if w.reason in CHANGE_OF_MIND:
+                w.seal_rule = (f"Đã mở · trừ {opened}%" if w.seal == "broken" else
+                               "Không trừ phí mở hộp" if w.seal else f"Nếu đã mở · trừ {opened}%")
+            else:
+                w.seal_rule = "Không trừ phí mở hộp"
+            if box is None:
+                w.box_rule = "Miễn phí thiếu hộp do lỗi NSX hoặc giao sai"
+            elif not box:
+                w.box_rule = "Miễn phí thiếu hộp"
+            else:
+                w.box_rule = f"Trừ {box}%" if w.missing_box else f"Nếu thiếu · trừ {box}%"
+            count = w.missing_accessory_count
+            if count < 0:
+                w.policy_warning = "Số loại phụ kiện thiếu không được âm."
+            elif not accessory or not accessory_fee_enabled(w.reason, policy):
+                w.accessory_rule = "Miễn phí phụ kiện thiếu"
+            else:
+                w.accessory_rule = (f"{count} × {accessory}% = {count * accessory}%" if count
+                                    else f"Nếu thiếu · trừ {accessory}% mỗi loại")
+
     @api.depends("inspection_line", "inspection_line.sale_line_id.product_id.categ_id.name",
                  "inspection_line.pos_line_id.product_id.categ_id.name")
     def _inspection_category(self):
@@ -986,7 +1149,18 @@ class ReturnFlow(models.TransientModel):
             category = _refund_category(source.sudo().product_id)
             _check_product_status(category, self.account_logout_status, self.activation_status)
             _check_accessories(self.missing_accessory_count, self.missing_accessories)
-            line.write({"missing_accessory_count": self.missing_accessory_count,
+            if self.inspection_rule_ids - self.available_rule_ids:
+                raise UserError("Điều khoản không áp dụng cho đơn này. Hãy mở lại phiếu kiểm hàng.")
+            case._log_event("inspection_policy", rule_code="D18", reason=" · ".join(filter(None, [
+                line.return_product, self.policy_caption, self.policy_warning, self.seal_rule,
+                "Thiếu hộp" if self.missing_box else "Đủ hộp", self.box_rule if self.missing_box else None,
+                f"Thiếu {self.missing_accessory_count} loại" if self.missing_accessory_count else "Đủ phụ kiện",
+                self.missing_accessories, self.accessory_rule if self.missing_accessory_count else None,
+                *self.inspection_rule_ids.mapped("display_name"),
+                "Đã đối chiếu quà tặng và sê-ri",
+            ])))
+            line.write({"inspection_rule_ids": [fields.Command.set(self.inspection_rule_ids.ids)],
+                        "missing_accessory_count": self.missing_accessory_count,
                         "missing_accessories": self.missing_accessories,
                         "account_logout_status": self.account_logout_status,
                         "activation_status": self.activation_status,
@@ -1096,6 +1270,8 @@ class ReturnFlow(models.TransientModel):
         row = case.current_assessment_id
         if row.id != self.assessment or case.state != "inspected" or row.case_version != case.version:
             raise UserError("Kết quả đã thay đổi. Mở lại Ticket.")
+        if self.resolution == "accept" and case._needs_rule_review():
+            raise UserError("Cần kiểm lại điều khoản đã đánh dấu trước khi tính tiền.")
         rejected = self.resolution == "reject"
         if rejected and not self.env.user.has_group("refund_agent.group_refund_approval"):
             raise AccessError("Cần quyền duyệt để từ chối yêu cầu.")
@@ -1127,7 +1303,7 @@ class ReturnFlow(models.TransientModel):
             for line in case.line_ids.sorted(lambda x: (x.sale_line_id or x.pos_line_id).id):
                 reason = line.reason_code
                 if line.id in ids:
-                    reason = {"loi_nsx": "damaged", "giao_sai": "wrong_item"}.get(line.condition_code)
+                    reason = FINDING_REASONS.get(line.condition_code)
                     if not reason:
                         raise UserError("Cần kiểm tra lại kết luận kho.")
                 rows.append((line, self._evaluate(case, line, line.sale_line_id or line.pos_line_id, reason)))
@@ -1170,6 +1346,13 @@ class ReturnFlow(models.TransientModel):
             raise UserError("Không tính lại khi đang xét hủy hoặc còn bản đã duyệt.")
         if case.extra_refund and len(case.line_ids) != 1:
             raise UserError("Cần phân bổ bồi thường trước khi tính Ticket nhiều dòng.")
+        ticket, order = self._calculation_inputs(case, line, source, order, item, effective_reason)
+        return self.env["refund.assessment"]._record_from_snapshots(
+            ticket, order, compensation_reason=case.extra_refund_reason if case.extra_refund else None,
+        )
+
+    def _calculation_inputs(self, case, line, source, order, item, effective_reason=None, *, preview=False):
+        facts = self if preview else line
         promotion = case._voucher_context(source, order)
         if promotion:
             order = replace(order, lines=tuple(
@@ -1182,19 +1365,21 @@ class ReturnFlow(models.TransientModel):
             ticket_id=case.id, ticket_name=case.name, company_id=case.company_id.id,
             partner_id=order.partner_id, version=case.version, line_ref=item.line_ref,
             requested_qty=line.requested_qty, received_qty=line.received_qty,
-            eligible_qty=line.eligible_qty, reason_code=effective_reason or line.reason_code, state=case.state,
+            eligible_qty=line.received_qty if preview else line.eligible_qty, reason_code=effective_reason or line.reason_code, state=case.state,
             requested_at=case.requested_at.replace(tzinfo=UTC), held_by_ticket=line.requested_qty,
-            missing_box=line.box_missing, extra_refund=case.extra_refund,
-            missing_accessories=line.missing_accessory_count,
+            inspection_rule_ids=tuple((self if preview else line).inspection_rule_ids.ids),
+            missing_box=self.missing_box if preview else line.box_missing, extra_refund=case.extra_refund,
+            missing_accessories=facts.missing_accessory_count,
             refund_method=case.refund_method or None,
-            activated={"activated": True, "not_activated": False}.get(line.activation_status),
-            logged_out={"logged_out": True, "not_logged_out": False}.get(line.account_logout_status),
-            inspection=InspectionResult("inspected", line.condition_code, line.return_seal,
-                                        inspected_at=line.inspected_at.replace(tzinfo=UTC)),
+            activated={"activated": True, "not_activated": False}.get(facts.activation_status),
+            logged_out={"logged_out": True, "not_logged_out": False}.get(facts.account_logout_status),
+            inspection=InspectionResult(
+                "inspected", self.condition if preview else line.condition_code,
+                self.seal if preview else line.return_seal,
+                inspected_at=datetime.now(UTC) if preview else line.inspected_at.replace(tzinfo=UTC),
+            ),
         )
-        return self.env["refund.assessment"]._record_from_snapshots(
-            ticket, order, compensation_reason=case.extra_refund_reason if case.extra_refund else None,
-        )
+        return ticket, order
 
     def _finish(self, case, rows):
         result = rows[0][1] if len(rows) == 1 else self.env["refund.assessment"]._combine(case, rows)

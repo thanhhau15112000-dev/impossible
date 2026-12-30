@@ -70,6 +70,7 @@ class RefundEvent(models.Model):
             "ghn_booking": "Đặt đơn vị vận chuyển lấy hàng", "ghn_status": "Cập nhật vận đơn",
             "line_updated": "Cập nhật sản phẩm", "note_updated": "Sửa ghi chú",
             "evidence_updated": "Cập nhật bằng chứng", "assessment": "Đánh giá chính sách",
+            "inspection_policy": "Đối chiếu chính sách khi kiểm hàng",
             "inspection_resolution": "Xử lý chênh lệch",
             "serial_report": "Báo không đối chiếu được sê-ri", "serial_decision": "Quản lý xác minh sê-ri",
             "cancel_request": "Khách yêu cầu hủy", "cancel_withdraw": "Rút yêu cầu hủy",
@@ -90,7 +91,7 @@ class RefundEvent(models.Model):
             if kind in ("return_picking", "ghn_booking", "ghn_status", "serial_report",
                         "serial_decision") or {"received_qty", "serial_status", "return_method"} & set(data):
                 stage = 1
-            if kind in ("inspection_resolution", "assessment", "evidence_updated") or (
+            if kind in ("inspection_policy", "inspection_resolution", "assessment", "evidence_updated") or (
                 kind == "line_updated" and set(data) - {"received_qty", "return_move_id", "serial_ids", "serial_status"}
             ):
                 stage = 2

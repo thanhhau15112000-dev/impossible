@@ -143,7 +143,9 @@
                         <field name="amount_label" nolabel="1" class="d-block w-100 text-muted"/>
                         <field name="flow_amount" class="fs-2 fw-bold text-success"/>
                     </div>
-                    <h4 invisible="flow_step != 'resolve'">Xử lý chênh lệch khi kiểm hàng</h4>
+                    <field name="rule_review" invisible="1"/>
+                    <h4 invisible="flow_step != 'resolve' or rule_review">Xử lý chênh lệch khi kiểm hàng</h4>
+                    <h4 invisible="not rule_review">Điều khoản cần xác minh</h4>
                     <field name="amount_breakdown" nolabel="1" class="d-block w-100 mb-2" invisible="not amount_breakdown"/>
                     <field name="flow_message" class="w-100 mb-2" style="white-space: pre-line; line-height: 1.7"
                            invisible="not flow_message or amount_breakdown or state in ('paid', 'closed', 'cancelled')"/>
@@ -169,7 +171,7 @@
                                 <button name="action_shipping_cancel" string="Hủy vận đơn" type="object" class="btn-link text-danger" confirm="Hủy vận đơn và chọn lại cách trả hàng?" invisible="shipping_status not in ('ready','failed')"/>
                             </div>
                         <div invisible="flow_step != 'resolve'" class="d-flex flex-wrap gap-2" groups="refund_agent.group_refund_intake">
-                            <button name="action_flow" type="object" context="{'resolution': 'accept'}" string="Xác nhận theo kết quả kho" class="btn-primary"/>
+                            <button name="action_flow" type="object" context="{'resolution': 'accept'}" string="Xác nhận theo kết quả kho" invisible="rule_review" class="btn-primary"/>
                             <button name="action_flow" type="object" context="{'resolution': 'recheck'}" string="Yêu cầu kiểm tra lại" class="btn-secondary"/>
                             <button name="action_flow" type="object" context="{'resolution': 'reject'}" string="Từ chối yêu cầu" class="btn-outline-danger" groups="refund_agent.group_refund_approval"/>
                         </div>
@@ -392,15 +394,67 @@
                         <field name="inspection_note" placeholder="Mô tả lỗi hoặc ghi nhận khi kiểm hàng"/>
                         <field name="disposition" required="step == 'inspect'"/>
                         <field name="condition" placeholder="Chọn tình trạng thực tế" required="step == 'inspect'"/>
-                        <field name="seal" placeholder="Chọn tình trạng niêm phong" required="step == 'inspect'"/>
-                        <field name="inspection_category" invisible="1"/>
-                        <field name="account_logout_status" invisible="inspection_category != 'account_device'"/>
-                        <field name="activation_status" invisible="inspection_category != 'software_key'"/>
-                        <field name="missing_accessory_count"/>
-                        <field name="missing_accessories" required="step == 'inspect' and missing_accessory_count > 0"/>
-                        <field name="missing_box"/>
                     </group>
-                    <field name="complete" class="oe_inline"/> <label for="complete"/>
+                    <div class="border rounded p-3 mb-2">
+                        <h5 class="mb-1">Chính sách kiểm hàng</h5>
+                        <field name="policy_caption" class="text-muted w-100 mb-2" invisible="not policy_caption"/>
+                        <div class="alert alert-warning py-2 mb-2" role="status" invisible="not policy_warning">
+                            <field name="policy_warning" class="w-100"/>
+                        </div>
+                        <div invisible="not condition">
+                            <div class="row g-2 align-items-center border-top py-2">
+                                <div class="col-5"><label for="seal"/></div>
+                                <div class="col-7">
+                                    <field name="seal" class="w-100 mb-0" placeholder="Chọn niêm phong" required="step == 'inspect'"/>
+                                    <field name="seal_rule" class="text-muted small w-100 mb-0" invisible="not seal_rule"/>
+                                </div>
+                            </div>
+                            <div class="row g-2 align-items-center border-top py-2">
+                                <div class="col-5"><label for="missing_box"/></div>
+                                <div class="col-7">
+                                    <field name="missing_box" class="oe_inline mb-0"/>
+                                    <field name="box_rule" class="small mb-0" invisible="not box_rule"/>
+                                </div>
+                            </div>
+                            <div class="row g-2 align-items-center border-top py-2">
+                                <div class="col-5"><label for="missing_accessory_count"/></div>
+                                <div class="col-7">
+                                    <field name="missing_accessory_count" class="oe_inline mb-0 me-2 border-bottom"/>
+                                    <field name="accessory_rule" class="small mb-0" invisible="not accessory_rule"/>
+                                </div>
+                                <div class="col-12" invisible="missing_accessory_count &lt;= 0">
+                                    <label for="missing_accessories" string="Tên phụ kiện thiếu"/>
+                                    <field name="missing_accessories" class="w-100 mb-0" placeholder="Ví dụ: cáp sạc, đầu chuyển"
+                                           required="step == 'inspect' and missing_accessory_count > 0"/>
+                                </div>
+                            </div>
+                            <field name="available_rule_ids" invisible="1"/>
+                            <div class="border-top py-2" invisible="not available_rule_ids">
+                                <label for="inspection_rule_ids" string="Đánh dấu nếu phát hiện"/>
+                                <field name="inspection_rule_ids" widget="many2many_checkboxes" class="w-100 mb-0"
+                                       domain="[('id', 'in', available_rule_ids)]"/>
+                            </div>
+                            <field name="inspection_category" invisible="1"/>
+                            <group invisible="inspection_category not in ('account_device', 'software_key')">
+                                <field name="account_logout_status" invisible="inspection_category != 'account_device'"/>
+                                <field name="activation_status" invisible="inspection_category != 'software_key'"/>
+                            </group>
+                            <div class="alert alert-info py-2 mb-2" invisible="not preview_note">
+                                <field name="preview_note" class="w-100 mb-0"/>
+                            </div>
+                            <div class="bg-light rounded p-3 mb-2" invisible="not preview_refund">
+                                <div class="d-flex justify-content-between">Giá thực trả phần hàng trả
+                                    <field name="preview_base" class="w-auto mb-0"/></div>
+                                <div class="d-flex justify-content-between">Tổng khoản trừ
+                                    <field name="preview_fees" class="w-auto mb-0"/></div>
+                                <div class="d-flex justify-content-between fw-bold border-top mt-2 pt-2">Dự kiến hoàn dòng này
+                                    <field name="preview_refund" class="w-auto mb-0"/></div>
+                                <small class="text-muted">Chưa gồm bồi thường. Tiếp nhận sẽ tính lại trên toàn bộ Ticket.</small>
+                            </div>
+                            <field name="complete" class="oe_inline mb-0"/>
+                            <label for="complete" string="Đã kiểm phụ kiện, quà tặng và đối chiếu sê-ri"/>
+                        </div>
+                    </div>
                 </div>
                 <group invisible="step != 'cancel'">
                     <field name="decision_note" string="Lý do hủy" required="step == 'cancel'" placeholder="Ví dụ: khách đổi ý, tạo nhầm sản phẩm"/>

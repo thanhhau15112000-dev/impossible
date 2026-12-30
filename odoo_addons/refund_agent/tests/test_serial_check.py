@@ -363,6 +363,159 @@ class TestSerialCheck(TransactionCase):
         case.with_user(self.intake).action_flow()
         return case
 
+    def test_inspection_policy_preview_and_record(self) -> None:
+        order = self._paid_sale(PRICE)
+        case = self._waiting_case(order)
+        self._report(case)
+        self._decide(case, "accept")
+        flow = self.env["refund.flow"].with_user(self.inspector).create({
+            "case_id": case.id, "revision": case.version, "step": "inspect",
+            "condition": "loi_nsx", "seal": "broken", "inspection_photo": PHOTO,
+            "complete": True, "missing_box": True,
+        })
+        self.assertIn("Chưa xác định", flow.policy_warning)
+        policy = self.env["refund.policy"].create({
+            "name": "Kiểm hàng", "code": "CHECK", "effective_from": "2020-01-01 00:00:00",
+            "box_on_defect": True, "box_pct": 3, "accessory_pct": 4,
+        })
+        policy.action_approve()
+        policy.copy({"box_pct": 9})
+        flow.invalidate_recordset()
+        self.assertIn("CHECK", flow.policy_caption)
+        self.assertEqual(flow.box_rule, "Trừ 3%")
+        flow.condition = "giao_sai"
+        self.assertIn("xác minh", flow.policy_warning)
+        self.assertFalse(flow.box_rule)
+        flow.write({"condition": "loi_nsx", "missing_accessory_count": 2})
+        self.assertIn("8%", flow.accessory_rule)
+        with self.assertRaises(UserError):
+            flow.action_apply()
+        flow.missing_accessories = "Cáp, sạc"
+        flow.action_apply()
+        self.assertTrue(case.line_id.box_missing)
+        event = case.event_ids.filtered(lambda e: e.event_type == "inspection_policy")
+        self.assertIn("Trừ 3%", event.reason)
+        self.assertIn("Cáp, sạc", event.reason)
+        case.with_user(self.intake).action_flow()
+        self.assertEqual(case.current_assessment_id.sudo().evidence["settlement"]["total"], PRICE * 89 // 100)
+
+    def test_rule_review_requires_reinspection(self) -> None:
+        case = self._waiting_case(self._paid_sale(PRICE))
+        self._report(case)
+        self._decide(case, "accept")
+        policy = self.env["refund.policy"].create({
+            "name": "Kiểm lại", "code": "HOLD", "effective_from": "2020-01-01 00:00:00",
+            "inspection_rule_ids": [Command.create({"name": "Kiểm tem", "kind": "review", "defect": True})],
+        })
+        policy.action_approve()
+        self._apply(case, self.inspector, step="inspect", condition="loi_nsx", seal="broken",
+                    complete=True, inspection_photo=PHOTO,
+                    inspection_rule_ids=[Command.set(policy.inspection_rule_ids.ids)])
+        case.with_user(self.intake).action_flow()
+        self.assertTrue(case.rule_review)
+        self.assertEqual(case.current_assessment_id.route, "review")
+        row = case.current_assessment_id.id
+        with self.assertRaises(UserError):
+            self._apply(case, self.intake, step="resolve", resolution="accept", assessment=row)
+        self._apply(case, self.intake, step="resolve", resolution="recheck", assessment=row)
+        self.assertEqual(case.state, "received")
+        self._apply(case, self.inspector, step="inspect", condition="loi_nsx", seal="broken",
+                    complete=True, inspection_photo=PHOTO)
+        case.with_user(self.intake).action_flow()
+        self.assertEqual(case.state, "waiting_confirm")
+
+    def test_mismatched_finding_changes_rules_only_after_verification(self):
+        case = self._waiting_case(self._paid_sale(PRICE))
+        self._report(case)
+        self._decide(case, "accept")
+        policy = self.env["refund.policy"].create({
+            "name": "Đối chiếu", "code": "D19", "effective_from": "2020-01-01 00:00:00",
+            "inspection_rule_ids": [
+                Command.create({"name": "Thiếu sách", "amount": 20000, "defect": True}),
+                Command.create({"name": "Thiếu túi", "amount": 10000, "wrong": True}),
+            ],
+        })
+        policy.action_approve()
+        defect, wrong = policy.inspection_rule_ids
+        flow = self.env["refund.flow"].with_user(self.inspector).create({
+            "case_id": case.id, "revision": case.version, "step": "inspect",
+            "condition": "loi_nsx", "seal": "broken", "inspection_photo": PHOTO, "complete": True,
+        })
+        flow.condition = False
+        self.assertFalse(flow.available_rule_ids)
+        self.assertFalse(flow.preview_refund)
+        flow.condition = "khong_loi"
+        self.assertFalse(flow.available_rule_ids)
+        self.assertFalse(flow.preview_refund)
+        flow.condition = "loi_nsx"
+        flow.inspection_rule_ids = defect
+        flow.condition = "giao_sai"
+        flow._keep_applicable_rules()
+        self.assertFalse(flow.inspection_rule_ids)
+        self.assertEqual(flow.available_rule_ids.ids, wrong.ids)
+        self.assertIn("xác minh", flow.policy_warning)
+        flow.inspection_rule_ids = wrong
+        self.assertFalse(flow.preview_refund)
+        flow.action_apply()
+        case.with_user(self.intake).action_flow()
+        row = case.current_assessment_id
+        self.assertEqual(row.route, "review")
+        self._apply(case, self.intake, step="resolve", resolution="accept", assessment=row.id)
+        self.assertEqual(case.current_assessment_id.sudo().evidence["settlement"]["total"], PRICE - 10000)
+
+    def test_custom_inspection_rule(self) -> None:
+        case = self._waiting_case(self._paid_sale(PRICE))
+        self._report(case)
+        self._decide(case, "accept")
+        policy = self.env["refund.policy"].create({
+            "name": "Bổ sung", "code": "EXTRA", "effective_from": "2020-01-01 00:00:00",
+            "inspection_rule_ids": [
+                Command.create({"name": "Thiếu sách", "amount": 20000, "defect": True}),
+                Command.create({"name": "Đã tắt", "enabled": False, "defect": True, "amount": 100}),
+                Command.create({"name": "Chỉ đổi ý", "amount": 100}),
+                Command.create({"name": "Thiếu túi", "kind": "percent", "amount": 3, "defect": True}),
+            ],
+        })
+        policy.action_approve()
+        rule, disabled, other, bag = policy.inspection_rule_ids
+        with self.assertRaises(UserError):
+            rule.write({"amount": 1})
+        draft = policy.copy()
+        flow = self.env["refund.flow"].with_user(self.inspector).create({
+            "case_id": case.id, "revision": case.version, "step": "inspect",
+            "condition": "loi_nsx", "seal": "broken", "inspection_photo": PHOTO, "complete": True,
+        })
+        self.assertEqual(flow.available_rule_ids.ids, [rule.id, bag.id])
+        for invalid in (disabled, other, draft.inspection_rule_ids[0]):
+            flow.inspection_rule_ids = [Command.set(invalid.ids)]
+            with self.assertRaises(UserError):
+                flow.action_apply()
+        flow.inspection_rule_ids = [Command.set([rule.id, bag.id])]
+        self.assertFalse(flow.preview_refund)
+        self.assertIn("không có quyền", flow.preview_note)
+        # A second inspector with invoice access can check the estimate before saving.
+        reviewer = new_test_user(
+            self.env, "preview_inspector",
+            "base.group_user,sales_team.group_sale_manager,stock.group_stock_user,"
+            "account.group_account_invoice,refund_agent.group_refund_inspection")
+        preview = self.env["refund.flow"].with_user(reviewer).create({
+            "case_id": case.id, "revision": case.version, "step": "inspect",
+            "condition": "loi_nsx", "seal": "broken",
+            "inspection_rule_ids": [Command.set([rule.id, bag.id])],
+        })
+        self.assertEqual((preview.preview_base, preview.preview_fees, preview.preview_refund),
+                         ("100.000đ", "23.000đ", "77.000đ"), preview.preview_note)
+        preview.inspection_rule_ids = False
+        self.assertEqual(preview.preview_refund, "100.000đ")
+        self.assertFalse(case.current_assessment_id)
+        self.assertEqual(case.state, "received")
+        flow.action_apply()
+        self.assertEqual(case.line_id.inspection_rule_ids, rule | bag)
+        case.with_user(self.intake).action_flow()
+        evidence = case.current_assessment_id.sudo().evidence
+        self.assertEqual(evidence["settlement"]["total"], PRICE * 97 // 100 - 20000)
+        self.assertEqual(evidence["inspection_rule_ids"], [rule.id, bag.id])
+
     def test_paid_order_gets_a_proposal(self) -> None:
         case = self._proposal_after_manager_accepts(self._paid_sale(PRICE))
         row = case.current_assessment_id.sudo()

@@ -28,6 +28,7 @@ LINE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
         "disposition",
         "inspection_note",
         "box_missing",
+        "inspection_rule_ids",
         "missing_accessories",
         "missing_accessory_count",
         "gift_evidence",
@@ -184,6 +185,9 @@ class RefundCaseLine(models.Model):
         ],
         string="Trạng thái kích hoạt",
         default="unknown",
+    )
+    inspection_rule_ids = fields.Many2many(
+        "refund.inspection.rule", "refund_line_inspection_rule_rel", string="Điều khoản kho ghi nhận", copy=False,
     )
     box_missing = fields.Boolean(string="Thiếu hộp", default=False)
     missing_accessory_count = fields.Integer(string="Số loại phụ kiện thiếu", default=0)

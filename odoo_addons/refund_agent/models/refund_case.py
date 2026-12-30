@@ -76,7 +76,7 @@ def serialize_event_value(value: Any) -> Any:
     """Chuyển đổi giá trị trường Odoo thành dạng JSON-safe để ghi vào refund.event."""
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
-    if hasattr(value, "ids") and hasattr(value, "display_name"):
+    if isinstance(value, models.BaseModel):
         if not value:
             return None
         if len(value) == 1:
