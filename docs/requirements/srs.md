@@ -75,7 +75,7 @@ Một người có thể kiêm nhiều vai trò. Cửa hàng có thể bật yê
 | FR23 | Ticket đổi trạng thái, có phương án mới hoặc đổi số tiền, phương thức hoàn | Gửi email cho khách, nêu phương án cũ và mới khi có thay đổi. Lưu riêng trạng thái gửi và sự đồng ý | Email đã gửi. Gửi lỗi thì lưu lại, có người theo dõi và gửi lại được từ Ticket | UC9 | BR6 |
 | FR24 | Ticket Chờ xét hủy, kết quả giao trả hàng, vận chuyển và phí | Trước khi duyệt, chủ đơn hoặc nhân viên có quyền kết thúc hủy. Ticket đã từng được duyệt thì chỉ Quản lý nghiệp vụ, kể cả khi đang lập lại phương án. Chặn nếu còn giữ hàng, còn phí, còn tranh chấp hoặc giao dịch chi đang chạy, chưa rõ hay đã thành công | Ticket chuyển sang Đã hủy, số lượng được trả lại đúng một lần, lịch sử giữ nguyên, không có chứng từ 0đ | UC13, UC14 | BR3, BR14, BR22 |
 | FR25 | Khách rút yêu cầu hủy hoặc Quản lý nghiệp vụ bác, có lý do | Chỉ làm được khi chưa chi và kho còn giữ đúng hàng. Bỏ phương án cũ, lập phương án mới, khách xác nhận và duyệt lại. Vẫn chặn chi tới khi Quản lý nghiệp vụ gỡ giữ | Ticket quay về Chờ khách xác nhận. Chỉ chi được sau khi duyệt bản mới và gỡ giữ | UC13, UC14 | BR6, BR14 |
-| FR26 | Ticket sang bước mới, hạn xử lý trong chính sách của Ticket | Ghi vai phải xử lý, thời điểm bắt đầu và hạn xử lý | Danh sách và chi tiết Ticket hiện hạn, đánh dấu Quá hạn và lọc được Ticket quá hạn. Khách thấy hạn của phần mình trên portal | UC2, UC12 | BR8, BR31, BR32 |
+| FR26 | Ticket sang bước mới, hạn xử lý trong phiên bản chính sách tại thời điểm mua | Ghi vai phải xử lý, thời điểm bắt đầu và hạn xử lý. Phiên bản không có số của bước đó thì không hiện hạn, vẫn xử lý bình thường | Danh sách và chi tiết Ticket hiện hạn, đánh dấu Quá hạn và lọc được Ticket quá hạn. Khách thấy hạn của phần mình trên portal | UC2, UC12 | BR8, BR31, BR32 |
 | FR27 | Hạn mới và lý do | Chỉ Quản lý nghiệp vụ gia hạn được hạn của khách. Thiếu hạn mới hoặc lý do thì không lưu | Ticket theo hạn mới. Lịch sử có hạn cũ, hạn mới, người sửa và lý do | UC15 | BR19, BR32 |
 
 ### Trạng thái Ticket
@@ -188,13 +188,13 @@ Cửa hàng chỉnh được các giá trị này. Nguồn là [dữ liệu mẫ
 | Gửi phương án cho khách | 1 ngày làm việc | 1 ngày làm việc |
 | Khách trả lời phương án | 3 ngày | 3 ngày |
 | Khách bổ sung ảnh, chứng từ, món còn thiếu | 3 ngày | 3 ngày |
-| Quản lý duyệt hoặc xử lý sai lệch | 1 ngày làm việc | 1 ngày làm việc |
+| Duyệt hoặc xử lý sai lệch | 1 ngày làm việc | 1 ngày làm việc |
 | Chi tiền mặt | 1 ngày làm việc | 1 ngày làm việc |
 | Hẹn khách nhận lại hàng | 1 ngày làm việc | 1 ngày làm việc |
 | Khách nhận lại hàng | 7 ngày | 7 ngày |
 | Đóng Ticket sau khi xong hàng và tiền | 1 ngày làm việc | 1 ngày làm việc |
 
-Mười dòng cuối là số mặc định, chưa có trong `sample-policies.json`. Cách tính và hạn theo từng luồng ở [mục 5 của chính sách](../design/refund-policies.md#han).
+Mười dòng cuối là số đề xuất, chưa có trong chính sách. Khi chốt thì thêm bằng phiên bản chính sách mới. Cách tính và hạn theo từng luồng ở [mục 5 của chính sách](../design/refund-policies.md#han).
 
 Bộ TechMart chỉ ghi riêng 10 điều khoản. Thiếu điều khoản nào thì dừng khoản đó để Quản lý nghiệp vụ đối chiếu, không lấy điều khoản của GocSetUp thay.
 

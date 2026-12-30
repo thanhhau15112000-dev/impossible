@@ -129,25 +129,25 @@ Cả hai mẫu đều tách người duyệt và người chi, không cho tách 
 <a id="han"></a>
 ## 5. Hạn xử lý từng bước
 
-Mỗi việc của từng vai có một hạn. Trễ hạn thì Ticket hiện Quá hạn và báo Quản lý, hệ thống không tự hủy. Dòng ghi "Mặc định" là số đề xuất cho bản demo, cửa hàng sửa được trong chính sách. Các dòng còn lại lấy theo quy định đã có.
+Mỗi việc của từng vai có một hạn. Trễ hạn thì Ticket hiện Quá hạn và báo Quản lý, hệ thống không tự hủy. Số ngày thuộc về phiên bản chính sách, nhập và duyệt theo [hướng dẫn nhập điều khoản](../policy-clause-inputs.md). Ticket dùng phiên bản tại thời điểm mua, giống hạn hoàn và khoản trừ. Dòng ghi "Đề xuất" là số chưa có trong chính sách, cần chốt trước khi thêm.
 
-| Mã | Vai | Việc phải làm | Bắt đầu tính từ | GocSetUp | TechMart | Nguồn | Quá hạn thì |
+| Mã | Vai | Việc phải làm | Bắt đầu tính từ | GocSetUp | TechMart | Số lấy từ đâu | Quá hạn thì |
 |---|---|---|---|---|---|---|---|
-| H1 | Khách | Gửi yêu cầu hoàn tiền | Ngày nhận hàng, mua tại quầy thì ngày mua | 7 ngày | 15 ngày | BR17 | Không hoàn tiền, xét đổi hoặc hướng khác theo chính sách |
-| H2 | Tiếp nhận | Xác minh đơn, gửi hướng dẫn trả hàng | Lúc nhận yêu cầu | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
-| H3 | Khách | Mang hàng tới hoặc giao cho GHN | Ngày nhận hướng dẫn trả | 7 ngày | 10 ngày | C2, BR19 | Quản lý gia hạn hoặc hủy, phải ghi lý do |
-| H4 | Kho | Nhận và kiểm hàng | Lúc hàng tới cửa hàng | 2 ngày làm việc | 2 ngày làm việc | Mặc định | Báo Quản lý |
-| H5 | Tiếp nhận | Lập và gửi phương án cho khách | Lúc Kho kiểm xong | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
-| H6 | Khách | Đồng ý hoặc từ chối phương án | Lúc phương án được gửi | 3 ngày | 3 ngày | Mặc định | Tiếp nhận liên hệ, hai lần không được thì chuyển Quản lý (C8). Im lặng không phải là đồng ý |
-| H7 | Khách | Bổ sung ảnh, chứng từ, món còn thiếu hoặc đăng xuất tài khoản | Lúc được yêu cầu bổ sung | 3 ngày | 3 ngày | Mặc định | Như H6 |
-| H8 | Quản lý | Duyệt, từ chối hoặc xử lý sai lệch | Lúc Ticket tới Quản lý | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Hiện Quá hạn ở đầu danh sách của Quản lý |
-| H9 | Kế toán | Chi chuyển khoản | Lúc được duyệt | 5 ngày làm việc | 3 ngày làm việc | Mốc cuối của 3–5 và 2–3 ngày ở mục 3 | Báo Quản lý |
-| H10 | Kế toán | Chi tiền mặt | Lúc được duyệt | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
-| H11 | Tiếp nhận, Quản lý | Xử lý yêu cầu hủy | Lúc khách xin hủy | 1 ngày làm việc | 1 ngày làm việc | C6, BR25 | Báo Quản lý, vẫn chặn chi |
-| H12 | Tiếp nhận | Xác nhận đã nhận khiếu nại, sau đó báo tiến độ ít nhất mỗi 2 ngày làm việc | Lúc khách khiếu nại | 1 ngày làm việc | 1 ngày làm việc | C8, BR25 | Báo Quản lý |
-| H13 | Tiếp nhận | Hẹn khách nhận lại hàng | Lúc có kết luận trả hàng | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
-| H14 | Khách | Nhận lại hàng | Ngày được hẹn nhận lại | 7 ngày | 7 ngày | Mặc định | Quản lý xử lý. Chưa đóng Ticket khi cửa hàng còn giữ hàng |
-| H15 | Tiếp nhận | Đóng Ticket | Lúc chi xong hoặc khách đã nhận lại hàng | 1 ngày làm việc | 1 ngày làm việc | Mặc định | Báo Quản lý |
+| H1 | Khách | Gửi yêu cầu hoàn tiền | Ngày nhận hàng, mua tại quầy thì ngày mua | 7 ngày | 15 ngày | Ô **Hạn hoàn tiền** trên form chính sách | Không hoàn tiền, xét đổi hoặc hướng khác theo chính sách |
+| H2 | Tiếp nhận | Xác minh đơn, gửi hướng dẫn trả hàng | Lúc nhận yêu cầu | 1 ngày làm việc | 1 ngày làm việc | Đề xuất | Báo Quản lý |
+| H3 | Khách | Mang hàng tới hoặc giao cho GHN | Ngày nhận hướng dẫn trả | 7 ngày | 10 ngày | `return_handover_days`, chính sách đã lưu nhưng form chưa có ô nhập | Quản lý gia hạn hoặc hủy, phải ghi lý do |
+| H4 | Kho | Nhận và kiểm hàng | Lúc hàng tới cửa hàng | 2 ngày làm việc | 2 ngày làm việc | Đề xuất | Báo Quản lý |
+| H5 | Tiếp nhận | Lập và gửi phương án cho khách | Lúc Kho kiểm xong | 1 ngày làm việc | 1 ngày làm việc | Đề xuất | Báo Quản lý |
+| H6 | Khách | Đồng ý hoặc từ chối phương án | Lúc phương án được gửi | 3 ngày | 3 ngày | Đề xuất | Tiếp nhận liên hệ, hai lần không được thì chuyển Quản lý (C8). Im lặng không phải là đồng ý |
+| H7 | Khách | Bổ sung ảnh, chứng từ, món còn thiếu hoặc đăng xuất tài khoản | Lúc được yêu cầu bổ sung | 3 ngày | 3 ngày | Đề xuất | Như H6 |
+| H8 | Trưởng ca hoặc Quản lý, theo ô **Trưởng ca duyệt tối đa** | Duyệt hoặc từ chối. Riêng sai lệch do Quản lý xử lý | Lúc Ticket tới người duyệt | 1 ngày làm việc | 1 ngày làm việc | Đề xuất | Báo Quản lý |
+| H9 | Kế toán | Chi chuyển khoản | Lúc được duyệt | 5 ngày làm việc | 3 ngày làm việc | Mốc cuối của `bank_transfer_sla_business_days`, chỉ có khi nhập từ mẫu, form chưa có ô nhập | Báo Quản lý |
+| H10 | Kế toán | Chi tiền mặt, khi chính sách cho chi tiền mặt và số tiền trong hạn mức | Lúc được duyệt | 1 ngày làm việc | 1 ngày làm việc | Đề xuất | Báo Quản lý |
+| H11 | Tiếp nhận, Quản lý | Xử lý yêu cầu hủy | Lúc khách xin hủy | 1 ngày làm việc | 1 ngày làm việc | Quy định C6 | Báo Quản lý, vẫn chặn chi |
+| H12 | Tiếp nhận | Xác nhận đã nhận khiếu nại, sau đó báo tiến độ ít nhất mỗi 2 ngày làm việc | Lúc khách khiếu nại | 1 ngày làm việc | 1 ngày làm việc | Quy định C8 | Báo Quản lý |
+| H13 | Tiếp nhận | Hẹn khách nhận lại hàng | Lúc có kết luận trả hàng | 1 ngày làm việc | 1 ngày làm việc | Đề xuất | Báo Quản lý |
+| H14 | Khách | Nhận lại hàng | Ngày được hẹn nhận lại | 7 ngày | 7 ngày | Đề xuất | Quản lý xử lý. Chưa đóng Ticket khi cửa hàng còn giữ hàng |
+| H15 | Tiếp nhận | Đóng Ticket | Lúc chi xong hoặc khách đã nhận lại hàng | 1 ngày làm việc | 1 ngày làm việc | Đề xuất | Báo Quản lý |
 
 ### Cách tính
 
@@ -155,24 +155,43 @@ Mỗi việc của từng vai có một hạn. Trễ hạn thì Ticket hiện Qu
 - Hạn của nhân viên tính theo ngày làm việc ở C2, bắt đầu từ ngày làm việc kế tiếp.
 - Mỗi lúc Ticket chỉ có một hạn đang chạy, thuộc về vai đang phải làm. Sang bước mới thì tính hạn mới.
 - GHN hoặc cửa hàng làm trễ thì không tính là khách trễ (C2).
-- Chính sách đã duyệt trước đây chưa có các số mặc định thì dùng số trong bảng, không sửa bản đã duyệt.
+- Phiên bản đã duyệt không sửa được. Muốn đổi hạn thì bấm **Tạo phiên bản kế tiếp**, bản mới chỉ áp dụng cho đơn mua từ ngày hiệu lực.
+- Phiên bản không có số của bước nào thì Ticket không hiện hạn ở bước đó và vẫn xử lý bình thường. Không lấy số của phiên bản hay cửa hàng khác.
+- Hạn xử lý không làm thay đổi điều kiện hoàn, khoản trừ hay số tiền.
+
+### Phần cần thêm vào form chính sách
+
+Khung đỏ là các ô đang có trên form mà hạn xử lý dùng tới.
+
+![Form chính sách, đánh dấu các ô liên quan tới hạn xử lý](../images/han-xu-ly/form-chinh-sach.png)
+
+Thêm hạn vào chính sách đã duyệt thì bấm **Tạo phiên bản kế tiếp**.
+
+![Chính sách đã duyệt, nút Tạo phiên bản kế tiếp](../images/han-xu-ly/tao-phien-ban-ke-tiep.png)
+
+| Việc | Hiện có trên form | Cần thêm |
+|---|---|---|
+| Hạn gửi yêu cầu | Ô Hạn hoàn tiền, Hạn đổi hàng lỗi ở nhóm 01 | Không |
+| Hạn gửi hàng (H3) và chi chuyển khoản (H9) | Chưa có ô, số nằm trong dữ liệu chính sách | Ô nhập, giữ tên tham số cũ |
+| Các hạn đề xuất | Chưa có | Tham số và ô nhập trong một nhóm Hạn xử lý |
+| Văn bản đi kèm | Nút Liên kết văn bản cho từng mục | Dùng lại nút này cho các ô hạn mới |
 
 ### Hạn của từng vai trong các luồng hoàn tiền
 
-Số ngày lấy theo GocSetUp, "nlv" là ngày làm việc. Ô "–" là vai đó không có việc cần tính hạn.
+Số ngày lấy theo GocSetUp, "nlv" là ngày làm việc. Ô "–" là vai đó không có việc cần tính hạn. Hai luồng voucher chọn theo ô **Trả một phần đơn có ưu đãi** trong chính sách.
 
-| Luồng | Khách | Tiếp nhận | Kho | Quản lý | Kế toán |
+| Luồng | Khách | Tiếp nhận | Kho | Trưởng ca hoặc Quản lý | Kế toán |
 |---|---|---|---|---|---|
 | Hoàn tiền cơ bản | Gửi yêu cầu: 7 ngày. Gửi hàng: 7 ngày. Trả lời phương án: 3 ngày | Tiếp nhận: 1 nlv. Gửi phương án: 1 nlv. Đóng: 1 nlv | Nhận và kiểm: 2 nlv | Duyệt: 1 nlv | Chuyển khoản: 5 nlv. Tiền mặt: 1 nlv |
 | Voucher, trả lẻ có khấu trừ | Như hoàn tiền cơ bản | Như hoàn tiền cơ bản. Số dư ưu đãi đổi thì tính và gửi lại: 1 nlv | Nhận và kiểm: 2 nlv | Duyệt: 1 nlv | Như hoàn tiền cơ bản, phải tính lại thì tính từ lần duyệt mới |
 | Voucher, phải trả cả nhóm | Đồng ý trả thêm món thiếu: 3 ngày. Gửi các món đó: 7 ngày | Báo món còn thiếu: 1 nlv | Kiểm món gửi thêm: 2 nlv | Duyệt khi đủ nhóm: 1 nlv | Chỉ tính sau khi đủ nhóm và đã duyệt |
 | Từ chối | Nhận lại hàng: 7 ngày | Hẹn trả hàng: 1 nlv. Đóng: 1 nlv | Nhận và kiểm: 2 nlv | Từ chối kèm lý do: 1 nlv | – |
-| Kho chưa thấy lỗi | Gửi thêm ảnh, video: 3 ngày | Yêu cầu bổ sung: 1 nlv | Kiểm lại: 2 nlv từ lúc có bằng chứng mới | Khách không bổ sung thì quyết định: 1 nlv | – |
-| Sai sê-ri, chưa đăng xuất tài khoản | Đăng xuất hoặc phản hồi: 3 ngày | Báo khách: 1 nlv | Nhận và kiểm: 2 nlv | Xác minh sê-ri: 1 nlv | – |
-| Thiếu dữ liệu tiền hoặc chính sách | Bổ sung chứng từ: 3 ngày | Báo phần còn thiếu: 1 nlv | Nhận và kiểm: 2 nlv nếu có hàng | Phần khách không bổ sung được: 1 nlv | – |
+| Kho chưa thấy lỗi | Gửi thêm ảnh, video: 3 ngày | Yêu cầu bổ sung: 1 nlv | Kiểm lại: 2 nlv từ lúc có bằng chứng mới | Khách không bổ sung thì Quản lý quyết định: 1 nlv | – |
+| Sai sê-ri, chưa đăng xuất tài khoản, hoặc có điều kiện chờ xác minh của chính sách | Đăng xuất hoặc phản hồi: 3 ngày | Báo khách: 1 nlv | Nhận và kiểm: 2 nlv. Phải kiểm lại: 2 nlv | Quản lý xác minh sê-ri: 1 nlv | – |
+| Thiếu dữ liệu tiền hoặc chính sách | Bổ sung chứng từ: 3 ngày | Báo phần còn thiếu: 1 nlv | Nhận và kiểm: 2 nlv nếu có hàng | Quản lý xử lý phần khách không bổ sung được: 1 nlv | – |
 | COD chưa thu tiền | Gửi hàng: 7 ngày nếu đã nhận | Tiếp nhận: 1 nlv. Đóng: 1 nlv | Nhận và kiểm: 2 nlv nếu đã giao | – | – |
 | Đổi thông tin sau khi đồng ý hoặc duyệt | Trả lời phương án mới: 3 ngày | Gửi phương án mới: 1 nlv | Kiểm lại nếu cần: 2 nlv | Duyệt lại: 1 nlv | Tính lại từ lần duyệt mới |
-| Hủy yêu cầu | Nhận lại hàng: 7 ngày | Trước duyệt, xử lý hủy: 1 nlv. Hẹn trả hàng: 1 nlv | – | Đã duyệt, quyết định hủy: 1 nlv | Bị chặn chi, dừng tính hạn |
-| Khiếu nại trước khi chi | Trả lời mỗi phương án mới: 3 ngày, tối đa 3 lần khiếu nại | Xác nhận đã nhận: 1 nlv. Báo tiến độ: mỗi 2 nlv | Kiểm lại nếu cần: 2 nlv | Duyệt lại: 1 nlv. Hết 3 lần thì hủy và trả hàng | Chỉ tính sau lần duyệt mới |
+| Hủy yêu cầu | Nhận lại hàng: 7 ngày | Trước duyệt, xử lý hủy: 1 nlv. Hẹn trả hàng: 1 nlv | – | Đã duyệt, Quản lý quyết định hủy: 1 nlv | Bị chặn chi, dừng tính hạn |
+| Khiếu nại trước khi chi | Trả lời mỗi phương án mới: 3 ngày, tối đa 3 lần khiếu nại | Xác nhận đã nhận: 1 nlv. Báo tiến độ: mỗi 2 nlv | Kiểm lại nếu cần: 2 nlv | Duyệt lại: 1 nlv. Hết 3 lần thì Quản lý hủy và trả hàng | Chỉ tính sau lần duyệt mới |
 
-Ca kiểm tra đúng hạn và quá hạn ở [HX01–HX15](../policy-scenarios.md#han-xu-ly).
+Ca kiểm tra đúng hạn và quá hạn ở [HX01–HX17](../policy-scenarios.md#han-xu-ly).

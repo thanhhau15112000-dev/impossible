@@ -106,12 +106,14 @@ Theo [hạn xử lý từng bước](design/refund-policies.md#han). Dùng chín
 | HX06 | Khách gửi yêu cầu thứ Năm 31/12/2026 | Bỏ qua ngày nghỉ và cuối tuần, hạn hết thứ Hai 04/01 |
 | HX07 | Hàng tới cửa hàng thứ Năm 07/01 | Hạn kiểm hàng của Kho hết thứ Hai 11/01 |
 | HX08 | Phương án gửi 05/01, tới 09/01 khách chưa trả lời | Quá hạn, Tiếp nhận liên hệ, không tự chuyển sang Chờ phê duyệt |
-| HX09 | Quản lý duyệt chuyển khoản 05/01 | Hạn chi hết 12/01. Ở TechMart hết 08/01 |
+| HX09 | Phương án chuyển khoản được duyệt 05/01 | Hạn chi hết 12/01. Ở TechMart hết 08/01 |
 | HX10 | Khách xin hủy khi đang chờ Kế toán chi | Hạn chi dừng, có hạn xử lý hủy 1 ngày làm việc. Quá hạn vẫn không chi được |
 | HX11 | Quản lý gia hạn tới 20/01, không nhập lý do | Không lưu |
 | HX12 | Quản lý gia hạn tới 20/01, có lý do | Hạn mới 20/01, hết dấu Quá hạn, lịch sử có hạn cũ và hạn mới |
 | HX13 | Tiếp nhận hoặc Kho thử gia hạn | Bị từ chối |
 | HX14 | Phương án đổi, gửi lại ngày 08/01 | Hạn trả lời tính lại, hết 11/01 |
 | HX15 | Khách khiếu nại lần 3 rồi vẫn từ chối | Không gửi được lần 4. Quản lý hủy sau khi trả hàng |
+| HX16 | Quản trị tạo phiên bản kế tiếp, đổi hạn khách trả lời phương án từ 3 thành 5 ngày. Đơn mua trước ngày hiệu lực mới | Ticket của đơn cũ vẫn dùng 3 ngày. Đơn mua sau dùng 5 ngày |
+| HX17 | Đơn dùng phiên bản chính sách chưa có hạn kiểm hàng | Ticket không hiện hạn ở bước kiểm hàng, Kho vẫn kiểm được, số tiền hoàn không đổi |
 
 **Điểm cần đối chiếu khi bàn giao.** Tân kiểm tra màn hình, duyệt, hủy và chi. Hậu kiểm tra hai thao tác đồng thời và việc gửi lại. Quỳnh đối chiếu điều khoản, số lượng và tiền. Phong ghi kết quả từng ca và xác nhận không có lần chi ngoài dự kiến.
