@@ -51,7 +51,7 @@ Pytest trên `staging` đã mô tả các ca P0-01 đến P0-14 và P1-01 đến
 
 ### Ca bổ sung về hủy, giữ chi và phân quyền
 
-[PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15) thêm 28 ca K01–K28. Quỳnh đã chạy kiểm tra quy tắc cấp duyệt, thời hạn và tách công ty, đạt. Thao tác theo từng tài khoản trên Ticket thì chưa thử. Các ca cần thử trước:
+[Kiểm tra chính sách theo vai trò](https://github.com/thanhhau15112000-dev/impossible/blob/staging/docs/policy-scenarios.md) có 28 ca K01–K28. Quy tắc cấp duyệt, thời hạn và tách công ty đã kiểm tra, đạt. Thao tác theo từng tài khoản trên Ticket thì chưa thử. Các ca cần thử trước:
 
 | Ca | Kiểm gì |
 |---|---|
