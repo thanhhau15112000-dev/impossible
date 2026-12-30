@@ -441,6 +441,13 @@ class TestSerialCheck(TransactionCase):
             "case_id": case.id, "revision": case.version, "step": "inspect",
             "condition": "loi_nsx", "seal": "broken", "inspection_photo": PHOTO, "complete": True,
         })
+        flow.condition = False
+        self.assertFalse(flow.available_rule_ids)
+        self.assertFalse(flow.preview_refund)
+        flow.condition = "khong_loi"
+        self.assertFalse(flow.available_rule_ids)
+        self.assertFalse(flow.preview_refund)
+        flow.condition = "loi_nsx"
         flow.inspection_rule_ids = defect
         flow.condition = "giao_sai"
         flow._keep_applicable_rules()
@@ -448,6 +455,7 @@ class TestSerialCheck(TransactionCase):
         self.assertEqual(flow.available_rule_ids.ids, wrong.ids)
         self.assertIn("xác minh", flow.policy_warning)
         flow.inspection_rule_ids = wrong
+        self.assertFalse(flow.preview_refund)
         flow.action_apply()
         case.with_user(self.intake).action_flow()
         row = case.current_assessment_id
@@ -483,6 +491,24 @@ class TestSerialCheck(TransactionCase):
             with self.assertRaises(UserError):
                 flow.action_apply()
         flow.inspection_rule_ids = [Command.set([rule.id, bag.id])]
+        self.assertFalse(flow.preview_refund)
+        self.assertIn("không có quyền", flow.preview_note)
+        # A second inspector with invoice access can check the estimate before saving.
+        reviewer = new_test_user(
+            self.env, "preview_inspector",
+            "base.group_user,sales_team.group_sale_manager,stock.group_stock_user,"
+            "account.group_account_invoice,refund_agent.group_refund_inspection")
+        preview = self.env["refund.flow"].with_user(reviewer).create({
+            "case_id": case.id, "revision": case.version, "step": "inspect",
+            "condition": "loi_nsx", "seal": "broken",
+            "inspection_rule_ids": [Command.set([rule.id, bag.id])],
+        })
+        self.assertEqual((preview.preview_base, preview.preview_fees, preview.preview_refund),
+                         ("100.000đ", "23.000đ", "77.000đ"), preview.preview_note)
+        preview.inspection_rule_ids = False
+        self.assertEqual(preview.preview_refund, "100.000đ")
+        self.assertFalse(case.current_assessment_id)
+        self.assertEqual(case.state, "received")
         flow.action_apply()
         self.assertEqual(case.line_id.inspection_rule_ids, rule | bag)
         case.with_user(self.intake).action_flow()

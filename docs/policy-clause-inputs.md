@@ -40,6 +40,9 @@ Văn bản do cửa hàng tự nhập. Liên kết chỉ phục vụ tra cứu, 
 
 Trên Ticket đã nhận, bấm **Ghi nhận kết quả kiểm hàng** và chọn kết luận kho. Mục **Chính sách áp dụng khi kiểm hàng** lấy phiên bản theo công ty, kênh bán, sản phẩm, danh mục và ngày mua. Bản nháp không thay thế quy định của đơn cũ.
 
+- Trước khi chọn kết quả kho, Odoo chỉ hiện phiên bản và hướng dẫn. Sau khi chọn, đánh dấu hiện trạng thực tế. Nếu khách báo lỗi hoặc giao sai nhưng kho chưa phát hiện lỗi, chưa hiển thị khoản trừ bổ sung.
+- Sau khi chọn niêm phong, tài khoản có quyền đọc đủ dữ liệu đơn và thanh toán thấy giá thực trả, tổng khoản trừ và dự kiến hoàn của riêng dòng đang kiểm. Số này chưa gồm bồi thường. Thử đánh dấu rồi bỏ chọn để kiểm tra số tiền cập nhật. Xem trước không tạo bản đánh giá hay chuyển trạng thái.
+- Kho thiếu quyền đọc chứng từ vẫn ghi nhận được hiện trạng. Bước Tiếp nhận tính lại trên toàn bộ Ticket. Khi cần xác minh, Odoo ẩn tổng tiền.
 - Chọn niêm phong và đánh dấu **Thiếu hộp** nếu khách không mang hộp. Dù được miễn phí, kho vẫn ghi nhận đúng hiện trạng.
 - Nhập số loại phụ kiện thiếu. Khi số lớn hơn 0, nhập tên phụ kiện. Ví dụ hai loại với mức 5% mỗi loại sẽ hiện 10%. Đổi về 0 để xóa tên đã nhập.
 - Nếu có cảnh báo cần xác minh, kho vẫn ghi nhận thực tế. Nhân viên đối chiếu lại trước khi báo tiền cho khách.
