@@ -25,6 +25,9 @@ def _day(value: str | None) -> str:
 
 
 def _deduction_label(code: str, rates: Mapping[str, Any]) -> str:
+    if code.startswith("KH-"):
+        return next((r["label"] for r in rates.get("inspection_rules", [])
+                     if code == f"KH-{r['id']}"), "Điều khoản kiểm hàng")
     if code.endswith("2.3"):
         return f"Phí đổi trả do đã mở hộp ({rates.get('opened_box_restocking_pct')}%)"
     if code.endswith("4.1"):
@@ -82,6 +85,10 @@ def stages(evidence: Mapping[str, Any], *, unit_price: int, bought: int, reason:
     if not fees:
         details = [("Hàng lỗi hoặc giao sai không chịu phí mở hộp.", "")] if evidence["reason"] in DEFECT_OR_WRONG_ITEM else []
         details.append(("Không có khoản nào phải trừ.", ""))
+    if evidence.get("missing_box") and evidence["reason"] in DEFECT_OR_WRONG_ITEM and (
+        rates.get("missing_box_applies_to_defect") is False
+    ):
+        details.append(("Thiếu hộp · miễn phí do lỗi nhà sản xuất hoặc giao sai.", ""))
     result.append(Stage("Khoản trừ", money(-withheld), True, details))
 
     cap = calculation.get("cap_amount")

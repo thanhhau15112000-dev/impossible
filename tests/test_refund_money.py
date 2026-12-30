@@ -21,6 +21,26 @@ def quote(t: TicketSnapshot, order: OrderSnapshot, shop: int = 0) -> RefundCalcu
     return calculate_refund(t, order, p, check_eligibility(t, order, p, NOW))
 
 
+@pytest.mark.parametrize("reason,condition,charge,missing,expected", [
+    ("wrong_item", "giao_sai", False, True, 400000),
+    ("wrong_item", "giao_sai", True, True, 388000),
+    ("damaged", "loi_nsx", True, False, 400000),
+    ("damaged", "loi_nsx", False, True, 400000),
+    ("doi_y", "khong_loi_da_mo", False, True, 348000),
+    ("doi_y", "khong_loi_da_mo", False, False, 360000),
+])
+def test_box_clause(reason: str, condition: str, charge: bool, missing: bool, expected: int) -> None:
+    t, order = scenario("RC01")
+    assert t.inspection
+    t = replace(t, reason_code=reason, missing_box=missing,
+                inspection=replace(t.inspection, condition_code=condition, seal_status="broken"))
+    p = sample()
+    p = replace(p, parameters={**p.parameters, "missing_box_deduction_pct": 3,
+                               "missing_box_applies_to_defect": charge})
+    result = calculate_refund(t, order, p, check_eligibility(t, order, p, NOW))
+    assert result.refund_amount == expected
+
+
 def test_damaged_ticket_uses_defect_eligibility_and_fees() -> None:
     t, order = scenario("RC01")
     damaged = replace(t, reason_code="damaged")
@@ -173,3 +193,26 @@ def test_compensation_and_held_unit(paid: bool) -> None:
     else:
         result = quote(replace(t, extra_refund=20000), order)
         assert (result.refund_amount, result.extra_refund) == (400000, 20000)
+
+
+def test_inspection_rule_amounts_and_blocks() -> None:
+    t, order = scenario("RC01")
+    t = replace(t, reason_code="damaged")
+    p = sample()
+    rules = [
+        {"id": 1, "kind": "fixed", "amount": 20000, "reasons": ["damaged"]},
+        {"id": 2, "kind": "percent", "amount": 3, "reasons": ["damaged"]},
+        {"id": 3, "kind": "review", "amount": 0, "reasons": ["damaged"]},
+        {"id": 4, "kind": "fixed", "amount": 500000, "reasons": ["damaged"]},
+    ]
+    p = replace(p, parameters={**p.parameters, "inspection_rules": rules})
+
+    def check(*ids: int) -> RefundCalculation:
+        ticket = replace(t, inspection_rule_ids=ids)
+        return calculate_refund(ticket, order, p, check_eligibility(ticket, order, p, NOW))
+
+    assert check().refund_amount == 400000
+    assert check(1, 2).refund_amount == 368000
+    assert check(3).blocked_reason == "inspection_rule_review"
+    assert check(4).blocked_reason == "deductions_exceed_price"
+    assert check(1, 1).blocked_reason == check(5).blocked_reason == "deduction_policy"

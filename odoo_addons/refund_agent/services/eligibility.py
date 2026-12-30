@@ -29,8 +29,10 @@ def inspection_mismatch(ticket: TicketSnapshot) -> bool:
     inspection = ticket.inspection
     if not inspection or inspection.state != "inspected":
         return False
-    reason = ticket.reason_code
-    condition = inspection.condition_code
+    return finding_mismatch(ticket.reason_code, inspection.condition_code)
+
+
+def finding_mismatch(reason: str, condition: str | None) -> bool:
     return (
         (reason in CHANGE_OF_MIND and condition in CONFIRMED_FAULT)
         or (reason in DEFECT_REASONS and condition in CONFIRMED_WRONG_ITEM)
@@ -59,8 +61,12 @@ def _reject_opened_for_hygiene(category: str, rules: dict[str, object]) -> bool:
 
 def accessory_charge_applies(ticket: TicketSnapshot, policy: PolicySnapshot) -> bool:
     """A missing accessory can affect the amount without blocking the return."""
-    return bool(ticket.missing_accessories) and (
-        ticket.reason_code not in DEFECT_OR_WRONG_ITEM
+    return bool(ticket.missing_accessories) and accessory_fee_enabled(ticket.reason_code, policy)
+
+
+def accessory_fee_enabled(reason: str, policy: PolicySnapshot) -> bool:
+    return (
+        reason not in DEFECT_OR_WRONG_ITEM
         or bool(policy.parameters["missing_accessory_applies_to_defect"])
     )
 

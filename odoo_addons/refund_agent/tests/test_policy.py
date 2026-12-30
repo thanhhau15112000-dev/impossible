@@ -101,6 +101,102 @@ class TestPolicy(TransactionCase):
             self.policy._session(), self.ref, "defect", self.order.date_order.replace(tzinfo=UTC)
         )
 
+    def test_inspection_rule_names_and_reason(self):
+        policy = self.draft()
+        rules = self.env["refund.inspection.rule"]
+        vals = {"policy_id": policy.id, "name": "Thiếu sách", "amount": 10000,
+                "change": False, "misdescribed": True}
+        rule = rules.create(vals)
+        self.assertEqual(rule._as_rule()["reasons"], ["not_as_described"])
+        for name in ("Thiếu HỘP", "Thiếu  phụ kiện", "thiếu  SÁCH"):
+            with self.assertRaisesRegex(UserError, "đã có"):
+                rules.create(dict(vals, name=name))
+
+    def test_policy_clause_links_follow_version(self):
+        policy = self.draft()
+        extra = self.env["refund.policy.clause"].create({
+            "policy_id": policy.id, "code": "OTHER", "summary": "Văn bản bổ sung",
+        })
+        rule = self.env["refund.inspection.rule"].create({
+            "policy_id": policy.id, "name": "Thiếu sách", "amount": 10000,
+        })
+        def rows(record, key):
+            return record.with_context(policy_topic=key).action_view_clauses()["params"]["rows"]
+
+        self.assertEqual([r["checked"] for r in rows(policy, "refund_days")], [False, False])
+        policy.action_save_clause_links("refund_days", None, policy.clauses.ids)
+        policy.action_save_clause_links("retention", None, extra.ids)
+        policy.action_save_clause_links(None, rule.id, policy.clauses.ids)
+        self.assertTrue(all(r["checked"] for r in rule.action_choose_clauses()["params"]["rows"]))
+        policy.action_save_clause_links("retention", None, [])
+        self.assertTrue(all(r["checked"] for r in rows(policy, "refund_days")))
+        self.assertFalse(any(r["checked"] for r in rows(policy, "retention")))
+        policy.action_approve()
+        with self.assertRaises(UserError):
+            policy.action_save_clause_links("refund_days", None, [])
+        new = self.policy.browse(policy.action_create_next_version()["res_id"])
+        self.assertEqual(new.inspection_rule_ids.clause_ids, new.clauses)
+        self.assertTrue(all(r["checked"] for r in rows(new, "refund_days")))
+        with self.assertRaises(UserError):
+            new.action_save_clause_links("refund_days", None, extra.ids)
+        with self.assertRaises(UserError):
+            new.action_save_clause_links(None, rule.id, [])
+
+    def test_manual_policy_clauses(self):
+        policy = self.draft()
+        policy.clauses.summary = "Nội dung do cửa hàng nhập"
+        line = self.env["refund.policy.clause"].create({
+            "policy_id": policy.id, "code": "CS-9.1", "summary": "Giữ lại biên nhận",
+        })
+        policy.refund_days = 8
+        self.assertEqual(set(policy.clauses.mapped("summary")), {
+            "Nội dung do cửa hàng nhập", "Giữ lại biên nhận",
+        })
+        policy.action_approve()
+        self.assertEqual(self.lookup().return_window_days, 8)
+        with self.assertRaises(UserError):
+            line.write({"summary": "Sửa sau duyệt"})
+
+    def test_new_policy_without_json(self):
+        policy = self.policy.create({
+            "name": "Cửa hàng", "code": "STORE", "effective_from": "2026-01-01 00:00:00",
+            "box_pct": 3, "box_on_defect": True,
+        })
+        policy.action_approve()
+        snapshot = self.lookup()
+        self.assertIn("CS-4.1", snapshot.clause_refs)
+        self.assertEqual(snapshot.parameters["missing_box_deduction_pct"], 3)
+        self.assertTrue(snapshot.parameters["missing_box_applies_to_defect"])
+
+    def test_clause_form_options(self):
+        policy = self.draft()
+        self.assertFalse(policy.box_on_defect)
+        self.assertTrue(policy.accessory_on_defect)
+        self.assertEqual(policy.refund_methods, "bank_transfer")
+        policy.write({
+            "box_pct": 3, "box_on_defect": True, "accessory_on_defect": False,
+            "cash_limit": 1000000, "lead_limit": 999999, "refund_methods": "both",
+        })
+        policy.invalidate_recordset()
+        self.assertTrue(policy.box_on_defect)
+        self.assertFalse(policy.accessory_on_defect)
+        policy.action_approve()
+        params = self.lookup().parameters
+        self.assertEqual(params["missing_box_deduction_pct"], 3)
+        self.assertTrue(params["missing_box_applies_to_defect"])
+        self.assertFalse(params["missing_accessory_applies_to_defect"])
+        self.assertEqual(params["cash_counter_max_amount_vnd"], 1000000)
+        self.assertEqual(params["shift_lead_max_amount_vnd"], 999999)
+        self.assertEqual(params["allowed_refund_methods"], ["bank_transfer", "cash_counter"])
+        self.assertTrue(params["require_human_approval"])
+        with self.assertRaises(UserError):
+            policy.write({"box_on_defect": False})
+        draft = policy.copy()
+        self.assertTrue(draft.box_on_defect)
+        for values in ({"refund_days": 31}, {"box_pct": 101}, {"opened_pct": -1}, {"cash_limit": -1}):
+            with self.assertRaises(UserError), self.env.cr.savepoint():
+                draft.write(values)
+
     def test_versions(self):
         old = self.draft()
         self.assertEqual(old.state, "draft")
