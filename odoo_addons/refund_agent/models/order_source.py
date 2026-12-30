@@ -558,7 +558,7 @@ class RefundOrderSource(models.AbstractModel):
         tickets = self.env["refund.case.line"].search([
             ("company_id", "=", company),
             ("sale_line_id" if sales else "pos_line_id", "=", line.id),
-            ("case_id.state", "not in", ["draft", "cancelled"]),
+            ("case_id.state", "not in", ["draft", "verified", "cancelled"]),
         ])
         held = paid = 0
         ticket_moves = self.env["stock.move"]

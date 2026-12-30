@@ -1,0 +1,29 @@
+<odoo>
+    <!-- D31: số còn trả được và sê-ri đang thuộc Ticket khác -->
+    <record id="view_refund_case_remaining" model="ir.ui.view">
+        <field name="name">refund.case.form.remaining</field>
+        <field name="model">refund.case</field>
+        <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('rf_live')]//field[@name='line_ids']" position="after">
+                <div class="mt-2" invisible="not remaining_info or state in ('closed', 'cancelled')">
+                    <span class="text-muted">Số lượng còn trả được, đã trừ phần các Ticket đang giữ</span>
+                    <field name="remaining_info" nolabel="1" class="d-block w-100 mb-0"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_return_flow_taken" model="ir.ui.view">
+        <field name="name">refund.flow.form.taken</field>
+        <field name="model">refund.flow</field>
+        <field name="inherit_id" ref="refund_agent.view_return_flow"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='available_lots']" position="before">
+                <div class="alert alert-warning" role="status" invisible="not taken_note">
+                    <field name="taken_note" nolabel="1" class="mb-0"/>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

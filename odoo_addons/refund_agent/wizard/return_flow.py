@@ -155,11 +155,6 @@ class ReturnLine(models.Model):
     edit_info = fields.Json(compute="_edit_info", string="Cập nhật")
     review_error = fields.Char(compute="_review_error")
 
-    def _own_hold(self, source_id: int) -> int:
-        """Số chiếc chính Ticket này đang giữ trên dòng bán, để không tự chặn mình."""
-        source = self.sale_line_id or self.pos_line_id
-        return self.requested_qty if self.case_id.state == "verified" and source.id == source_id else 0
-
     def _source_options(self):
         source = self.sale_line_id or self.pos_line_id
         lines = read_order_lines(self.env["refund.order.source"]._session(),
@@ -263,7 +258,7 @@ class ReturnLine(models.Model):
             item = self._source_options().get(str(changes.get("product", source.id)))
             qty = changes.get("requested_qty", self.requested_qty)
             if (not item or type(qty) is not int
-                    or not 0 < qty <= available_quantity(item, self._own_hold(item.line_ref.line_id))):
+                    or not 0 < qty <= available_quantity(item)):
                 raise UserError("Sản phẩm đã chọn hoặc số lượng vượt mức còn có thể trả.")
         for key, value in changes.items():
             if key in ("requested_qty", "missing_accessory_count"):
@@ -675,24 +670,6 @@ class ReturnCase(models.Model):
             case.assessment_reasons = "\n".join(clean_reasons(case.assessment_details or ""))
             case.assessment_money = (case.assessment_amount or "").replace(",", ".") or False
 
-    def _hold_problem(self) -> str | None:
-        """Lý do không thể giữ hàng cho bản nháp này, hoặc None nếu còn đủ số lượng."""
-        self.ensure_one()
-        channel = "sales" if self.line_ids.sale_line_id else "pos"
-        sources = self.line_ids.sale_line_id or self.line_ids.pos_line_id
-        if not sources:
-            return None
-        lock_source_lines(self.env.cr, channel, sources.ids)
-        session = self.env["refund.order.source"]._session()
-        items = {x.line_ref.line_id: x
-                 for x in read_order_lines(session, channel, sources.order_id.id)}
-        for line in self.line_ids:
-            item = items.get((line.sale_line_id or line.pos_line_id).id)
-            # Chỉ chặn khi Ticket khác đã giữ hoặc hàng đã trả; giao hàng được kiểm ở bước tiếp nhận.
-            if item and (item.held_qty or item.returned_qty) and line.requested_qty > available_quantity(item):
-                return f"{item.product_name}: số lượng này đã có yêu cầu trả khác."
-        return None
-
     @api.depends("state", "version", "shipping_status", "return_method", "current_assessment_id", "line_ids.received_qty",
                  "line_ids.condition_code", "line_ids.customer_note", "line_ids.serial_status",
                  "payment_id", "pos_refund_id", "verification_ref", "verified_at")
@@ -743,6 +720,30 @@ class ReturnCase(models.Model):
                 case.flow_message = "\n".join(clean_reasons(row.explanation))
                 continue
             case.flow_message = "\n".join(clean_reasons(row.explanation, line.return_seal))
+
+    remaining_info = fields.Text(compute="_compute_remaining_info", string="Số lượng còn trả được")
+
+    @api.depends("state", "version", "line_ids.requested_qty")
+    def _compute_remaining_info(self):
+        """Số còn trả được của từng dòng bán, sau khi trừ mọi Ticket đang giữ (D31)."""
+        for case in self:
+            # Người duyệt, người chi xem được Ticket nhưng không có quyền mở đơn bán.
+            lines = case.sudo().line_ids
+            channel = "sales" if lines.sale_line_id else "pos"
+            sources = lines.sale_line_id or lines.pos_line_id
+            case.remaining_info = False
+            if not sources:
+                continue
+            reader = self.env["refund.order.source"].sudo().with_company(case.company_id)
+            try:
+                items = read_order_lines(reader._session(), channel, sources.order_id.id)
+            except RefundServiceError:
+                case.remaining_info = "Cần đối chiếu chứng từ trả hàng để biết số còn lại."
+                continue
+            case.remaining_info = "\n".join(
+                f"{item.product_name}: đã mua {item.ordered_qty}, "
+                + (f"còn trả được {available_quantity(item)}" if item.delivered_qty else "chưa xác nhận giao hàng")
+                for item in items if item.line_ref.line_id in sources.ids) or False
 
     @api.depends("state", "cancel_hold", "return_method", "shipping_status", "return_picking_id",
                  "line_ids.received_qty", "line_ids.serial_status")
@@ -1040,6 +1041,17 @@ class ReturnFlow(models.TransientModel):
     serial_report_photo = fields.Image(related="case_id.serial_report_photo")
     serial_required = fields.Boolean(compute="_lot_options")
     choose_serial = fields.Boolean(compute="_lot_options")
+    taken_note = fields.Text(compute="_compute_taken_note", string="Sê-ri đang ở Ticket khác")
+
+    @api.depends("case_id", "step")
+    def _compute_taken_note(self):
+        for w in self:
+            case = w.case_id
+            lines = case.sudo().line_ids.filtered(
+                lambda x: (x.sale_line_id or x.pos_line_id).product_id.tracking == "serial")
+            notes = [case._taken_serials(x, case.sudo()._outgoing(x).move_line_ids.lot_id)
+                     for x in lines] if w.step == "reserve" else []
+            w.taken_note = "\n".join(filter(None, notes)) or False
 
     @api.depends("case_id", "step")
     def _lot_options(self):
@@ -1248,7 +1260,15 @@ class ReturnFlow(models.TransientModel):
     def _reserve_serials(self, line, source, returned):
         if source.product_id.tracking != "serial":
             return
-        available = line.case_id._available_lots(line)
+        case = line.case_id
+        delivered = case._outgoing(line).move_line_ids.lot_id
+        available = case._available_lots(line)
+        # Không tự đổi sang chiếc khác khi sê-ri nhân viên chọn vừa bị Ticket khác giữ.
+        wanted = self.selected_lots & delivered
+        if not wanted and len(available) < line.requested_qty:
+            wanted = delivered
+        if taken := case._taken_serials(line, wanted):
+            raise UserError(taken)
         selected = available if len(available) == line.requested_qty else self.selected_lots & available
         if len(selected) != line.requested_qty or selected - available:
             raise UserError("Chọn đúng số sê-ri còn được trả từ phiếu xuất.")
@@ -1314,10 +1334,7 @@ class ReturnFlow(models.TransientModel):
         # REPEATABLE READ: tạo phiên bản dòng mới để giao dịch giữ đồng thời
         # phải đọc lại trên lần retry của Odoo, kể cả khi hai Ticket khác nhau.
         if self.step == "reserve":
-            if line.sale_line_id:
-                self.env.cr.execute("UPDATE sale_order_line SET id=id WHERE id=%s", [source.id])
-            else:
-                self.env.cr.execute("UPDATE pos_order_line SET id=id WHERE id=%s", [source.id])
+            lock_source_lines(self.env.cr, "sales" if line.sale_line_id else "pos", source.ids)
         elif line.sale_line_id:
             self.env.cr.execute("SELECT id FROM sale_order_line WHERE id=%s FOR UPDATE", [source.id])
         else:
@@ -1328,7 +1345,7 @@ class ReturnFlow(models.TransientModel):
         if not item or not item.delivered_qty:
             raise UserError("Chưa có xác nhận giao hàng. Hãy kiểm tra phiếu giao của đơn gốc.")
         if self.step == "reserve":
-            available = available_quantity(item, line._own_hold(source.id))
+            available = available_quantity(item)
             if not 0 < line.requested_qty <= available:
                 raise UserError("Số lượng còn lại không đủ cho yêu cầu này.")
             self._reserve_serials(line, source, item.returned_qty)

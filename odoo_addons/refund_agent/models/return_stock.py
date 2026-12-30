@@ -64,12 +64,32 @@ class ReturnStock(models.Model):
         if line.pos_line_id:
             sold = set(source.pack_lot_ids.mapped("lot_name"))
             lots = lots.filtered(lambda lot: lot.name in sold)
-        others = self.env["refund.case.line"].search([
+        used = self._serial_holders(line)
+        return lots.filtered(lambda lot: lot.name not in used)
+
+    def _serial_holders(self, line):
+        """Sê-ri của dòng bán đang thuộc Ticket khác, kèm Ticket đó.
+
+        Không cần xét đơn khác: Odoo không cho giao một sê-ri đang ở chỗ khách.
+        """
+        self.ensure_one()
+        source = line.sale_line_id or line.pos_line_id
+        holders = {}
+        for row in self.env["refund.case.line"].sudo().search([
+            ("id", "!=", line.id), ("reserved_serials", "!=", False),
             ("sale_line_id" if line.sale_line_id else "pos_line_id", "=", source.id),
             ("case_id.state", "not in", ["draft", "verified", "cancelled"]),
-        ])
-        used = {sn for row in others.filtered(lambda x: x.case_id.state != "closed" or not x.case_id.return_picking_id) for sn in (row.reserved_serials or "").splitlines()}
-        return lots.filtered(lambda lot: lot.name not in used)
+        ]):
+            case = row.case_id
+            if case.state != "closed" or not case.return_picking_id:
+                holders.update(dict.fromkeys(row.reserved_serials.splitlines(), case))
+        return holders
+
+    def _taken_serials(self, line, lots):
+        """Câu báo sê-ri nào đang thuộc Ticket nào, hoặc chuỗi rỗng."""
+        holders = self._serial_holders(line)
+        return "\n".join(f"Sê-ri {lot.name} đang thuộc Ticket {holders[lot.name].name}."
+                         for lot in lots if lot.name in holders)
 
     def _prepare_receipt(self):
         self.ensure_one()
