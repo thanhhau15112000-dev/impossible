@@ -23,6 +23,8 @@ Khi ghép vào `staging`, giữ các phần đã có của từng nhánh. Hai t�
 
 Sau khi ghép, nâng cấp Refund Agent và thử một đơn POS đã giao, thu đủ 400.000đ, hàng lỗi còn hạn hoàn.
 
+> Nhóm đã chốt ngày 30/12/2026: bỏ Trưởng ca, Quản lý duyệt mọi khoản. Phần dưới mô tả code hiện tại, còn xét cấp duyệt theo ngưỡng cho tới khi ITCP-212 sửa xong.
+
 1. Nhân viên tiếp nhận có quyền POS tra đơn và lập Ticket. Khi chưa xác minh, tên khách phải được che.
 2. Ghi căn cứ, người và thời điểm xác minh. Chuyển qua Đã xác minh, Chờ nhận hàng trả. Kho bấm **Nhận hàng trả** để chuyển sang **Đã nhận hàng**, sau đó **Kiểm hàng** và ghi kết luận lỗi, thực nhận và đủ điều kiện đều là 1. Kiểm tra trạng thái **Đã kiểm hàng**. Với đơn Sales đã có phiếu nhập trả, gắn đúng dòng kho của Ticket để tránh tính trùng.
 3. Nhân viên tiếp nhận bấm **Tính tiền hoàn** trên Ticket, xem kết quả 400.000đ và cấp duyệt Trưởng ca. Phương án đủ dữ liệu chuyển sang **Chờ khách xác nhận**.

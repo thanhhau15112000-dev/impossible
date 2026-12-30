@@ -34,7 +34,7 @@ Văn bản do cửa hàng tự nhập. Liên kết chỉ phục vụ tra cứu, 
 1. **Thời hạn đổi trả** tính từ cùng một mốc. Với hạn 7 và 30 ngày, ngày 8 chuyển sang xét đổi hàng lỗi, ngày 30 là ngày cuối xét đổi.
 2. **Khoản trừ khi kiểm hàng** áp dụng trên giá thực trả. Ô bên cạnh phí hộp và phí phụ kiện mở rộng từng khoản trừ sang cả hàng lỗi nhà sản xuất và giao sai. Các dòng bổ sung tạo ô cho kho theo từng lý do Đổi ý, Lỗi NSX, Giao sai hoặc Sai mô tả. Có thể bật cột Nội dung tự tạo từ menu tùy chỉnh cột.
 3. **Ưu đãi và chi hoàn** quy định cách xử lý khi trả lẻ làm mất ưu đãi và cách trả tiền. Hạn mức tiền mặt là mức tối đa, còn phụ thuộc số tiền quầy có.
-4. **Phê duyệt và lưu bằng chứng** xác định số tiền Trưởng ca có thể duyệt. Từ 5 triệu đồng phải trình Quản lý nếu mức tối đa là 4.999.999đ. Thời hạn lưu là giá trị cấu hình, chưa có bằng chứng về tác vụ tự xóa.
+4. **Phê duyệt và lưu bằng chứng.** Nhóm đã chốt ngày 30/12/2026 bỏ Trưởng ca, Quản lý duyệt mọi khoản. Form hiện vẫn còn ô **Trưởng ca duyệt tối đa** cho tới khi ITCP-212 sửa code. Thời hạn lưu là giá trị cấu hình, chưa có bằng chứng về tác vụ tự xóa.
 
 ## Ghi nhận tại kho
 

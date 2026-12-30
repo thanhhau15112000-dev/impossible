@@ -12,6 +12,8 @@ Tài liệu này là đầu ra của **Q04 (`ITCP-152`)**, cung cấp **hai bộ
 
 ---
 
+> Nhóm đã chốt ngày 30/12/2026: bỏ Trưởng ca, Quản lý duyệt mọi khoản. Chỗ ghi "Trưởng ca" trong các bảng dưới đây khớp với code và test hiện tại, sẽ đổi cùng code ở ITCP-212.
+
 ## 1. So sánh hai bộ chính sách mẫu
 
 **Cách nạp demo theo [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24#issuecomment-7993505139).** Trên cùng Odoo, tạo hai công ty. Chọn GocSetUp khi nhập `GOCSETUP-V1`, chuyển sang TechMart trước khi nhập `TECHMART-V1`. Kiểm tra tên công ty trên từng bản nháp trước khi duyệt. Giữ ngày hiệu lực gốc của cả hai mẫu. Mỗi dòng bán chỉ khớp một bản theo công ty của đơn, ngày mua, kênh và sản phẩm. Không có bản hoặc có nhiều bản phù hợp thì dừng để xác minh. Thử ngày 10 ở cả hai công ty để đối chiếu kết quả.

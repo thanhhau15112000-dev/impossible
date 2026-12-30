@@ -10,13 +10,13 @@ Các ca K01–K28 là kịch bản kiểm tra bổ sung. Kết quả đã chạy
 
 | Phạm vi | Quy tắc | Cách kiểm tra |
 |---|---|---|
-| [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21) · [ITCP-234](https://thanhtanto1208.atlassian.net/browse/ITCP-234) | Chỉ duyệt đúng phương án khách đã xác nhận. Chặn người thiếu quyền, kể cả gọi trực tiếp. Từ chối phải có lý do. Lưu người và thời điểm. | Thử Trưởng ca duyệt 4.999.999đ ở GocSetUp và 1.999.999đ ở TechMart khi không có ngoại lệ. Từ đúng 5.000.000đ và 2.000.000đ tương ứng, có ngoại lệ vượt quyền hoặc bồi thường dù chỉ 1đ thì trình Quản lý. |
+| [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21) · [ITCP-234](https://thanhtanto1208.atlassian.net/browse/ITCP-234) | Chỉ duyệt đúng phương án khách đã xác nhận. Chặn người thiếu quyền, kể cả gọi trực tiếp. Từ chối phải có lý do. Lưu người và thời điểm. | Quản lý duyệt được mọi khoản, gồm 400.000đ, 5.000.000đ và ca có bồi thường. Vai khác không duyệt, không từ chối được. |
 | [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22) · [ITCP-163](https://thanhtanto1208.atlassian.net/browse/ITCP-163) | Dùng hạn lúc mua. Hết hạn hoàn thì kiểm tra quyền lợi còn lại. Thiếu dữ liệu hoặc lời khách khác kết luận kho thì chờ xác minh. | Lỗi nhà sản xuất quá hạn hoàn thì xét đổi trước, hết hạn đổi mới xét bảo hành. Hết bảo hành thì báo giá sửa. Nếu nhiều phương án hợp lệ, khách chọn. Thử ngày 7/8 và 30/31 tại GocSetUp, ngày 15/16 và 45/46 tại TechMart. Thử hàng lỗi ngày 10 tại GocSetUp (đổi) và TechMart (hoàn). Ngày 40, GocSetUp xét bảo hành nếu còn hạn, TechMart vẫn xét đổi. |
 | [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24) · [ITCP-171](https://thanhtanto1208.atlassian.net/browse/ITCP-171) | Mỗi dòng đơn khớp đúng một chính sách tại ngày mua. Không khớp hoặc trùng thì dừng xác minh. | [Nạp hai mẫu ở hai công ty](design/sample-policies-and-cases.md) trên cùng Odoo, giữ ngày hiệu lực gốc. Thử từng công ty và cố tình nạp trùng phạm vi trong một công ty. Không dùng chính sách công ty khác. |
 
 ### Kết quả đối chiếu ba quyết định
 
-Đã chạy trên Odoo 19 cục bộ với hai công ty và đơn thử riêng cho mỗi công ty. Dùng ngày nhận hàng làm ngày 0, giả định hàng lỗi nhà sản xuất và còn bảo hành trừ khi ghi khác. Các mốc tiền được thử bằng cách thay đổi giá trị đầu vào cho bước xét cấp duyệt.
+Đã chạy trên Odoo 19 cục bộ với hai công ty và đơn thử riêng cho mỗi công ty. Dùng ngày nhận hàng làm ngày 0, giả định hàng lỗi nhà sản xuất và còn bảo hành trừ khi ghi khác. Các mốc tiền được thử bằng cách thay đổi giá trị đầu vào cho bước xét cấp duyệt. Hai dòng #21 ghi kết quả trước ngày 30/12/2026, khi còn cấp Trưởng ca. Nay Quản lý duyệt mọi khoản.
 
 | Kiểm tra | GocSetUp | TechMart |
 |---|---|---|
@@ -42,7 +42,7 @@ Trước khi demo, mở SO001 và kiểm tra mã chuột trên dòng bán. Dùng
 | [Odoo cài mới từ staging](../odoo_addons/gocsetup_demo/tests/test_setup.py) | GS-09 | Bàn GS-13 | 890.000đ − 50.000đ = **840.000đ** | 1.040.000đ |
 | [Ca tính tay RC01](design/sample-policies-and-cases.md) | SP02 | Laptop | 450.000đ − 50.000đ = **400.000đ** | 600.000đ |
 
-Với GocSetUp, ca thường trình Trưởng ca. Có bồi thường thì trình Quản lý. Ở Sprint 1 có thể đối chiếu hai bộ chính sách, cách xét hạn và bản đánh giá. Phần sau là kịch bản nghiệm thu liên nhóm khi đã có thao tác duyệt, hủy và chi.
+Mọi ca đều trình Quản lý. Ở Sprint 1 có thể đối chiếu hai bộ chính sách, cách xét hạn và bản đánh giá. Phần sau là kịch bản nghiệm thu liên nhóm khi đã có thao tác duyệt, hủy và chi.
 
 Kho đã nhận và kiểm đúng một chuột, khách đã đồng ý số tiền hoàn theo dòng tương ứng, người có quyền đã duyệt. Mở hai phiên riêng của khách và kế toán, giữ nguyên màn hình kế toán sau khi mở.
 
@@ -66,7 +66,7 @@ Kho đã nhận và kiểm đúng một chuột, khách đã đồng ý số ti�
 | K02 | Chủ đơn hủy nháp hai lần, sau đó gửi yêu cầu hợp lệ | Không cộng thêm số lượng. Lần gửi hợp lệ chỉ giữ một chiếc |
 | K03 | Khách hủy khi GHN chưa lấy nhưng mất phản hồi hủy vận đơn | Tra lệnh cũ, không đặt thêm. Chờ xác nhận chưa lấy trước khi giải phóng |
 | K04 | GHN vừa lấy hàng khi khách xin hủy, kho nhận hàng muộn | Ghi lịch trình, xác minh giao lại, không đóng nhầm vì đã yêu cầu ngừng lấy |
-| K05 | Kho đang giữ hàng, khách xin hủy khi chờ duyệt, trưởng ca bấm duyệt từ màn hình cũ | Không duyệt tiếp, dừng phương án, theo dõi đến khi bàn giao |
+| K05 | Kho đang giữ hàng, khách xin hủy khi chờ duyệt, quản lý bấm duyệt từ màn hình cũ | Không duyệt tiếp, dừng phương án, theo dõi đến khi bàn giao |
 | K06 | Khách xin hủy sau duyệt trước khi chi. Gửi thông báo cho kế toán bị lỗi | Chặn cả chi lẻ, chi theo danh sách và thử lại. Có việc theo dõi thông báo lỗi |
 | K07 | Kế toán và chủ đơn thao tác gần đồng thời, thử cả hai thứ tự | Cả hai luồng khóa hồ sơ trước yêu cầu hủy, chứng từ và giao dịch. Chỉ một quyết định được ghi trước. Hủy trước thì 0 lần chi. Chi trước thì tra giao dịch, không báo hủy thành công |
 | K08 | Thu ngân đã chuẩn bị tiền nhưng chưa trao, sau đó thử lại tình huống chưa rõ đã trao chưa | Chưa trao thì giữ chi và kiểm quỹ. Chưa rõ thì đối chiếu biên nhận, không trao thêm |

@@ -4,7 +4,7 @@ Tài liệu theo format SRS đã học trên lớp, chỉ ghi nội dung riêng 
 
 Phần cấp duyệt, hủy và giữ chi, phí vận chuyển, bồi thường và khiếu nại lấy theo chính sách của Quỳnh ở [PR #15](https://github.com/thanhhau15112000-dev/impossible/pull/15) (`docs/design/refund-policies.md`). Mã C1–C8 là tám quyết định cho bản demo trong file đó, còn "nhóm chính sách" là số mục trong danh sách 20 nhóm. PR #15 chưa gộp vào `staging`, nên khi PR #15 thay đổi thì cập nhật lại các mục có mã C.
 
-Nhóm đã chốt cấp duyệt ở [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21), thứ tự xét đổi trước bảo hành ở [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22) và cách tách chính sách theo công ty ở [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24) ngày 25/12/2026. Các điểm chính sách chưa nêu hoặc code đang làm khác được liệt kê ở [mục 10](#10-điểm-cần-cập-nhật-ở-code-và-tài-liệu-khác).
+Nhóm đã chốt cấp duyệt ở [#21](https://github.com/thanhhau15112000-dev/impossible/issues/21), thứ tự xét đổi trước bảo hành ở [#22](https://github.com/thanhhau15112000-dev/impossible/issues/22) và cách tách chính sách theo công ty ở [#24](https://github.com/thanhhau15112000-dev/impossible/issues/24) ngày 25/12/2026. Riêng cấp duyệt đã đổi ngày 30/12/2026: bỏ Trưởng ca, Quản lý duyệt mọi khoản. Các điểm chính sách chưa nêu hoặc code đang làm khác được liệt kê ở [mục 10](#10-điểm-cần-cập-nhật-ở-code-và-tài-liệu-khác).
 
 ## 1. Tổng quan
 
@@ -17,8 +17,7 @@ Mục đích và phạm vi được mô tả trong [Project Brief](product-brief
 | Khách | Tài khoản portal | Gửi yêu cầu trên portal hoặc tại quầy, gửi bằng chứng, xác nhận phương án hoàn, theo dõi tiến độ |
 | Nhân viên tiếp nhận | Tiếp nhận | Tra đơn, xác minh khách, lập và xử lý Ticket |
 | Nhân viên kho | Kiểm định | Ghi số lượng thực nhận, serial, phụ kiện và tình trạng hàng |
-| Trưởng ca | Phê duyệt | Duyệt hoặc từ chối phương án hoàn dưới ngưỡng của cửa hàng, không có bồi thường hay ngoại lệ |
-| Quản lý nghiệp vụ | Quản lý nghiệp vụ | Duyệt khoản từ ngưỡng trở lên, bồi thường và ngoại lệ. Kết thúc hủy sau duyệt, gỡ giữ chi, xử lý tranh chấp |
+| Quản lý nghiệp vụ | Phê duyệt, Quản lý nghiệp vụ | Duyệt hoặc từ chối mọi phương án hoàn, gồm bồi thường và ngoại lệ. Kết thúc hủy sau duyệt, gỡ giữ chi, xử lý tranh chấp |
 | Người xác nhận chi, thường là kế toán | Xác nhận chi | Kiểm tra và xác nhận chứng từ chi mô phỏng, đối soát khoản chưa rõ kết quả |
 | Quản trị cửa hàng | Quản trị, Báo cáo | Nhập và duyệt chính sách, cấp quyền, xem dashboard. Quản lý cửa hàng làm được khi được cấp nhóm quyền này. Quyền cấu hình không kèm quyền duyệt hoặc chi |
 | Agent | Theo quyền người đang hỏi | Tra cứu, giải thích phép tính, điền nháp, lập phiếu nhận trả sau xác nhận. Không duyệt, không chi |
@@ -34,7 +33,7 @@ Một người có thể kiêm nhiều vai trò. Cửa hàng có thể bật yê
 | UC2 | Theo dõi tiến độ Ticket trên portal | Khách |
 | UC3 | Hỏi agent về Ticket và số tiền hoàn | Nhân viên tiếp nhận |
 | UC4 | Lập phiếu nhận trả, nhận hàng và ghi kết quả kiểm hàng | Nhân viên kho |
-| UC5 | Duyệt hoặc từ chối phương án hoàn | Trưởng ca, Quản lý nghiệp vụ |
+| UC5 | Duyệt hoặc từ chối phương án hoàn | Quản lý nghiệp vụ |
 | UC6 | Xác nhận chi mô phỏng và đối soát | Người xác nhận chi |
 | UC7 | Tra cứu đơn và lập Ticket cho đơn online hoặc POS | Nhân viên tiếp nhận |
 | UC8 | Cấu hình, duyệt và tra cứu chính sách | Quản trị cửa hàng, Nhân viên tiếp nhận |
@@ -141,7 +140,7 @@ Theo mục 1 của `refund-policies.md`. Khách im lặng thì giữ chặn, ghi
 | BR10 | Agent chỉ tạo nháp và lập phiếu nhận trả sau khi người có quyền xác nhận. Agent không kiểm kê, không duyệt, không chi | D17, D36 |
 | BR11 | Chỉ đóng Ticket khi đã xong nghĩa vụ về hàng và tiền, hoặc có xác nhận bàn giao | D33 |
 | BR12 | Không sửa hoặc xóa giao dịch đã chi. Điều chỉnh sau chi là một yêu cầu riêng, liên kết với Ticket gốc | D34 |
-| BR13 | Trưởng ca duyệt hồ sơ có tổng khách nhận dưới ngưỡng của cửa hàng, không có bồi thường hay ngoại lệ. Từ đúng ngưỡng trở lên, có ngoại lệ hoặc có bồi thường dù chỉ 1đ thì Quản lý nghiệp vụ duyệt. Mẫu GocSetUp là 5.000.000đ, TechMart là 2.000.000đ. Khách đạt ngưỡng cảnh báo số lần hoàn cũng chuyển Quản lý nghiệp vụ duyệt, không tự kết luận gian lận. Chỉ đếm lần hoàn của khách đã xác minh, không gộp khách vãng lai | D25a, D25b, D28, C7, nhóm chính sách 14 |
+| BR13 | Quản lý nghiệp vụ duyệt mọi khoản hoàn, không phân cấp theo số tiền. Khách đạt ngưỡng cảnh báo số lần hoàn thì hiện cảnh báo cho Quản lý khi duyệt, không tự kết luận gian lận. Chỉ đếm lần hoàn của khách đã xác minh, không gộp khách vãng lai | Chốt nhóm 30/12/2026, D28, C7, nhóm chính sách 14 |
 | BR14 | Yêu cầu hủy hợp lệ được ghi trước khi bắt đầu chi thì dừng chi. Chi đã bắt đầu thì đối soát trước, không báo khách là đã hủy. Người chi không tự gỡ giữ | D31, D32, C6 |
 | BR15 | Cửa hàng chịu phí trả hàng khi đã xác nhận lỗi cửa hàng, giao sai hoặc sản phẩm lỗi. Hàng không đúng mô tả cũng xét theo điều kiện này. Khi đổi ý hoặc hủy theo nhu cầu cá nhân, khách chịu phí thực phát sinh mà khách đã đồng ý từ trước. Phí giao ban đầu chỉ hoàn một lần, khi trả toàn đơn do lỗi cửa hàng hoặc sản phẩm. GHN làm mất hoặc hỏng hàng thì cửa hàng làm việc với GHN, khách không phải ứng phí | D16, C3 |
 | BR16 | Nhận khiếu nại kể cả sau khi đóng Ticket. Khách im lặng không được coi là đồng ý và không phải lý do đóng Ticket. Khách báo chưa nhận tiền dù đã ghi chi thành công thì kiểm người nhận và chứng từ, giữ nguyên khoản gốc | D34, C8 |
@@ -310,7 +309,7 @@ Ba tính năng xếp **Mở rộng** dù Odoo có sẵn khung giao diện, vì d
 | Kiểm hàng, xác nhận và duyệt | Giữ số lượng, chặn trùng serial | Không hoàn vượt số đã mua; một serial không nằm trong hai Ticket | In Scope | High | Có | Mở rộng | Đọc serial `stock.lot` có sẵn; giữ số lượng do nhóm viết | S2 · Tân: [ITCP-94](https://thanhtanto1208.atlassian.net/browse/ITCP-94), [ITCP-210](https://thanhtanto1208.atlassian.net/browse/ITCP-210) |
 | Kiểm hàng, xác nhận và duyệt | Nhận và kiểm hàng | Ghi số thực nhận và tình trạng, tách khỏi lời khách khai; chưa kiểm thì chưa duyệt | In Scope | High | Có | Mở rộng | Form kiểm hàng trên dòng Ticket | S2 · Phong: [ITCP-95](https://thanhtanto1208.atlassian.net/browse/ITCP-95), [ITCP-160](https://thanhtanto1208.atlassian.net/browse/ITCP-160) |
 | Kiểm hàng, xác nhận và duyệt | Lập phiếu nhận trả trên Odoo | Lập phiếu nhập hàng trả về kho, không lập trùng. Agent lập sau khi người có quyền xác nhận | In Scope | High | Có | Có sẵn | Wizard trả hàng `stock.return.picking` có sẵn; nhóm gọi từ Ticket và công cụ agent. Nhóm nâng từ P1 lên High | S3 · Hậu: [ITCP-194](https://thanhtanto1208.atlassian.net/browse/ITCP-194) |
-| Kiểm hàng, xác nhận và duyệt | Khách xác nhận, nhân viên duyệt | Khách xác nhận phương án trên portal; trưởng ca hoặc quản lý duyệt đúng phiên bản khách đã đồng ý, theo ngưỡng của cửa hàng | In Scope | High | Có | Mở rộng | Approvals là bản Enterprise nên tự làm; trang xác nhận trên `portal` | S2 · Quỳnh: [ITCP-96](https://thanhtanto1208.atlassian.net/browse/ITCP-96), [ITCP-212](https://thanhtanto1208.atlassian.net/browse/ITCP-212) |
+| Kiểm hàng, xác nhận và duyệt | Khách xác nhận, nhân viên duyệt | Khách xác nhận phương án trên portal; quản lý duyệt đúng phiên bản khách đã đồng ý | In Scope | High | Có | Mở rộng | Approvals là bản Enterprise nên tự làm; trang xác nhận trên `portal` | S2 · Quỳnh: [ITCP-96](https://thanhtanto1208.atlassian.net/browse/ITCP-96), [ITCP-212](https://thanhtanto1208.atlassian.net/browse/ITCP-212) |
 | Kiểm hàng, xác nhận và duyệt | Bằng chứng ảnh, video, quét hóa đơn | Khách và nhân viên gửi ảnh, video; đọc mã từ ảnh hóa đơn, lỗi thì nhập tay; dọn file hết hạn | In Scope | Medium | Có | Mở rộng | Lưu file bằng `ir.attachment` có sẵn; OCR hóa đơn của Odoo là bản Enterprise nên tự làm | S2 · Phong: [ITCP-158](https://thanhtanto1208.atlassian.net/browse/ITCP-158)<br>S3 · Phong: [ITCP-162](https://thanhtanto1208.atlassian.net/browse/ITCP-162), [ITCP-105](https://thanhtanto1208.atlassian.net/browse/ITCP-105)<br>S3 · Hậu: [ITCP-185](https://thanhtanto1208.atlassian.net/browse/ITCP-185) |
 | Chi tiền mô phỏng và quyết toán | Chứng từ chi mô phỏng | Lập đúng một chứng từ chi mô phỏng cho đề xuất đã duyệt, phân bổ về khoản đã thu | In Scope | High | Có | Mở rộng | Không ghi thanh toán thật; tự làm `refund.payout`, `refund.payout.line` và `refund.allocation` (phân bổ về khoản đã thu) | S3 · Tân: [ITCP-101](https://thanhtanto1208.atlassian.net/browse/ITCP-101) |
 | Chi tiền mô phỏng và quyết toán | Chống chi trùng và đối soát | Gửi lại không chi lần hai; mất phản hồi thì giữ chờ đối soát | In Scope | High | Có | Mở rộng | Logic của nhóm | S3 · Tân: [ITCP-170](https://thanhtanto1208.atlassian.net/browse/ITCP-170) |
