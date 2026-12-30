@@ -194,7 +194,7 @@ Cửa hàng chỉnh được các giá trị này. Nguồn là [dữ liệu mẫ
 | Khách nhận lại hàng | 7 ngày | 7 ngày |
 | Đóng Ticket sau khi xong hàng và tiền | 1 ngày làm việc | 1 ngày làm việc |
 
-Mười dòng cuối là số đề xuất, đã chốt dùng ngày 30/12/2026 và chưa có trong chính sách. Khi chốt thì thêm bằng phiên bản chính sách mới. Cách tính và hạn theo từng luồng ở [mục 5 của chính sách](../design/refund-policies.md#han).
+Mười dòng cuối là số đề xuất, đã chốt dùng ngày 30/12/2026 và chưa có trong chính sách. Thêm vào bằng phiên bản chính sách mới. Cách tính và hạn theo từng luồng ở [mục 5 của chính sách](../design/refund-policies.md#han).
 
 Bộ TechMart chỉ ghi riêng 10 điều khoản. Thiếu điều khoản nào thì dừng khoản đó để Quản lý nghiệp vụ đối chiếu, không lấy điều khoản của GocSetUp thay.
 
