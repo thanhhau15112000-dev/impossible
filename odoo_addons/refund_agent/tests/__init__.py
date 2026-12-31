@@ -4,3 +4,4 @@ from . import test_return_hold, test_ticket_buttons
 from . import test_return_shipping
 from . import test_serial_check
 from . import test_ticket_views
+from . import test_agent

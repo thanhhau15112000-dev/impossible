@@ -32,7 +32,7 @@ flowchart TD
 ```
 
 - Odoo giữ dữ liệu và kiểm quyền. Python kiểm tra số lượng, phiên bản, chính sách và tiền. Agent chỉ nhận dữ liệu cần thiết đã lọc theo quyền, giải thích kết quả và gọi [công cụ được phép](../integration.md).
-- Giao diện và công cụ dùng chung dịch vụ. Agent không có quyền ghi tùy ý, không truy cập trực tiếp cơ sở dữ liệu hay thông tin xác thực của tích hợp. Gọi công cụ trong addon. Máy chủ MCP riêng nằm ngoài luồng MVP.
+- Giao diện và công cụ dùng chung dịch vụ. Agent không có quyền ghi tùy ý, không truy cập trực tiếp cơ sở dữ liệu hay thông tin xác thực của tích hợp. Công cụ nằm trong addon, có thêm endpoint MCP chỉ đọc cho client ngoài. Máy chủ MCP tách riêng nằm ngoài luồng MVP.
 - Khách tra cứu cơ bản trên giao diện Odoo. Chỉ hiển thị dữ liệu đã che theo D05. Phiên đã xác minh chỉ xem chi tiết đơn thuộc quyền. Nhân viên chịu giới hạn theo công ty, nhóm quyền và bản ghi.
 
 ## Từ tính năng đến mã nguồn

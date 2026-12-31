@@ -59,4 +59,4 @@ Nếu AI timeout, trả sai định dạng, gọi công cụ không hợp lệ, 
 
 ## 7. Lựa chọn thiết kế
 
-Nhóm có hai cách cho agent gọi công cụ. Cách thứ nhất là viết công cụ ngay trong module Odoo, đơn giản và dùng luôn hệ thống phân quyền của Odoo. Cách thứ hai là tách công cụ ra một máy chủ MCP riêng, dễ thay agent khác nhưng phải tự làm thêm phần xác thực. Cho bản MVP, nhóm chọn cách thứ nhất. Cách thứ hai và `Code Mode` để lại cho giai đoạn sau nếu còn thời gian, xem [Công nghệ sử dụng](../research/tech-stack.md).
+Nhóm có hai cách cho agent gọi công cụ. Cách thứ nhất là viết công cụ ngay trong module Odoo, đơn giản và dùng luôn hệ thống phân quyền của Odoo. Cách thứ hai là tách công cụ ra một máy chủ MCP riêng, dễ thay agent khác nhưng phải tự làm thêm phần xác thực. Cho bản MVP, nhóm chọn cách thứ nhất. Addon mở thêm endpoint MCP chỉ đọc `/refund_agent/mcp` dùng chính các công cụ đó và API key của người dùng Odoo, xem [Phần đã triển khai](../integration.md#phần-đã-triển-khai). Cách thứ hai và `Code Mode` để lại cho giai đoạn sau nếu còn thời gian, xem [Công nghệ sử dụng](../research/tech-stack.md).

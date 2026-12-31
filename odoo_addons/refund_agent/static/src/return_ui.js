@@ -5,6 +5,7 @@ import { Component, useState, onWillUpdateProps, xml } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 import { X2ManyField } from "@web/views/fields/x2many/x2many_field";
+import { RefundAgent } from "./agent_panel";
 
 const fields = registry.category("fields");
 const LOG_STAGES = [
@@ -480,6 +481,7 @@ class ConclusionField extends Component {
 fields.add("refund_conclusion", { component: ConclusionField, supportedTypes: ["char"] });
 
 class ReturnProgress extends Component {
+    static components = { RefundAgent };
     get confirmAgain() { return this.props.record.data.review_summary?.confirm; }
     get errors() { return this.props.record.data.review_summary?.errors || 0; }
     get canEditCase() {
@@ -567,6 +569,7 @@ class ReturnProgress extends Component {
                             t-on-click="editCase">Chỉnh sửa thông tin</button>
                     <button type="button" class="btn btn-sm btn-link px-1"
                             t-on-click="() => this.history()">Nhật ký thao tác</button>
+                    <RefundAgent record="props.record"/>
                 </div>
             </div>
             <ol t-if="phase !== undefined">

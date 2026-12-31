@@ -1,0 +1,128 @@
+.o_refund_agent {
+    position: fixed;
+    top: var(--o-navbar-height, 46px);
+    right: 0;
+    bottom: 0;
+    z-index: 1030;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    background: var(--body-bg, #fff);
+    border-left: 1px solid var(--border-color, #dee2e6);
+    animation: ra-fade-in .16s ease-out;
+
+    .ra_head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: .5rem .5rem .5rem 1rem;
+        border-bottom: 1px solid var(--border-color, #dee2e6);
+    }
+
+    .ra_close {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+
+    .ra_thread {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 1rem;
+    }
+
+    .ra_turn + .ra_turn {
+        margin-top: 2rem;
+    }
+
+    .ra_question {
+        width: fit-content;
+        max-width: 90%;
+        margin: 0 0 .75rem auto;
+        padding: .5rem .75rem;
+        border-radius: .5rem;
+        background: rgba(127, 127, 127, .12);
+        white-space: pre-wrap;
+    }
+
+    .ra_answer {
+        white-space: pre-wrap;
+        line-height: 1.7;
+    }
+
+    .ra_sources {
+        margin-top: 1rem;
+
+        summary {
+            padding: .375rem 0;
+            cursor: pointer;
+        }
+
+        pre {
+            margin: 0 0 .5rem;
+            padding: .75rem;
+            white-space: pre-wrap;
+            font: inherit;
+            line-height: 1.6;
+            background: rgba(127, 127, 127, .08);
+        }
+    }
+
+    .ra_foot {
+        padding: .75rem 1rem;
+        border-top: 1px solid var(--border-color, #dee2e6);
+    }
+
+    .ra_suggestions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .375rem;
+        margin-bottom: .5rem;
+    }
+
+    .ra_composer {
+        display: flex;
+        align-items: stretch;
+        gap: .5rem;
+        margin-bottom: .25rem;
+
+        textarea {
+            resize: none;
+        }
+
+        button {
+            min-width: 4.5rem;
+        }
+    }
+}
+
+// Cảnh báo viền đều bốn cạnh thay cho dải màu một cạnh mặc định của Odoo.
+.o_refund_agent .alert,
+.modal .alert.ra_notice {
+    border-width: 1px;
+}
+
+// Nút ở đầu Ticket không được ép hàng bước tiến trình trên màn hình hẹp.
+.rf_progress > ol {
+    clear: both;
+}
+
+@media (min-width: 992px) {
+    .o_refund_agent {
+        width: 25rem;
+    }
+
+    body.o_refund_agent_open .o_action_manager {
+        padding-right: 25rem;
+    }
+}
+
+@keyframes ra-fade-in {
+    from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o_refund_agent {
+        animation: none;
+    }
+}
