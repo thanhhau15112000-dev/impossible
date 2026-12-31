@@ -16,6 +16,11 @@
                        decoration-warning="state in ('waiting_return', 'received', 'inspected', 'waiting_confirm', 'waiting_approval')"
                        decoration-success="state in ('approved', 'paid')"
                        decoration-muted="state in ('closed', 'cancelled')"/>
+                <field name="turn_role" optional="hide"/>
+                <field name="task_exception" widget="badge" optional="show"
+                       invisible="task_exception == 'none'"
+                       decoration-danger="task_exception in ('serial_pending', 'cancel_hold', 'reopened')"
+                       decoration-warning="task_exception in ('shipping_issue', 'mismatch', 'fault_not_reproduced')"/>
                 <field name="turn_hint" optional="show"/>
                 <field name="requested_at" string="Thời điểm yêu cầu"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
@@ -229,7 +234,13 @@
                             </list>
                         </field>
                     </div>
-                    <group string="Chứng từ Odoo" invisible="not return_picking_id and not credit_id and not pos_refund_id">
+                    <group string="Chứng từ Odoo" invisible="not return_picking_id and not credit_id and not pos_refund_id and not inspection_report_count">
+                        <field name="inspection_report_count" invisible="1"/>
+                        <div colspan="2" invisible="not inspection_report_count">
+                            <button name="action_view_inspection_reports" type="object"
+                                    class="btn btn-outline-secondary btn-sm"
+                                    string="Xem biên bản kiểm hàng"/>
+                        </div>
                         <field name="return_picking_id" invisible="not return_picking_id"/>
                         <field name="credit_id" invisible="not credit_id"/>
                         <field name="payment_id" invisible="not payment_id"/>
@@ -253,6 +264,26 @@
                 <!-- D05: tìm theo tên khách chỉ ra Ticket đã xác minh, giống ô Khách và lịch sử -->
                 <field name="partner_id" string="Khách đã xác minh"
                        filter_domain="[('partner_id', 'ilike', self), ('verified_at', '!=', False), ('verified_by_id', '!=', False), ('verification_method', 'not in', (False, ''))]"/>
+                <filter name="task_todo_intake" string="Cần làm · Tiếp nhận"
+                        groups="refund_agent.group_refund_intake"
+                        domain="[('turn_role', '=', 'intake'), ('state', 'not in', ('closed', 'cancelled'))]"/>
+                <filter name="task_todo_inspection" string="Cần làm · Kho"
+                        groups="refund_agent.group_refund_inspection"
+                        domain="[('turn_role', '=', 'inspection'), ('state', 'not in', ('closed', 'cancelled'))]"/>
+                <filter name="task_todo_approval" string="Cần làm · Duyệt"
+                        groups="refund_agent.group_refund_approval"
+                        domain="[('turn_role', '=', 'approval'), ('state', 'not in', ('closed', 'cancelled'))]"/>
+                <filter name="task_todo_manager" string="Cần làm · Quản lý"
+                        groups="refund_agent.group_refund_manager"
+                        domain="['|', ('turn_role', 'in', ('manager', 'approval')), ('task_exception', '!=', 'none'), ('state', 'not in', ('closed', 'cancelled'))]"/>
+                <filter name="task_todo_payout" string="Cần làm · Chi hoàn"
+                        groups="refund_agent.group_refund_payout"
+                        domain="[('turn_role', '=', 'payout'), ('cancel_hold', '=', 'none'), ('refund_approver_id', '!=', uid)]"/>
+                <filter name="task_exception" string="Để sau / Ngoại lệ"
+                        domain="[('task_exception', '!=', 'none'), ('state', 'not in', ('closed', 'cancelled'))]"/>
+                <filter name="task_done_refund" string="Refund đã xong"
+                        domain="[('state', 'in', ('paid', 'closed'))]"/>
+                <separator/>
                 <filter name="open" string="Đang xử lý" domain="[('state', 'not in', ('closed', 'cancelled'))]"/>
                 <filter name="mine" string="Tôi tạo" domain="[('created_by_id', '=', uid)]"/>
                 <separator/>
@@ -269,6 +300,8 @@
                 <filter name="state_cancelled" string="Đã hủy" domain="[('state', '=', 'cancelled')]"/>
                 <filter name="state_reopened" string="Đã mở lại" domain="[('state', '=', 'reopened')]"/>
                 <group>
+                    <filter name="group_turn_role" string="Vai đang giữ việc" context="{'group_by': 'turn_role'}"/>
+                    <filter name="group_exception" string="Ngoại lệ" context="{'group_by': 'task_exception'}"/>
                     <filter name="group_state" string="Trạng thái" context="{'group_by': 'state'}"/>
                     <filter name="group_reason" string="Lý do" context="{'group_by': 'reason_code'}"/>
                     <filter name="group_product" string="Sản phẩm" context="{'group_by': 'product_ids'}"/>

@@ -1179,6 +1179,7 @@ class ReturnFlow(models.TransientModel):
                 *self.inspection_rule_ids.mapped("display_name"),
                 "Đã đối chiếu quà tặng và sê-ri",
             ])))
+            now = fields.Datetime.now()
             line.write({"inspection_rule_ids": [fields.Command.set(self.inspection_rule_ids.ids)],
                         "missing_accessory_count": self.missing_accessory_count,
                         "missing_accessories": self.missing_accessories,
@@ -1187,8 +1188,53 @@ class ReturnFlow(models.TransientModel):
                         "inspection_photo": self.inspection_photo, "inspection_note": self.inspection_note,
                         "disposition": self.disposition, "condition_code": self.condition, "return_seal": self.seal,
                         "box_missing": self.missing_box, "inspected_by_id": self.env.uid,
-                        "inspected_at": fields.Datetime.now(), "inspection_state": "inspected",
+                        "inspected_at": now, "inspection_state": "inspected",
                         "eligible_qty": line.received_qty})
+            # Lưu 1 biên bản kiểm hàng bất biến theo đúng chính sách lúc mua để CSKH & Quản lý đối chiếu.
+            policy = self._inspection_policy()
+            report_model = self.env["refund.inspection.report"].sudo()
+            round_no = report_model.search_count([("line_id", "=", line.id)]) + 1
+            selected_ids = set(self.inspection_rule_ids.ids)
+            checklist = [
+                {"id": r.id, "label": r.display_name, "kind": r.kind, "checked": r.id in selected_ids}
+                for r in self.available_rule_ids
+            ]
+            checked_lines = [
+                item for item in (
+                    self.seal_rule,
+                    f"Thiếu hộp · {self.box_rule}" if self.missing_box else "Đủ hộp",
+                    f"Thiếu {self.missing_accessory_count} loại phụ kiện: {self.missing_accessories}"
+                    if self.missing_accessory_count else "Đủ phụ kiện",
+                    *self.inspection_rule_ids.mapped("display_name"),
+                ) if item
+            ]
+            report_model.create({
+                "name": f"BB-{case.name}-{round_no}",
+                "case_id": case.id,
+                "line_id": line.id,
+                "round_no": round_no,
+                "inspected_by_id": self.env.uid,
+                "inspected_at": now,
+                "policy_id": policy.policy_id if policy and policy.policy_id else False,
+                "policy_label": self.policy_caption or False,
+                "product_name": line.return_product,
+                "requested_qty": line.requested_qty,
+                "received_qty": line.received_qty,
+                "reason_code": line.reason_code,
+                "condition_code": self.condition,
+                "return_seal": self.seal,
+                "disposition": self.disposition,
+                "box_missing": self.missing_box,
+                "missing_accessory_count": self.missing_accessory_count,
+                "missing_accessories": self.missing_accessories or False,
+                "account_logout_status": self.account_logout_status,
+                "activation_status": self.activation_status,
+                "checked_rules_text": "\n".join(checked_lines) or False,
+                "checklist_json": checklist,
+                "inspection_photo": self.inspection_photo,
+                "inspection_note": self.inspection_note or False,
+                "preview_refund_display": self.preview_refund or self.preview_note or False,
+            })
             # Inspection has write access to the line only. Limit elevation to the fixed transition.
             if all(case.line_ids.mapped("inspected_at")):
                 case.sudo()._transition_state(case.state, "inspected", rule_code="D18")

@@ -19,6 +19,7 @@
         "wizard/order_lookup_wizard_views.xml",
         "views/policy.xml",
         "views/ghn_settings_views.xml",
+        "views/inspection_report_views.xml",
         "views/assessment.xml",
         "views/ai_settings_views.xml",
     ],
