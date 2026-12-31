@@ -64,6 +64,15 @@ const GHN_STATUS_LABELS = {
     scrap: "Hàng hủy / thanh lý",
     cancel: "Đã hủy vận đơn",
 };
+const ACTOR_ROLE_LABELS = {
+    intake: "Tiếp nhận",
+    inspection: "Kho",
+    approval: "Người duyệt",
+    manager: "Quản lý",
+    payout: "Kế toán chi",
+    admin: "Quản trị",
+};
+
 const REASON_EVENT_TYPES = new Set([
     "correction",
     "cancel_request",
@@ -150,6 +159,11 @@ class ReturnHistory extends Component {
     }
     isReasonEvent(event) {
         return REASON_EVENT_TYPES.has(event.event_type);
+    }
+    actorLabel(event) {
+        const name = event.actor_id ? event.actor_id[1] : "—";
+        const role = ACTOR_ROLE_LABELS[event.actor_role];
+        return role ? `${name} · ${role}` : name;
     }
     get filteredEvents() {
         const q = this.ui.query.trim().toLowerCase();
@@ -292,7 +306,7 @@ class ReturnHistory extends Component {
                                               t-esc="'v' + item.version"/>
                                     </div>
                                     <div class="rf_log_meta">
-                                        <span class="rf_log_actor" t-esc="item.actor_id ? item.actor_id[1] : '—'"/>
+                                        <span class="rf_log_actor" t-esc="actorLabel(item)"/>
                                         <span t-esc="item.time"/>
                                     </div>
                                 </div>
@@ -342,7 +356,7 @@ class ReturnHistory extends Component {
                                     </div>
                                 </div>
                                 <div class="rf_timeline_meta">
-                                    <span class="rf_log_actor" t-esc="item.actor_id ? item.actor_id[1] : '—'"/>
+                                    <span class="rf_log_actor" t-esc="actorLabel(item)"/>
                                     <span t-esc="item.time"/>
                                     <span class="rf_log_meta_inline"
                                           t-att-title="item.rule_code ? 'Quy tắc ' + item.rule_code : ''"
@@ -639,7 +653,7 @@ class ReturnProgress extends Component {
     async history() {
         const id = this.props.record.resId;
         const events = await this.orm.searchRead("refund.event", [["case_id", "=", id]],
-            ["occurred_at", "actor_id", "event_type", "version", "rule_code",
+            ["occurred_at", "actor_id", "actor_role", "event_type", "version", "rule_code",
              "audit_title", "audit_detail", "audit_changes", "audit_stage", "log_category", "reason"],
             { order: "occurred_at, id" });
         if (id !== this.props.record.resId) return;
@@ -686,7 +700,7 @@ class ReturnProgress extends Component {
                 <strong t-esc="label"/>
                 <span class="text-muted" t-if="props.record.resId" t-esc="position"/>
                 <div class="ms-auto d-flex align-items-center gap-2" t-if="props.record.resId">
-                    <button t-if="canEditCase" type="button" class="btn btn-sm btn-outline-secondary"
+                    <button t-if="canEditCase &amp;&amp; selected === phase" type="button" class="btn btn-sm btn-outline-secondary"
                             t-on-click="editCase">Chỉnh sửa thông tin</button>
                     <button type="button" class="btn btn-sm btn-link px-1"
                             t-on-click="() => this.history()">Nhật ký thao tác</button>

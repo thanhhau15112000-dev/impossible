@@ -44,9 +44,15 @@
 }
 .o_form_sheet {
     .rf_review { display: none; }
+    .rf_review .rf_edit { display: none; }
     &:has(.rf_progress[data-review]) .rf_live { display: none; }
-    @for $step from 0 through 3 {
+    @for $step from 0 through 4 {
         &:has(.rf_progress[data-review="#{$step}"]) .rf_review_#{$step} { display: block; }
+    }
+    &:has(.rf_progress[data-review="0"]) .rf_assess_extra,
+    &:has(.rf_progress[data-review="1"]) .rf_assess_extra,
+    &:has(.rf_progress[data-review="2"]) .rf_assess_extra {
+        display: none;
     }
 }
 

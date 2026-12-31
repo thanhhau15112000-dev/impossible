@@ -16,7 +16,7 @@
                        decoration-warning="state in ('waiting_return', 'received', 'inspected', 'waiting_confirm', 'waiting_approval')"
                        decoration-success="state in ('approved', 'paid')"
                        decoration-muted="state in ('closed', 'cancelled')"/>
-                <field name="turn_role" optional="hide"/>
+                <field name="turn_role" optional="show"/>
                 <field name="task_exception" widget="badge" optional="show"
                        invisible="task_exception == 'none'"
                        decoration-danger="task_exception in ('serial_pending', 'cancel_hold', 'reopened')"
@@ -46,13 +46,18 @@
                     <div class="rf_review rf_review_0 border rounded p-3">
                         <h4>Thông tin tiếp nhận · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
                         <group>
-                            <field name="customer_display"/>
-                            <field name="intake_channel" readonly="1" options="{'no_open': True}"/>
-                            <field name="requested_at" readonly="1" options="{'no_open': True}"/>
-                            <field name="created_by_id" readonly="1" options="{'no_open': True}"/>
-                            <field name="verification_method" readonly="1" options="{'no_open': True}"/>
-                            <field name="verified_by_id" readonly="1" options="{'no_open': True}"/>
-                            <field name="verified_at" readonly="1" options="{'no_open': True}"/>
+                            <group>
+                                <field name="customer_display"/>
+                                <field name="purchase_channel" string="Kênh mua" readonly="1"/>
+                                <field name="intake_channel" string="Kênh tiếp nhận" readonly="1" options="{'no_open': True}"/>
+                                <field name="requested_at" readonly="1" options="{'no_open': True}"/>
+                            </group>
+                            <group>
+                                <field name="created_by_id" readonly="1" options="{'no_open': True}"/>
+                                <field name="verification_method" readonly="1" options="{'no_open': True}"/>
+                                <field name="verified_by_id" readonly="1" options="{'no_open': True}"/>
+                                <field name="verified_at" readonly="1" options="{'no_open': True}"/>
+                            </group>
                         </group>
                         <field name="line_ids" readonly="1" nolabel="1" widget="ticket_products" options="{'stage': 'intake'}">
                             <list create="0" delete="0" edit="0" no_open="1">
@@ -60,17 +65,22 @@
                                 <field name="requested_qty"/>
                                 <field name="reason_code"/>
                                 <field name="customer_note"/>
-                                <field name="edit_info" widget="refund_edit" width="110px"/>
                             </list>
                         </field>
                     </div>
                     <div class="rf_review rf_review_1 border rounded p-3">
                         <h4>Thông tin nhận hàng · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
                         <group>
-                            <field name="return_method" readonly="1" options="{'no_open': True}"/>
-                            <field name="tracking_code" readonly="1" options="{'no_open': True}"/>
-                            <field name="shipping_status" readonly="1" options="{'no_open': True}"/>
-                            <field name="return_picking_id" readonly="1" options="{'no_open': True}"/>
+                            <group>
+                                <field name="return_method" readonly="1" options="{'no_open': True}"/>
+                                <field name="tracking_code" readonly="1" invisible="not tracking_code" options="{'no_open': True}"/>
+                                <field name="shipping_status" readonly="1" invisible="return_method != 'ghn' or not shipping_status" options="{'no_open': True}"/>
+                            </group>
+                            <group>
+                                <field name="shipping_fee_display" readonly="1" invisible="return_method != 'ghn' or not shipping_fee_display"/>
+                                <field name="shipping_payer" readonly="1" invisible="return_method != 'ghn' or not shipping_payer"/>
+                                <field name="return_picking_id" readonly="1" invisible="not return_picking_id" options="{'no_open': True}"/>
+                            </group>
                         </group>
                         <field name="line_ids" readonly="1" nolabel="1" widget="ticket_products" options="{'stage': 'receipt'}">
                             <list create="0" delete="0" edit="0" no_open="1">
@@ -82,10 +92,28 @@
                         </field>
                     </div>
                     <div class="rf_review rf_review_2 border rounded p-3">
-                        <h4>Kết quả kiểm hàng · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <h4 class="mb-0">Kết quả kiểm hàng · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
+                            <button name="action_view_inspection_reports" type="object"
+                                    class="btn btn-sm btn-outline-secondary ms-auto"
+                                    invisible="not latest_report_id"
+                                    string="Xem biên bản kiểm hàng"/>
+                        </div>
                         <group>
-                            <field name="finding" readonly="1" options="{'no_open': True}"/>
+                            <group>
+                                <field name="finding" readonly="1" options="{'no_open': True}"/>
+                                <field name="latest_report_id" readonly="1" invisible="not latest_report_id"/>
+                                <field name="latest_report_policy" readonly="1" invisible="not latest_report_id"/>
+                            </group>
+                            <group invisible="not latest_report_id">
+                                <field name="latest_report_by_id" readonly="1" options="{'no_open': True}"/>
+                                <field name="latest_report_at" readonly="1"/>
+                            </group>
                         </group>
+                        <div class="mb-3" invisible="not latest_report_rules">
+                            <div class="text-muted small mb-1">Mục chính sách đã ghi nhận</div>
+                            <field name="latest_report_rules" readonly="1" nolabel="1" style="white-space: pre-line;"/>
+                        </div>
                         <field name="line_ids" readonly="1" nolabel="1" widget="ticket_products" options="{'stage': 'inspect'}">
                             <list create="0" delete="0" edit="0" no_open="1">
                                 <field name="return_product"/>
@@ -95,15 +123,22 @@
                                 <field name="disposition"/>
                                 <field name="inspection_note"/>
                                 <field name="reserved_serials"/>
-                                <field name="edit_info" widget="refund_edit" width="110px"/>
                             </list>
                         </field>
                     </div>
                     <div class="rf_review rf_review_3 border rounded p-3">
                         <h4>Xác nhận và phê duyệt · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
                         <group>
-                            <field name="current_assessment_id" readonly="1" options="{'no_open': True}"/>
-                            <field name="approved_assessment_id" readonly="1" options="{'no_open': True}"/>
+                            <group>
+                                <field name="assessment_route" readonly="1" invisible="not current_assessment_id"/>
+                                <field name="assessment_money" readonly="1" invisible="not current_assessment_id"/>
+                                <field name="cancel_hold" readonly="1" invisible="cancel_hold == 'none'"/>
+                            </group>
+                            <group>
+                                <field name="refund_approver_id" readonly="1" invisible="not refund_approver_id" options="{'no_open': True}"/>
+                                <field name="current_assessment_id" readonly="1" invisible="not current_assessment_id" options="{'no_open': True}"/>
+                                <field name="approved_assessment_id" readonly="1" invisible="not approved_assessment_id" options="{'no_open': True}"/>
+                            </group>
                         </group>
                         <field name="line_ids" readonly="1" nolabel="1" widget="ticket_products" options="{'stage': 'approval'}">
                             <list create="0" delete="0" edit="0" no_open="1">
@@ -114,6 +149,21 @@
                                 <field name="disposition"/>
                             </list>
                         </field>
+                    </div>
+                    <div class="rf_review rf_review_4 border rounded p-3">
+                        <h4>Hoàn tiền · Đơn <field name="flow_order" class="oe_inline" readonly="1"/></h4>
+                        <group>
+                            <group>
+                                <field name="approved_assessment_id" readonly="1" invisible="not approved_assessment_id" options="{'no_open': True}"/>
+                                <field name="assessment_money" readonly="1" invisible="not current_assessment_id"/>
+                                <field name="refund_approver_id" readonly="1" invisible="not refund_approver_id" options="{'no_open': True}"/>
+                            </group>
+                            <group>
+                                <field name="credit_id" readonly="1" invisible="not credit_id"/>
+                                <field name="payment_id" readonly="1" invisible="not payment_id"/>
+                                <field name="pos_refund_id" readonly="1" invisible="not pos_refund_id"/>
+                            </group>
+                        </group>
                     </div>
                     <div class="rf_live">
                     <div name="current_work" class="border rounded p-3 mb-3">
@@ -327,7 +377,8 @@
         <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="inside">
-                    <group string="Đánh giá và tạm giữ chi" invisible="not current_assessment_id and cancel_hold == 'none'" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
+                <div class="rf_assess_extra">
+                    <group string="Đánh giá và tạm giữ chi" invisible="not current_assessment_id and cancel_hold == 'none'" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout,refund_agent.group_refund_admin,refund_agent.group_refund_report">
                         <field name="current_assessment_id"/>
                         <field name="approved_assessment_id" invisible="not approved_assessment_id"/>
                         <field name="refund_approver_id" invisible="not refund_approver_id"/>
@@ -337,7 +388,7 @@
                     </group>
                 <notebook>
                 <page string="Bồi thường và lịch sử" name="assessment"
-                      groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
+                      groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout,refund_agent.group_refund_admin,refund_agent.group_refund_report">
                     <group>
                         <group string="Bồi thường">
                             <field name="extra_refund" readonly="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id"/>
@@ -350,9 +401,10 @@
                         </group>
                     </group>
                     <field name="assessment_reasons" nolabel="1" style="white-space: pre-line"/>
-                    <button name="action_assessment_history" type="object" string="Lịch sử đánh giá"/>
+                    <button name="action_assessment_history" type="object" string="Lịch sử tính hoàn tiền"/>
                 </page>
                 </notebook>
+                </div>
             </xpath>
         </field>
     </record>

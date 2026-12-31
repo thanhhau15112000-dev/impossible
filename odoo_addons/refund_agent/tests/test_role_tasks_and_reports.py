@@ -100,6 +100,39 @@ class TestRoleTasksAndReports(TransactionCase):
         multi_action = self.env["refund.case"].with_user(self.multi).action_open_role_home()
         self.assertEqual(multi_action["name"], "Việc của tôi")
         self.assertEqual(multi_action["domain"], [("turn_role", "in", ["inspection", "intake"])])
+        self.assertEqual(multi_action["context"].get("search_default_group_turn_role"), 1)
+        self.assertEqual(multi_action["context"].get("rf_view_role"), "all")
+
+        # Chuyển góc nhìn lọc theo vai trò (view-as filter): không đổi quyền thật, chặn vai không hợp lệ.
+        admin_views = self.env["refund.case"].with_user(self.users["admin"]).get_available_role_views()
+        self.assertEqual([v["key"] for v in admin_views], ["intake", "inspection", "approval", "manager", "payout"])
+        insp_view = self.env["refund.case"].with_user(self.users["admin"]).action_open_role_home("inspection")
+        self.assertEqual(insp_view["name"], "Hàng chờ nhận & kiểm")
+        self.assertEqual(insp_view["context"].get("rf_view_role"), "inspection")
+        payout_view = self.env["refund.case"].with_user(self.users["admin"]).action_open_role_home("payout")
+        self.assertIn(("refund_approver_id", "!=", self.users["admin"].id), payout_view["domain"])
+        with self.assertRaises(AccessError):
+            self.env["refund.case"].with_user(self.users["inspection"]).action_open_role_home("payout")
+
+        # Xác nhận chạy trực tiếp ir.actions.server (action_refund_home) không lỗi AccessError
+        # với cả các role không có quyền write trên refund.case (inspection, approval, manager, payout, report).
+        home_action = self.env.ref("refund_agent.action_refund_home")
+        for role in ("intake", "inspection", "approval", "manager", "payout", "admin", "report"):
+            with self.subTest(server_action_role=role):
+                res = home_action.with_user(self.users[role]).run()
+                self.assertIsInstance(res, dict)
+        no_role_user = new_test_user(self.env, "rt_norole", "base.group_user")
+        with self.assertRaises(AccessError):
+            home_action.with_user(no_role_user).run()
+
+        # Admin và Report có quyền đọc (read-only) trên refund.assessment
+        for ro_role in ("admin", "report"):
+            model = self.env["refund.assessment"].with_user(self.users[ro_role])
+            model.check_access("read")
+            with self.assertRaises(AccessError):
+                model.check_access("write")
+            with self.assertRaises(AccessError):
+                model.check_access("create")
 
     def test_turn_role_and_exception_stored_values(self) -> None:
         case = self._new_case()
@@ -155,6 +188,13 @@ class TestRoleTasksAndReports(TransactionCase):
         self.assertEqual(r1.policy_id, self.policy)
         self.assertIn("Trầy xước vỏ", r1.checked_rules_text or "")
         self.assertEqual(r1.inspected_by_id, self.users["inspection"])
+        self.assertEqual(case.latest_report_id, r1)
+        # Sau khi đã có biên bản bất biến, kho không sửa trực tiếp kết quả kiểm qua edit_info
+        line_as_insp = case.line_id.with_user(self.users["inspection"])
+        insp_info = line_as_insp.edit_info or {}
+        self.assertNotIn("condition_code", insp_info)
+        self.assertNotIn("inspection_note", insp_info)
+        self.assertNotIn("inspection_photo", insp_info)
 
         # Re-inspect -> round 2 report created, round 1 preserved
         case.line_id.sudo().write({"inspected_at": False, "inspection_state": "not_inspected"})
@@ -191,6 +231,23 @@ class TestRoleTasksAndReports(TransactionCase):
         self.assertFalse(self.env["refund.inspection.report"].with_user(other_user).search([("id", "=", r1.id)]))
         with self.assertRaises(AccessError):
             r1.with_user(other_user).check_access("read")
+
+        # actor_role ghi nhận vai trò phía server, bỏ qua giá trị giả mạo từ client.
+        ev_spoof = self.env["refund.event"].sudo().create({
+            "case_id": case.id,
+            "version": case.version,
+            "event_type": "inspection_policy",
+            "actor_id": self.multi.id,
+            "actor_role": "payout",
+        })
+        self.assertEqual(ev_spoof.actor_role, "inspection")
+        ev_single = self.env["refund.event"].sudo().create({
+            "case_id": case.id,
+            "version": case.version,
+            "event_type": "data_updated",
+            "actor_id": self.users["inspection"].id,
+        })
+        self.assertEqual(ev_single.actor_role, "inspection")
 
         # Open action button works for intake
         act = case.with_user(self.users["intake"]).action_view_inspection_reports()

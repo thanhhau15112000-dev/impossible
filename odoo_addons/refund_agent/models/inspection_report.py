@@ -96,11 +96,27 @@ class RefundCaseInspectionReports(models.Model):
         "refund.inspection.report", "case_id", string="Biên bản kiểm hàng", readonly=True,
     )
     inspection_report_count = fields.Integer(compute="_compute_inspection_report_count")
+    latest_report_id = fields.Many2one(
+        "refund.inspection.report", string="Biên bản gần nhất", compute="_compute_inspection_report_count",
+    )
+    latest_report_policy = fields.Char(string="Chính sách lúc kiểm", compute="_compute_inspection_report_count")
+    latest_report_rules = fields.Text(string="Mục chính sách đã ghi nhận", compute="_compute_inspection_report_count")
+    latest_report_by_id = fields.Many2one(
+        "res.users", string="Người kiểm", compute="_compute_inspection_report_count",
+    )
+    latest_report_at = fields.Datetime(string="Thời điểm kiểm", compute="_compute_inspection_report_count")
 
     @api.depends("inspection_report_ids")
     def _compute_inspection_report_count(self) -> None:
         for case in self:
-            case.inspection_report_count = len(case.inspection_report_ids)
+            reports = case.inspection_report_ids.sorted(lambda r: (r.round_no, r.id), reverse=True)
+            latest = reports[:1]
+            case.inspection_report_count = len(reports)
+            case.latest_report_id = latest
+            case.latest_report_policy = latest.policy_label if latest else False
+            case.latest_report_rules = latest.checked_rules_text if latest else False
+            case.latest_report_by_id = latest.inspected_by_id if latest else False
+            case.latest_report_at = latest.inspected_at if latest else False
 
     def action_view_inspection_reports(self) -> dict:
         self.ensure_one()

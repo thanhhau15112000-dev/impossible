@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="refund_agent.RefundCaseListView" t-inherit="web.ListView" t-inherit-mode="primary">
+        <xpath expr="//t[@t-set-slot='control-panel-always-buttons']" position="inside">
+            <div class="rf_stage_dropdown ms-1" t-if="roleState.views.length > 1">
+                <button type="button" class="btn btn-sm btn-outline-secondary rf_stage_btn"
+                        t-att-aria-expanded="roleState.open ? 'true' : 'false'"
+                        t-on-click="toggleRoleMenu">
+                    <span t-esc="currentRoleLabel"/>
+                    <i class="fa fa-angle-down ms-1" aria-hidden="true"/>
+                </button>
+                <div class="rf_stage_menu" t-if="roleState.open" role="menu">
+                    <button type="button" role="menuitem"
+                            t-att-class="'rf_stage_option' + (roleState.active === 'all' ? ' is_selected' : '')"
+                            t-on-click="() => this.switchRoleView('all')">
+                        <span>Tất cả vai trò của tôi</span>
+                    </button>
+                    <button type="button" role="menuitem"
+                            t-foreach="roleState.views" t-as="rv" t-key="rv.key"
+                            t-att-class="'rf_stage_option' + (roleState.active === rv.key ? ' is_selected' : '')"
+                            t-on-click="() => this.switchRoleView(rv.key)">
+                        <span t-esc="rv.label"/>
+                    </button>
+                </div>
+            </div>
+        </xpath>
+    </t>
+</templates>

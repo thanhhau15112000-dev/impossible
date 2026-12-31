@@ -186,8 +186,12 @@ class ReturnLine(models.Model):
                                    if available_quantity(x) or key == str(source.id)]
                         if len(options) > 1:
                             info["product"] = {"value": str(source.id), "label": "Sản phẩm cùng đơn", "options": options}
+                has_report = bool(
+                    line.id and self.env["refund.inspection.report"].sudo().search_count([("line_id", "=", line.id)])
+                )
                 if (self.env.user.has_group("refund_agent.group_refund_inspection")
-                        and line.inspected_at and line.inspection_state == "inspected"):
+                        and line.inspected_at and line.inspection_state == "inspected"
+                        and not has_report):
                     keys.extend(["condition_code", "return_seal", "disposition", "box_missing",
                                  "missing_accessory_count", "missing_accessories", "inspection_note"])
                     category = _inspection_category_for_line(line)
@@ -212,7 +216,8 @@ class ReturnLine(models.Model):
                         "type": field.type,
                     }
                 if (self.env.user.has_group("refund_agent.group_refund_inspection")
-                        and line.inspected_at and line.inspection_state == "inspected"):
+                        and line.inspected_at and line.inspection_state == "inspected"
+                        and not has_report):
                     info["inspection_photo"] = {
                         "value": "",
                         "label": "Ảnh kiểm hàng",
