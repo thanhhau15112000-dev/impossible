@@ -1,0 +1,54 @@
+.rf_actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; }
+.rf_policy {
+    max-width: 46rem;
+    h2 { font-size: 1.25rem; margin: 28px 0 8px; }
+    li { margin-bottom: 8px; }
+    .rf_sub { opacity: .8; margin-bottom: 4px; }
+}
+.rf_order { scroll-margin-top: 90px; }
+.rf_filled { font-weight: 600; }
+
+.rf_launch {
+    position: fixed; z-index: 1040; right: 16px; bottom: 16px; border-radius: 999px; padding: 10px 18px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .28);
+}
+.rf_is_open .rf_launch, .editor_enable .rf_bot, .modal-open .rf_launch { display: none; }
+
+.rf_bot_panel {
+    position: fixed; z-index: 1045; inset: 0; display: flex; flex-direction: column;
+    background: var(--bs-body-bg); color: var(--bs-body-color); text-align: left;
+
+    &[hidden] { display: none; }
+    header, footer { flex: none; padding: 12px 16px; border: 0 solid var(--bs-border-color); }
+    header {
+        display: flex; justify-content: space-between; align-items: center; border-bottom-width: 1px;
+        .rf_close { color: inherit; }
+    }
+    footer { border-top-width: 1px; .rf_chips { margin-bottom: 8px; } textarea { resize: none; } }
+    .rf_ask { display: flex; gap: 8px; align-items: stretch; margin-bottom: 4px; }
+    .rf_privacy { display: block; opacity: .7; line-height: 1.35; }
+    .rf_snippet { padding: 8px 10px; border-radius: 8px; background: var(--bs-secondary-bg); font-size: .9rem; }
+
+    .rf_bot_log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; overflow-wrap: anywhere; }
+    .rf_reply { margin-bottom: 20px; ul { padding-left: 1.2rem; } li { margin-bottom: 6px; } }
+    .rf_me {
+        width: fit-content; max-width: 85%; margin: 0 0 12px auto; padding: 6px 12px;
+        border-radius: 12px; background: var(--bs-secondary-bg);
+    }
+    .rf_chips {
+        display: flex; flex-wrap: wrap; gap: 6px;
+        button {
+            border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 6px 10px;
+            background: var(--bs-body-bg); color: inherit; font-size: .9rem; text-align: left;
+            &:hover { background: var(--bs-secondary-bg); }
+        }
+    }
+    .rf_fill label { display: block; margin-bottom: 8px; &[hidden] { display: none; } }
+}
+@media (min-width: 992px) {
+    .rf_bot_panel {
+        inset: auto 16px 16px auto; width: 23rem; height: 36rem; max-height: calc(100vh - 32px);
+        border: 1px solid var(--bs-border-color); border-radius: 12px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, .16);
+    }
+}

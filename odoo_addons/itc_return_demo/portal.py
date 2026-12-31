@@ -217,9 +217,10 @@ class CustomerReturns(http.Controller):
 
     @http.route("/my/returns", type="http", auth="user", website=True, methods=["GET"])
     def returns(self, **kw):
-        return self._render_returns(sent=kw.get("sent", ""))
+        return self._render_returns(sent=kw.get("sent", ""), open_order=kw.get("order", ""))
 
-    def _render_returns(self, error: str | None = None, open_order: str = "", sent: str = ""):
+    def _returns_data(self):
+        """Yêu cầu và đơn còn trả được của khách đang đăng nhập."""
         partner = self._owner()
         domain = [("company_id", "=", request.env.company.id), ("partner_id", "=", partner.id)]
         cases = request.env["refund.case"].sudo().search(domain, order="id desc")
@@ -241,6 +242,12 @@ class CustomerReturns(http.Controller):
                 if lines:
                     items.append((channel, order, lines))
         cases = cases.filtered(lambda c: c._otp_order().partner_id == partner)
+        return cases, items, blocked
+
+    def _render_returns(self, error: str | None = None, open_order: str = "", sent: str = ""):
+        cases, items, blocked = self._returns_data()
+        if open_order and not error and open_order not in {f"{channel}-{order.id}" for channel, order, _ in items}:
+            error = "Đơn bạn vừa chọn không còn sản phẩm nào trả được."
         return request.render("itc_return_demo.my_returns", {
             "items": items, "blocked": blocked, "cards": [self._card(c) for c in cases],
             "error": error, "open_order": open_order,

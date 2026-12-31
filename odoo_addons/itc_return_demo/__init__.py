@@ -1,1 +1,1 @@
-from . import settlement, portal
+from . import settlement, portal, assistant, chat
