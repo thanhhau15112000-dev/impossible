@@ -252,7 +252,7 @@ class ReturnLine(models.Model):
         self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [case.id])
         case.invalidate_recordset()
         self.invalidate_recordset()
-        allowed = self.edit_info
+        allowed = self.edit_info or {}
         if (revision != case.version or not isinstance(changes, dict) or not changes
                 or not isinstance(original, dict) or not changes.keys() <= allowed.keys()
                 or any(k != "inspection_photo" and original.get(k) != allowed[k]["value"] for k in changes)):

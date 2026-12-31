@@ -129,10 +129,12 @@ class TestReturnFixes(TransactionCase):
         wizard.action_apply()
         self.assertEqual(case.state, "inspected")
 
-        info = case.line_id.with_user(inspector).edit_info
-        self.assertIn("activation_status", info)
-        self.assertNotIn("account_logout_status", info)
-        with self.assertRaisesRegex(UserError, "kích hoạt"), self.env.cr.savepoint():
+        # Sau khi đã tạo biên bản kiểm hàng bất biến, nhân viên kho không sửa trực tiếp được.
+        self.assertTrue(
+            self.env["refund.inspection.report"].sudo().search_count([("line_id", "=", case.line_id.id)])
+        )
+        self.assertFalse(case.line_id.with_user(inspector).edit_info)
+        with self.assertRaisesRegex(UserError, "đã khóa"), self.env.cr.savepoint():
             case.line_id.with_user(inspector).apply_correction(
                 case.version, {"activation_status": "activated"},
                 {"activation_status": "unknown"}, "Kiểm tra lại key",
@@ -183,14 +185,14 @@ class TestReturnFixes(TransactionCase):
         self.assertEqual(case.state, "inspected")
         self.assertEqual(case.line_id.inspected_by_id, inspector)
         self.assertEqual(case.line_id.missing_accessory_count, 1)
-        info = case.line_id.with_user(inspector).edit_info
-        self.assertIn("return_seal", info)
-        self.assertNotIn("account_logout_status", info)
-        self.assertNotIn("activation_status", info)
+        self.assertTrue(
+            self.env["refund.inspection.report"].sudo().search_count([("line_id", "=", case.line_id.id)])
+        )
+        self.assertFalse(case.line_id.with_user(inspector).edit_info)
         self.assertFalse(order.with_user(inspector).has_access("read"))
 
-    def test_simulated_verification_is_recorded_as_simulation(self):
-        _case, order, inspector = self._case_waiting_receipt()
+    def test_simulated_verification_is_removed(self):
+        _case, order, _inspector = self._case_waiting_receipt()
         order = order.copy()
         order.action_confirm()
         order.picking_ids.move_ids.write({"quantity": 1, "picked": True})
@@ -198,14 +200,7 @@ class TestReturnFixes(TransactionCase):
         draft = self.env["refund.case"].create({"line_vals": {
             "sale_line_id": order.order_line.id, "requested_qty": 1, "reason_code": "damaged",
         }})
-        with self.assertRaises(AccessError):
-            draft.with_user(inspector).action_simulate_verification()
-        intake = self._user("intake_sim_test", "refund_agent.group_refund_intake",
-                            "sales_team.group_sale_salesman_all_leads")
-        draft.with_user(intake).action_simulate_verification()
-        self.assertEqual((draft.state, draft.verification_method), ("verified", "Giả lập (demo)"))
-        with self.assertRaises(UserError):
-            draft.with_user(intake).action_simulate_verification()
+        self.assertFalse(hasattr(draft, "action_simulate_verification"))
 
     def test_receipt_validated_before_can_still_be_recorded(self):
         # Phiếu đã nhập thẳng ở bản cũ: Ticket nói rõ và vẫn ghi nhận được.

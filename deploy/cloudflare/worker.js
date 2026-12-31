@@ -26,16 +26,29 @@ export default {
     headers.set("X-Forwarded-Host", url.host);
     headers.set("X-Forwarded-Proto", "https");
     headers.set("X-Forwarded-For", request.headers.get("CF-Connecting-IP") ?? "");
+    headers.delete("transfer-encoding");
+
+    // Buffer non-GET/HEAD body để gửi kèm Content-Length cố định qua VPC tunnel.
+    const hasBody = request.method !== "GET" && request.method !== "HEAD";
+    const body = hasBody ? await request.arrayBuffer() : undefined;
+    if (hasBody) {
+      headers.set("Content-Length", String(body.byteLength));
+    }
 
     // Ghép chuỗi để đường dẫn bắt đầu bằng "//" không đổi được máy đích.
     const target = `http://impossible-odoo:8069${url.pathname}${url.search}`;
-    return env.ODOO.fetch(
-      new Request(target, {
-        method: request.method,
-        headers,
-        body: request.body,
-        redirect: "manual",
-      }),
-    );
+    try {
+      return await env.ODOO.fetch(
+        new Request(target, {
+          method: request.method,
+          headers,
+          body,
+          redirect: "manual",
+        }),
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return new Response(`Bad Gateway: ${msg}`, { status: 502 });
+    }
   },
 };
