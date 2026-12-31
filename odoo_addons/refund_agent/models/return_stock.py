@@ -175,6 +175,7 @@ class ReturnReceipt(models.Model):
     refund_next_step = fields.Char(compute="_refund_guide")
     refund_ship_mode = fields.Char(compute="_refund_guide")
     refund_ship_status = fields.Char(compute="_refund_guide")
+    refund_ship_ghn_status = fields.Char(compute="_refund_guide")
 
     def _action_done(self):
         # Nhận thẳng trên phiếu sẽ bỏ qua đối chiếu sê-ri và làm Ticket lệch với kho.
@@ -192,7 +193,7 @@ class ReturnReceipt(models.Model):
             case = cases.has_access("read") and cases.search([("return_picking_id", "=", picking.id)], limit=1)
             picking.refund_case_id = case or False
             picking.refund_guide = picking.refund_next_step = False
-            picking.refund_ship_mode = picking.refund_ship_status = False
+            picking.refund_ship_mode = picking.refund_ship_status = picking.refund_ship_ghn_status = False
             if not case:
                 continue
             # Chỉ lấy tên bước; quyền xem Ticket đã kiểm ở trên.
@@ -200,6 +201,7 @@ class ReturnReceipt(models.Model):
             if step == "shipping":
                 picking.refund_ship_mode = case.sudo().shipping_mode
                 picking.refund_ship_status = case.sudo().shipping_status
+                picking.refund_ship_ghn_status = case.sudo().shipping_ghn_label
             picking.refund_guide = picking._refund_guide_html(case, step)
 
     def _refund_guide_html(self, case, step):
@@ -242,6 +244,10 @@ class ReturnReceipt(models.Model):
     def action_sync_refund_shipping(self):
         self.ensure_one()
         return self.refund_case_id.action_shipping_sync()
+
+    def action_cancel_refund_shipping(self):
+        self.ensure_one()
+        return self.refund_case_id.action_shipping_cancel()
 
     def action_open_refund_case(self):
         self.ensure_one()

@@ -1,0 +1,123 @@
+<odoo>
+    <record id="view_ghn_settings_form" model="ir.ui.view">
+        <field name="name">refund.ghn.settings.form</field>
+        <field name="model">refund.ghn.settings</field>
+        <field name="arch" type="xml">
+            <form string="Cấu hình vận chuyển GHN" create="0" delete="0">
+                <header>
+                    <button name="action_check_ghn" type="object" string="Kiểm tra với GHN"
+                            class="btn-secondary" groups="refund_agent.group_refund_admin"
+                            invisible="not has_token or not configured_shop_id"/>
+                    <button name="action_save" type="object" string="Lưu cấu hình"
+                            class="btn-primary" groups="refund_agent.group_refund_admin"/>
+                </header>
+                <sheet>
+                    <field name="has_token" invisible="1"/>
+                    <field name="configured_shop_id" invisible="1"/>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <h2 class="mb-0">Vận chuyển GHN &amp; Địa chỉ kho nhận</h2>
+                        <span class="badge rounded-pill text-bg-info ms-2" invisible="mode != 'sandbox'">GHN Staging</span>
+                        <field name="company_id" readonly="1" class="ms-auto text-muted oe_inline mb-0" options="{'no_open': True}"/>
+                    </div>
+                    <div class="alert alert-info border border-info mb-3" role="status" invisible="mode != 'sandbox'">
+                        Ở chế độ <strong>GHN Sandbox</strong>, khi bấm <strong>Lưu cấu hình</strong> hệ thống sẽ dùng khóa đã lưu trên máy chủ để xác thực <strong>Địa chỉ kho nhận</strong> với GHN trước khi ghi thay đổi.
+                    </div>
+                    <div class="alert alert-secondary border mb-3" role="status" invisible="mode != 'mock'">
+                        Ở chế độ <strong>Mô phỏng</strong>, hệ thống không đặt tài xế thật và kiểm tra định dạng địa chỉ cục bộ. Khóa kết nối GHN được giữ kín trên máy chủ.
+                    </div>
+                    <div class="alert alert-success border border-success mb-3" role="status" invisible="not last_check_note">
+                        <field name="last_check_note" nolabel="1" readonly="1"/>
+                    </div>
+                    <div class="rp_policy rp_ghn_settings">
+                        <div class="rp_heading">
+                            <span>01</span>
+                            <h4>Chế độ vận chuyển &amp; Kết nối</h4>
+                            <small>Chỉ dùng môi trường staging, khóa API không trả về trình duyệt</small>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="mode" string="Môi trường"/></div>
+                            <div class="rp_value"><field name="mode" required="1"/></div>
+                            <div class="rp_hint">Chọn Mô phỏng khi demo cục bộ hoặc GHN Sandbox khi gọi API staging.</div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="payment_type_id" string="Bên trả phí dự phòng"/></div>
+                            <div class="rp_value"><field name="payment_type_id" required="1"/></div>
+                            <div class="rp_hint">Khi tạo đơn sẽ tự chọn theo lý do trả hàng (C3/BR15): đổi ý → Khách trả; lỗi/giao sai/hỗn hợp → Cửa hàng trả. Giá trị này chỉ dùng khi kiểm tra kết nối.</div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="connection_status" string="Khóa kết nối GHN"/></div>
+                            <div class="rp_value">
+                                <field name="connection_status" readonly="1" class="fw-semibold"/>
+                            </div>
+                            <div class="rp_hint">Quản trị hệ thống cấu hình khóa trên máy chủ; token không hiển thị lại trên màn hình này.</div>
+                        </div>
+                        <div class="rp_row" groups="base.group_system">
+                            <div><label for="update_credentials" string="Đổi khóa API"/></div>
+                            <div class="rp_value">
+                                <field name="update_credentials" class="oe_inline mb-0 w-auto"/>
+                                <span class="text-muted small">Chỉ nhập khi cần thay ShopId / Token</span>
+                            </div>
+                            <div class="rp_hint">Mục này chỉ hiển thị cho Quản trị hệ thống (base.group_system).</div>
+                        </div>
+                        <div class="rp_row" groups="base.group_system" invisible="not update_credentials">
+                            <div><label for="new_shop_id" string="ShopId mới"/></div>
+                            <div class="rp_value"><field name="new_shop_id" placeholder="Để trống để giữ nguyên"/></div>
+                            <div class="rp_hint">Số ID cửa hàng trên GHN Developer Portal (staging).</div>
+                        </div>
+                        <div class="rp_row" groups="base.group_system" invisible="not update_credentials">
+                            <div><label for="new_token" string="GHN Token mới"/></div>
+                            <div class="rp_value"><field name="new_token" password="True" placeholder="Chỉ ghi — để trống để giữ nguyên"/></div>
+                            <div class="rp_hint">Lưu xong sẽ xóa ngay khỏi form, không trả ngược về trình duyệt.</div>
+                        </div>
+                        <div class="rp_heading">
+                            <span>02</span>
+                            <h4>Địa chỉ kho nhận</h4>
+                            <small>Điểm đích GHN giao hàng trả về</small>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="to_name" string="Người nhận tại kho"/></div>
+                            <div class="rp_value"><field name="to_name" placeholder="Ví dụ: Kho Góc Setup" required="1"/></div>
+                            <div class="rp_hint">Tên người hoặc bộ phận kho ký nhận kiện hoàn.</div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="to_phone" string="Điện thoại kho nhận"/></div>
+                            <div class="rp_value"><field name="to_phone" placeholder="09xxxxxxxx" required="1"/></div>
+                            <div class="rp_hint">Định dạng Việt Nam: bắt đầu bằng 0 hoặc +84 (đủ 10 số).</div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="to_province_id" string="Tỉnh / Thành phố"/></div>
+                            <div class="rp_value">
+                                <field name="to_province_id" options="{'no_open': True, 'no_create': True}" placeholder="Chọn tỉnh / thành phố..." required="1"/>
+                                <field name="to_province_name" invisible="1" force_save="1"/>
+                            </div>
+                            <div class="rp_hint">Chọn theo mô hình 34 tỉnh/thành phố 2025 để lọc danh sách phường/xã.</div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="to_ward_name" string="Phường / Xã / Đặc khu"/></div>
+                            <div class="rp_value">
+                                <field name="has_vn_wards" invisible="1"/>
+                                <field name="to_ward_name" widget="refund_vn_ward" options="{'province_field': 'to_province_id'}" placeholder="Chọn phường / xã / đặc khu..." required="1"/>
+                            </div>
+                            <div class="rp_hint">Dùng tên phường/xã mới sau sáp nhập 2025 (GHN từ chối tên phường cũ).</div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="to_address" string="Số nhà, đường"/></div>
+                            <div class="rp_value"><field name="to_address" placeholder="Số nhà, tên đường, khu kho..." required="1"/></div>
+                            <div class="rp_hint">Địa chỉ chi tiết để tài xế GHN tìm đúng cửa kho.</div>
+                        </div>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ghn_settings" model="ir.actions.act_window">
+        <field name="name">Vận chuyển GHN</field>
+        <field name="res_model">refund.ghn.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+    </record>
+
+    <menuitem id="menu_ghn_settings" parent="menu_refund_config" name="Vận chuyển GHN"
+              groups="group_refund_admin" action="action_ghn_settings" sequence="20"/>
+</odoo>

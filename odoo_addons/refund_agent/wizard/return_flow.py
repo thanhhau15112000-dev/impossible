@@ -42,6 +42,7 @@ STEPS = {
     "receive": ("Nhận hàng trả", "inspection"),
     "inspect": ("Ghi nhận kết quả kiểm hàng", "inspection"),
     "calculate": ("Tính tiền hoàn", "intake"),
+    "cancel_shipping": ("Hủy vận đơn GHN", "intake"),
     "cancel": ("Hủy yêu cầu", "intake"),
 }
 
@@ -792,16 +793,21 @@ class ReturnCase(models.Model):
             partner = source.order_id.partner_id
             address = source.order_id.partner_shipping_id if self.line_id.sale_line_id else partner
             products = self.line_ids.sale_line_id.product_id or self.line_ids.pos_line_id.product_id
+            state = address.state_id if (address.state_id and address.state_id.country_id.code == "VN") else self.env["res.country.state"]
+            if "vn_ward_id" in address._fields and address.vn_ward_id:
+                pickup_ward = address.vn_ward_id.name
+            elif "vn_ward_id" in address._fields:
+                city = (address.city or "").strip()
+                pickup_ward = city if city and city.lower() != (state.name or "").strip().lower() else False
+            else:
+                pickup_ward = address.street2 or False
             defaults = {
                 "default_pickup_name": address.name or partner.name,
                 "default_pickup_phone": address.phone or partner.phone,
                 "default_pickup_address": address.street,
-                "default_pickup_ward": (
-                    address.vn_ward_id.name
-                    if "vn_ward_id" in address._fields and address.vn_ward_id
-                    else (address.city if "vn_ward_id" in address._fields else address.street2)
-                ),
-                "default_pickup_province": address.state_id.name or address.city,
+                "default_pickup_province_id": state.id or False,
+                "default_pickup_ward": pickup_ward,
+                "default_pickup_province": state.name or address.city,
                 "default_grams": round(sum((x.sale_line_id or x.pos_line_id).product_id.weight * x.requested_qty for x in self.line_ids) * 1000),
                 "default_length": max(products.mapped("return_length")),
                 "default_width": max(products.mapped("return_width")),
@@ -1115,10 +1121,12 @@ class ReturnFlow(models.TransientModel):
         case.invalidate_recordset()
         if (case.company_id != self.env.company or case.cancel_hold != "none"
                 or case.version != self.revision or not case.line_ids
-                or (self.step != "cancel" and case._next_step() != self.step)):
+                or (self.step not in ("cancel", "cancel_shipping") and case._next_step() != self.step)):
             raise UserError("Hồ sơ đã thay đổi hoặc đang chờ hủy. Hãy tải lại Ticket.")
         if self.step == "cancel":
             return self._cancel(case)
+        if self.step == "cancel_shipping":
+            return self._cancel_shipping(case)
         if self.step == "serial":
             return self._decide_serial(case)
         line = self.inspection_line
@@ -1274,11 +1282,28 @@ class ReturnFlow(models.TransientModel):
             raise UserError("Chọn đúng số sê-ri còn được trả từ phiếu xuất.")
         line.sudo().write({"reserved_serials": "\n".join(selected.mapped("name"))})
 
+    def _compose_reason(self, quick_field: str, note: str | bool) -> str:
+        text = (note or "").strip()
+        quick = self[quick_field]
+        if not quick or quick == "other":
+            return text
+        label = dict(self._fields[quick_field].selection).get(quick, "")
+        return f"{label} · {text}" if text else label
+
+    def _cancel_shipping(self, case):
+        case.check_access("write")
+        if case._next_step() != "shipping" or case.shipping_status not in ("ready", "failed"):
+            raise UserError("Chỉ được hủy vận đơn khi đang chờ lấy hàng hoặc lấy thất bại.")
+        reason = self._compose_reason("cancel_shipping_reason", self.decision_note)
+        if not reason:
+            raise UserError("Cần ghi lý do hủy vận đơn.")
+        return case._shipping_update("cancel", reason=reason)
+
     def _cancel(self, case):
         case.check_access("write")
         if not case.can_cancel:
             raise UserError("Cửa hàng đã nhận hàng hoặc vận đơn còn hiệu lực. Không thể hủy yêu cầu.")
-        reason = (self.decision_note or "").strip()
+        reason = self._compose_reason("cancel_ticket_reason", self.decision_note)
         if not reason:
             raise UserError("Cần ghi lý do hủy.")
         # Trạng thái đã hủy không còn giữ số lượng; phiếu nhập trả chưa nhận bị hủy theo.
