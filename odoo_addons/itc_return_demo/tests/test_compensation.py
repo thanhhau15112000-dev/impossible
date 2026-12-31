@@ -94,7 +94,17 @@ class TestCompensation(TransactionCase):
             card = portal.CustomerReturns()._card(case)
         self.assertEqual(card["amount"], display)
         self.assertEqual(bool(card.get("breakdown")), bool(case.extra_refund))
-        case._confirm_customer(case.current_assessment_id.id)
+        # ITCP-247: sudo on the portal retains the customer UID, unlike the test admin.
+        customer = case.partner_id.user_ids.filtered("share")[:1] or new_test_user(
+            self.env, login=f"voucher_customer_{case.partner_id.id}", groups="base.group_portal",
+            partner_id=case.partner_id.id,
+        )
+        request = SimpleNamespace(env=case.with_user(customer).env, redirect=lambda url: url)
+        with patch.object(portal, "request", request):
+            result = portal.CustomerReturns().confirm(case.id, case.current_assessment_id.id)
+        self.assertEqual(result.get_data(as_text=True), "/my/returns")
+        self.assertEqual(case.state, "waiting_approval")
+        self.assertEqual(case.demo_confirmed_id.evidence["settlement"]["total"], total)
         case.with_user(self.manager).action_demo_approve()
 
     def _pay(self, case, goods, extra):
@@ -302,6 +312,22 @@ class TestCompensation(TransactionCase):
         case._transition_state("received", "inspected")
         self._approve(case)
         self._pay(case, 1600000, 0)
+
+    def test_portal_voucher_owner_and_stale_balance(self):
+        order = self._sales_voucher()
+        case = self._ticket("SO091", "GS-09", 0, approve=False)
+        case.with_user(self.staff).action_flow()
+        row = case.current_assessment_id
+        other = new_test_user(self.env, login="other_voucher_customer", groups="base.group_portal")
+        with self.assertRaisesRegex(UserError, "xác minh"):
+            case.with_user(other).sudo()._confirm_customer(row.id)
+        owner = case.partner_id.user_ids.filtered("share")[:1] or new_test_user(
+            self.env, login="owner_voucher_customer", groups="base.group_portal", partner_id=case.partner_id.id)
+        order.refund_vouchers = {}
+        with self.assertRaisesRegex(UserError, "voucher"):
+            case.with_user(owner).sudo()._confirm_customer(row.id)
+        self.assertEqual(case.state, "waiting_confirm")
+        self.assertFalse(case.demo_confirmed_id)
 
     def test_voucher_stale_approval(self):
         order = self._sales_voucher()
