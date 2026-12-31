@@ -173,7 +173,7 @@
                         <div invisible="flow_step != 'resolve'" class="d-flex flex-wrap gap-2" groups="refund_agent.group_refund_intake">
                             <button name="action_flow" type="object" context="{'resolution': 'accept'}" string="Xác nhận theo kết quả kho" invisible="rule_review" class="btn-primary"/>
                             <button name="action_flow" type="object" context="{'resolution': 'recheck'}" string="Yêu cầu kiểm tra lại" class="btn-secondary"/>
-                            <button name="action_flow" type="object" context="{'resolution': 'reject'}" string="Từ chối yêu cầu" class="btn-outline-danger" groups="refund_agent.group_refund_approval"/>
+                            <button name="action_flow" type="object" context="{'resolution': 'reject'}" string="Từ chối yêu cầu" class="btn-outline-danger" groups="refund_agent.group_refund_manager"/>
                         </div>
                         <div invisible="flow_step != 'serial'" class="d-flex flex-wrap gap-2" groups="refund_agent.group_refund_manager">
                             <field name="serial_mismatched" invisible="1"/>
@@ -275,7 +275,7 @@
         <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="inside">
-                    <group string="Đánh giá và tạm giữ chi" invisible="not current_assessment_id and cancel_hold == 'none'" groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
+                    <group string="Đánh giá và tạm giữ chi" invisible="not current_assessment_id and cancel_hold == 'none'" groups="refund_agent.group_refund_intake,refund_agent.group_refund_manager,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
                         <field name="current_assessment_id"/>
                         <field name="approved_assessment_id" invisible="not approved_assessment_id"/>
                         <field name="refund_approver_id" invisible="not refund_approver_id"/>
@@ -285,7 +285,7 @@
                     </group>
                 <notebook>
                 <page string="Bồi thường và lịch sử" name="assessment"
-                      groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
+                      groups="refund_agent.group_refund_intake,refund_agent.group_refund_manager,refund_agent.group_refund_inspection,refund_agent.group_refund_payout">
                     <group>
                         <group string="Bồi thường">
                             <field name="extra_refund" readonly="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id"/>

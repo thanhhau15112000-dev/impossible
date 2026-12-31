@@ -65,14 +65,14 @@ STATE_HINTS = {
 
 # Vai đang giữ việc tiếp theo, hiện trên đầu Ticket.
 TURN_LABELS = {
-    "intake": "Tiếp nhận", "inspection": "Kho", "approval": "Người duyệt", "manager": "Quản lý",
+    "intake": "Tiếp nhận", "inspection": "Kho", "manager": "Quản lý",
     "payout": "Kế toán chi", "customer": "Khách hàng",
 }
 STEP_ROLES = {
     "verify": "intake", "reserve": "intake", "shipping": "intake", "receive": "inspection",
     "inspect": "inspection", "serial": "manager", "calculate": "intake", "resolve": "intake",
 }
-STATE_ROLES = {"waiting_confirm": "customer", "waiting_approval": "approval", "approved": "payout"}
+STATE_ROLES = {"waiting_confirm": "customer", "waiting_approval": "manager", "approved": "payout"}
 
 # Kho đã cầm hàng nhưng chưa đối chiếu được sê-ri, chờ Quản lý quyết định (CS-3.4).
 FINDING_REASONS = {"loi_nsx": "damaged", "giao_sai": "wrong_item"}
@@ -1302,7 +1302,7 @@ class ReturnFlow(models.TransientModel):
         if self.resolution == "accept" and case._needs_rule_review():
             raise UserError("Cần kiểm lại điều khoản đã đánh dấu trước khi tính tiền.")
         rejected = self.resolution == "reject"
-        if rejected and not self.env.user.has_group("refund_agent.group_refund_approval"):
+        if rejected and not self.env.user.has_group("refund_agent.group_refund_manager"):
             raise AccessError("Cần quyền duyệt để từ chối yêu cầu.")
         note = (self.decision_note or "").strip()
         if not self.resolution or (rejected and not note):

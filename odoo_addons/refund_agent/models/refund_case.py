@@ -43,7 +43,6 @@ TICKET_STATES: list[tuple[str, str]] = [
 ROLE_GROUPS: dict[Role, str] = {
     "intake": "refund_agent.group_refund_intake",
     "inspection": "refund_agent.group_refund_inspection",
-    "approval": "refund_agent.group_refund_approval",
     "payout": "refund_agent.group_refund_payout",
     "manager": "refund_agent.group_refund_manager",
 }
@@ -187,7 +186,7 @@ class RefundCase(models.Model):
     extra_refund = fields.Integer(string="Bồi thường thêm (VND)", copy=False,
         help='Khoản cửa hàng trả thêm ngoài tiền hàng. Chỉ nhập được khi Ticket đang ở trạng thái Đã kiểm hàng.')
     extra_refund_reason = fields.Text(string="Lý do bồi thường", copy=False,
-        help='Bắt buộc khi có bồi thường thêm. Người duyệt đọc lý do này.')
+        help='Bắt buộc khi có bồi thường thêm. Quản lý đọc lý do này.')
     assessment_amount = fields.Char(related="current_assessment_id.amount_display", compute_sudo=False,
         help='Số tiền của lần tính gần nhất. Đây chưa phải số đã chi.')
     assessment_route = fields.Selection(related="current_assessment_id.route", compute_sudo=False,

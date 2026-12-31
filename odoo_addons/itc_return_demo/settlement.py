@@ -60,7 +60,7 @@ class Settlement(models.Model):
         help='Mã vận đơn của chuyến gửi trả hàng lại cho khách, tạo ở đơn vị vận chuyển.')
     has_rejected = fields.Boolean(compute="_is_unpaid")
     approval_level = fields.Char(compute="_is_unpaid", string="Cấp duyệt",
-        help='Ai cần duyệt khoản này, tùy theo số tiền. Khoản vượt hạn mức trưởng ca phải do quản lý duyệt.')
+        help='Quản lý duyệt mọi khoản hoàn.')
     checking_payment = fields.Boolean(string="Đang đối soát", readonly=True, copy=False)
     compensation_payment_id = fields.Many2one(
         "account.payment", string="Phiếu chi bồi thường", readonly=True, copy=False,
@@ -100,19 +100,13 @@ class Settlement(models.Model):
             evidence = row.evidence or {}
             case.has_rejected = (case.customer_choice == "decline" or row.route == "reject"
                                  or any(x["route"] == "reject" for x in evidence.get("parts", [])))
-            case.approval_level = {"manager": "Quản lý", "shift_lead": "Trưởng ca"}.get(
-                evidence.get("settlement", {}).get("approver"))
+            case.approval_level = "Quản lý" if evidence.get("settlement", {}).get("approver") else False
             case.demo_unpaid = case.customer_choice == "decline" or row.route in ("unpaid", "reject")
 
     def _turn_role(self):
         if not self._next_step() and (self.state == "paid" or (self.state == "inspected" and self.demo_unpaid)):
             return "intake" if self._handoff_missing() else self._close_role()
-        role = super()._turn_role()
-        if role == "approval":
-            settlement = (self.current_assessment_id.sudo().evidence or {}).get("settlement", {})
-            if settlement.get("approver") == "manager":
-                return "manager"
-        return role
+        return super()._turn_role()
 
     def _turn_mine(self, role):
         # Người đã duyệt không được tự chi hoặc đối soát khoản đó.
@@ -127,12 +121,12 @@ class Settlement(models.Model):
                      or (self.return_channel == "carrier" and not (self.outbound_tracking or "").strip())))
 
     def _close_role(self):
-        """Trả lại toàn bộ hàng, không chi: người duyệt đóng. Còn lại: tiếp nhận đóng."""
+        """Trả lại toàn bộ hàng, không chi: Quản lý đóng. Còn lại: tiếp nhận đóng."""
         self.ensure_one()
         if self._complaints_exhausted():
             return "manager"
         returns_all = self.customer_choice == "decline" or self.current_assessment_id.sudo().route == "reject"
-        return "approval" if self.state == "inspected" and returns_all else "intake"
+        return "manager" if self.state == "inspected" and returns_all else "intake"
 
     @api.depends("state", "demo_unpaid", "current_assessment_id", "customer_choice")
     @api.depends_context("uid")
@@ -142,7 +136,7 @@ class Settlement(models.Model):
             role = case._close_role()
             allowed = self.env.user.has_group("refund_agent.group_refund_" + role)
             case.can_close = ready and allowed
-            case.waiting_approver_close = ready and role in ("approval", "manager") and not allowed
+            case.waiting_approver_close = ready and role == "manager" and not allowed
             case.can_choose_return = self.env.user.has_group("refund_agent.group_refund_intake")
 
     @api.model_create_multi
@@ -293,11 +287,9 @@ class Settlement(models.Model):
         self._transition_state("waiting_confirm", "waiting_approval", reason="Khách đồng ý chuyển khoản trên portal", rule_code="D26")
 
     def action_demo_approve(self):
-        row = self._demo_lock("waiting_approval", "approval")
+        row = self._demo_lock("waiting_approval", "manager")
         if row != self.demo_confirmed_id:
             raise UserError("Chưa có xác nhận cho đúng phương án.")
-        if row.evidence["settlement"]["approver"] == "manager" and not self.env.user.has_group("refund_agent.group_refund_manager"):
-            raise AccessError("Phương án này cần quản lý duyệt.")
         row.with_env(self.env)._attach_to_case(self, approved=True)
         self.sudo().write({"demo_approver_id": self.env.uid})
         self.sudo()._transition_state("waiting_approval", "approved", rule_code="D28")
@@ -583,8 +575,7 @@ class Settlement(models.Model):
         row = self._demo_lock("inspected" if unpaid else "paid")
         role = self._close_role()
         if not self.env.user.has_group("refund_agent.group_refund_" + role):
-            raise AccessError({"approval": "Cần người có quyền duyệt xác nhận trả lại hàng bị từ chối.",
-                               "manager": "Cần Quản lý xác nhận trả hàng và hủy."}.get(role, "Thiếu quyền xử lý."))
+            raise AccessError("Cần Quản lý xác nhận trả lại hàng." if role == "manager" else "Thiếu quyền xử lý.")
         if unpaid:
             if role == "intake":
                 if row.route != "unpaid":

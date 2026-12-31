@@ -10,7 +10,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 
 from ..services import read_order_lines
 
-ROLES = ("intake", "inspection", "approval", "payout", "admin", "report")
+ROLES = ("intake", "inspection", "manager", "payout", "admin", "report")
 
 
 @tagged("post_install", "-at_install")

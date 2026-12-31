@@ -152,8 +152,6 @@ def test_q04(code: str) -> None:
     actual = set(result.basis_refs) | {c.clause_ref for c in check.criteria}
     assert clauses & actual, (code, actual, clauses)
     proposal = plan(ticket, policy, result, cash_balance=30000000)
-    if "Trưởng ca" in expected[6]:
-        assert proposal.approver == "shift_lead"
     if "Quản lý duyệt" in expected[6]:
         assert proposal.approver == "manager"
     if "cash_counter" in expected[6]:
@@ -232,4 +230,4 @@ def test_approval_threshold(index: int, limit: int, offset: int) -> None:
     check = check_eligibility(ticket, order, policy, NOW)
     calc = calculate_refund(ticket, order, policy, check)
     assert calc.refund_amount == price
-    assert plan(ticket, policy, calc).approver == ("manager" if offset >= 0 else "shift_lead")
+    assert plan(ticket, policy, calc).approver == "manager"

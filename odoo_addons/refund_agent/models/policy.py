@@ -24,7 +24,6 @@ CLAUSE_TOPICS = {
     "voucher_mode": "Trả một phần đơn có ưu đãi",
     "refund_methods": "Phương thức hoàn",
     "cash_limit": "Tiền mặt tối đa",
-    "lead_limit": "Trưởng ca duyệt tối đa",
     "separate_roles": "Tách người duyệt và người chi",
     "retention": "Thời gian lưu bằng chứng",
 }
@@ -72,7 +71,7 @@ class RefundPolicy(models.Model):
     parameters = fields.Text(required=True, default=lambda self: json.dumps({
         "return_handover_days": 7, "require_human_approval": True, "rounding_unit_vnd": 1,
         "missing_box_applies_to_defect": False, "missing_accessory_applies_to_defect": True,
-        "shift_lead_max_amount_vnd": 4999999, "cash_counter_max_amount_vnd": 5000000,
+        "cash_counter_max_amount_vnd": 5000000,
         "allowed_refund_methods": ["bank_transfer", "cash_counter"],
         "frequency_alert_enabled": True, "frequency_alert_max_count": 3,
         "frequency_alert_window_days": 30, "combo_allow_split": False,
@@ -88,7 +87,6 @@ class RefundPolicy(models.Model):
     accessory_on_defect = fields.Boolean("Áp dụng phí phụ kiện khi lỗi hoặc giao sai",
                                          compute="_compute_options", readonly=False)
     cash_limit = fields.Integer("Tiền mặt tối đa (đ)", compute="_compute_options", readonly=False)
-    lead_limit = fields.Integer("Trưởng ca duyệt tối đa (đ)", compute="_compute_options", readonly=False)
     refund_methods = fields.Selection(
         [("both", "Cả hai"), ("bank_transfer", "Chuyển khoản"), ("cash_counter", "Tiền mặt tại quầy")],
         string="Phương thức hoàn", compute="_compute_options", readonly=False,
@@ -97,7 +95,6 @@ class RefundPolicy(models.Model):
         "box_on_defect": "missing_box_applies_to_defect",
         "accessory_on_defect": "missing_accessory_applies_to_defect",
         "cash_limit": "cash_counter_max_amount_vnd",
-        "lead_limit": "shift_lead_max_amount_vnd",
     }
     refund_days = fields.Integer(string="Hạn hoàn (ngày)", required=True, default=7)
     exchange_days = fields.Integer(string="Hạn đổi (ngày)", required=True, default=30)
@@ -155,7 +152,7 @@ class RefundPolicy(models.Model):
         for field, key in self._options.items():
             if field in vals:
                 value = vals.pop(field)
-                if field in ("lead_limit", "cash_limit"):
+                if field == "cash_limit":
                     if type(value) is not int or value < 0:
                         raise UserError("Hạn mức phải là số nguyên không âm.")
                 elif type(value) is not bool:

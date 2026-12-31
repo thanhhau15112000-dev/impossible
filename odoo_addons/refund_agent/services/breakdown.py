@@ -100,10 +100,7 @@ def stages(evidence: Mapping[str, Any], *, unit_price: int, bought: int, reason:
     return result
 
 
-def approval_stage(approver: str | None, total: int, shift_lead_limit: int | None) -> Stage | None:
+def approval_stage(approver: str | None, total: int) -> Stage | None:
     if not approver:
         return None
-    details = [("Số tiền của Ticket", money(total))]
-    if shift_lead_limit is not None:
-        details.append(("Trưởng ca duyệt đến", money(shift_lead_limit)))
-    return Stage("Cấp duyệt", "Quản lý" if approver == "manager" else "Trưởng ca", True, details)
+    return Stage("Cấp duyệt", "Quản lý", True, [("Số tiền của Ticket", money(total))])

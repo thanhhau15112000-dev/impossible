@@ -116,7 +116,7 @@ class TestRefundCase(TransactionCase):
         cls.approval_user = new_test_user(
             cls.env,
             login="h04_approval",
-            groups="base.group_user,refund_agent.group_refund_approval",
+            groups="base.group_user,refund_agent.group_refund_manager",
         )
 
     def _create_sales_case(self, qty: int = 1, **extra):

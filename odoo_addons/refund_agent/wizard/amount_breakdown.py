@@ -14,7 +14,7 @@ STAGE_HELP = {
     "Giá trị phần trả": "Số tiền khách đã trả cho đúng món và số lượng trả lại, sau giảm giá.",
     "Khoản trừ": "Phần bị trừ theo chính sách, ví dụ thiếu phụ kiện hoặc thiếu hộp.",
     "Giới hạn được hoàn": "Mức cao nhất được hoàn: không vượt số tiền đơn đã thu, trừ phần đã hoàn trước.",
-    "Cấp duyệt": "Ai cần duyệt khoản này, tùy theo số tiền.",
+    "Cấp duyệt": "Quản lý duyệt mọi khoản hoàn.",
 }
 
 
@@ -48,9 +48,7 @@ class AmountBreakdown(models.Model):
                 continue
             row = case.current_assessment_id.sudo()
             plan = row.evidence["settlement"]
-            limits = [facts[line.id]["policy"]["parameters"].get("shift_lead_max_amount_vnd") for line in case.line_ids]
-            approval = approval_stage(plan["approver"], plan["total"] or 0,
-                                      min(limits) if all(type(x) is int for x in limits) else None)
+            approval = approval_stage(plan["approver"], plan["total"] or 0)
             case.amount_breakdown = Markup(
                 '<div class="rf_calc">%s%s<div class="rf_total"><span>%s</span><span>%s</span></div></div>') % (
                 Markup("").join(blocks), _stage_html(approval) if approval else "",
