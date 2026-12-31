@@ -247,6 +247,11 @@ class TestPortalCustomer(HttpCase):
         self._decide(case, decision="accept", return_channel="counter")
         self.assertEqual(case.state, "cancelled")
         self.assertTrue(case.return_picking_id.move_ids.returned_move_ids.filtered(lambda m: m.state == "done"))
+        # Hàng đã về tay khách thì gửi lại được.
+        before = self._cases()
+        self._post(f"/my/returns/request/pos/{order.id}",
+                   **{f"reason_{line.id}": "damaged", f"qty_{line.id}": "1"})
+        self.assertEqual(len(self._cases() - before), 1)
 
     def test_cancel_during_unclear_payment_waits_for_the_result(self):
         case, _page = self._send()
@@ -308,3 +313,33 @@ class TestPortalCustomer(HttpCase):
         self.env.invalidate_all()
         self.assertEqual(case.state, "cancelled")
         self.assertIn("Hàng đã được bàn giao lại cho bạn", self.url_open("/my/returns").text)
+
+    def _order_again(self):
+        """Đơn đã có Ticket kết thúc và hàng đã về tay khách: gửi lại được và đi tới lúc chi."""
+        case, page = self._send(request_key="e" * 32)
+        self.assertTrue(case, page)
+        self._proposal(case)
+        self._approve(case)
+        case.with_user(self.cashier).action_demo_pay()
+        self.env.invalidate_all()
+        self.assertEqual(case.state, "paid")
+
+    def test_new_ticket_after_declined_and_closed(self):
+        case, _page = self._send()
+        self._proposal(case)
+        self._post(f"/my/returns/confirm/{case.id}/{case.current_assessment_id.id}",
+                   choice="decline", note="Không đồng ý")
+        case.with_user(self.staff).write({"return_channel": "counter"})
+        case.with_user(self.manager).action_demo_close()
+        self.env.invalidate_all()
+        self.assertEqual(case.state, "closed")
+        self._order_again()
+
+    def test_new_ticket_after_cancel_with_goods_returned(self):
+        case, _page = self._send()
+        self._received(case)
+        self._cancel(case)
+        self._step(case, self.inspector)
+        self._decide(case, decision="accept", return_channel="counter")
+        self.assertEqual(case.state, "cancelled")
+        self._order_again()

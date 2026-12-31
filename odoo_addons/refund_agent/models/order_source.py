@@ -176,7 +176,8 @@ class RefundOrderSource(models.AbstractModel):
         order = self._sales_order(order_id)
         try:
             deliveries = order.picking_ids.filtered(
-                lambda p: p.location_dest_id.usage == "customer" and p.state != "cancel"
+                # Phiếu trả lại hàng bị từ chối (return_id) không phải lần giao bán.
+                lambda p: p.location_dest_id.usage == "customer" and p.state != "cancel" and not p.return_id
             )
             deliveries.check_access("read")
             received_at = None
@@ -530,7 +531,8 @@ class RefundOrderSource(models.AbstractModel):
     def _stock_returned_qty(self, line: Any, ticket_moves: Any) -> float:
         moves = self._stock_return_moves(line) - ticket_moves
         closed = self.env["refund.case"].search([
-            ("return_picking_id", "in", moves.picking_id.ids), ("state", "=", "closed"),
+            # Ticket đã hủy cũng có thể đã trả hàng lại cho khách.
+            ("return_picking_id", "in", moves.picking_id.ids), ("state", "in", ("closed", "cancelled")),
         ]).return_picking_id
         # Hàng bị từ chối đã bàn giao lại cho khách thì không tính là đã trả.
         return sum(
