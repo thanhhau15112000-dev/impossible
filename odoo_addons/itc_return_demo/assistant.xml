@@ -29,13 +29,24 @@
             <t t-set="rf_path" t-value="request.httprequest.path if request else '/web/'"/>
             <div t-if="not rf_path.startswith(('/web/', '/shop/checkout', '/shop/address', '/shop/payment', '/shop/extra_info'))"
                  class="rf_bot" data-limit="300">
-                <button type="button" class="btn btn-primary rf_launch rf_open" aria-haspopup="dialog">
-                    <i class="fa fa-comments me-2" aria-hidden="true"/>Hỏi trợ lý
+                <button type="button" class="btn btn-primary rf_launch rf_open"
+                        aria-haspopup="dialog" aria-label="Hỏi trợ lý" title="Hỏi trợ lý">
+                    <i class="fa fa-comments" aria-hidden="true"/>
                 </button>
                 <aside class="rf_bot_panel" role="dialog" aria-label="Trợ lý GocSetup" hidden="hidden">
+                    <div class="rf_resize_handle" role="separator" aria-label="Kéo để chỉnh kích thước" title="Kéo để chỉnh kích thước"/>
                     <header>
                         <strong>Trợ lý GocSetup</strong>
-                        <button type="button" class="btn btn-sm btn-link rf_close">Đóng</button>
+                        <div class="rf_header_actions">
+                            <button type="button" class="btn btn-sm btn-link rf_expand"
+                                    aria-label="Mở rộng khung chat" title="Mở rộng">
+                                <i class="fa fa-expand" aria-hidden="true"/>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-link rf_close"
+                                    aria-label="Đóng" title="Đóng">
+                                <i class="fa fa-times" aria-hidden="true"/>
+                            </button>
+                        </div>
                     </header>
                     <div class="rf_bot_log" aria-live="polite"/>
                     <footer>
@@ -46,7 +57,7 @@
                         </div>
                         <form class="rf_ask">
                             <textarea class="form-control" rows="2" maxlength="300" aria-label="Câu hỏi"
-                                      placeholder="Hỏi về đơn hàng, đổi trả, sản phẩm"/>
+                                      placeholder="Hỏi về đơn hàng, đổi trả..."/>
                             <button type="submit" class="btn btn-primary">Gửi</button>
                         </form>
                         <small class="rf_privacy">Câu hỏi được gửi tới dịch vụ AI bên ngoài. Đừng nhập địa chỉ hay số tài khoản.</small>

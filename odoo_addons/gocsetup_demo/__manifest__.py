@@ -30,6 +30,9 @@
             "gocsetup_demo/static/src/scss/gocsetup_theme.scss",
             "gocsetup_demo/static/src/js/vn_address.js",
         ],
+        "portal.assets_chatter_style": [
+            "gocsetup_demo/static/src/scss/portal_chatter_dark.scss",
+        ],
     },
     "post_init_hook": "post_init_hook",
     "installable": True,

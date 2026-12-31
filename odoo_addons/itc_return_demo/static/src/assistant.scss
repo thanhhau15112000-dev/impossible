@@ -9,24 +9,48 @@
 .rf_filled { font-weight: 600; }
 
 .rf_launch {
-    position: fixed; z-index: 1040; right: 16px; bottom: 16px; border-radius: 999px; padding: 10px 18px;
+    position: fixed; z-index: 1040; right: 16px; bottom: 16px;
+    width: 52px; height: 52px; padding: 0; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 1.25rem; line-height: 1;
+    cursor: grab; touch-action: none; user-select: none;
     box-shadow: 0 6px 20px rgba(0, 0, 0, .28);
+    transition: transform 120ms ease, box-shadow 120ms ease;
+
+    &:hover { transform: scale(1.05); }
+    &.rf_dragging { cursor: grabbing; transform: scale(1.04); transition: none; }
 }
 .rf_is_open .rf_launch, .editor_enable .rf_bot, .modal-open .rf_launch { display: none; }
 
 .rf_bot_panel {
-    position: fixed; z-index: 1045; inset: 0; display: flex; flex-direction: column;
+    position: fixed; z-index: 1045; inset: 0; height: 100dvh; display: flex; flex-direction: column;
     background: var(--bs-body-bg); color: var(--bs-body-color); text-align: left;
 
     &[hidden] { display: none; }
+    &.rf_resizing { user-select: none; transition: none; }
+    .rf_resize_handle { display: none; }
+
     header, footer { flex: none; padding: 12px 16px; border: 0 solid var(--bs-border-color); }
     header {
         display: flex; justify-content: space-between; align-items: center; border-bottom-width: 1px;
-        .rf_close { color: inherit; }
+        gap: 8px;
+        .rf_header_actions { display: inline-flex; align-items: center; gap: 2px; }
+        .rf_close, .rf_expand {
+            color: var(--gs-muted, inherit); padding: 4px 8px; line-height: 1; text-decoration: none;
+            border-radius: 6px;
+            &:hover { color: var(--bs-body-color); background: rgba(255, 255, 255, 0.08); }
+        }
     }
-    footer { border-top-width: 1px; .rf_chips { margin-bottom: 8px; } textarea { resize: none; } }
-    .rf_ask { display: flex; gap: 8px; align-items: stretch; margin-bottom: 4px; }
-    .rf_privacy { display: block; opacity: .7; line-height: 1.35; }
+    footer {
+        border-top-width: 1px;
+        .rf_chips { margin-bottom: 8px; }
+        textarea { resize: none; min-height: 44px; max-height: 120px; }
+    }
+    .rf_ask {
+        display: flex; gap: 8px; align-items: stretch; margin-bottom: 6px;
+        button[type="submit"] { flex-shrink: 0; padding: 0 16px; white-space: nowrap; }
+    }
+    .rf_privacy { display: block; opacity: .7; font-size: .78rem; line-height: 1.35; }
     .rf_snippet { padding: 8px 10px; border-radius: 8px; background: var(--bs-secondary-bg); font-size: .9rem; }
 
     .rf_bot_log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; overflow-wrap: anywhere; }
@@ -39,16 +63,45 @@
         display: flex; flex-wrap: wrap; gap: 6px;
         button {
             border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 6px 10px;
-            background: var(--bs-body-bg); color: inherit; font-size: .9rem; text-align: left;
+            background: var(--bs-body-bg); color: inherit; font-size: .88rem; text-align: left;
             &:hover { background: var(--bs-secondary-bg); }
         }
     }
     .rf_fill label { display: block; margin-bottom: 8px; &[hidden] { display: none; } }
 }
-@media (min-width: 992px) {
+@media (min-width: 576px) {
     .rf_bot_panel {
-        inset: auto 16px 16px auto; width: 23rem; height: 36rem; max-height: calc(100vh - 32px);
+        inset: auto 16px 16px auto;
+        width: 25rem;
+        height: 38rem;
+        min-width: 20rem;
+        min-height: 24rem;
+        max-width: calc(100vw - 32px);
+        max-height: calc(100dvh - 32px);
         border: 1px solid var(--bs-border-color); border-radius: 12px;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, .16);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, .28);
+
+        .rf_resize_handle {
+            display: block; position: absolute; top: 0; left: 0; width: 18px; height: 18px;
+            cursor: nwse-resize; z-index: 2; border-top-left-radius: 12px; touch-action: none;
+            &::after {
+                content: ""; position: absolute; top: 5px; left: 5px; width: 8px; height: 8px;
+                border-top: 2px solid rgba(255, 255, 255, 0.22);
+                border-left: 2px solid rgba(255, 255, 255, 0.22);
+                border-top-left-radius: 2px;
+                transition: border-color 140ms ease;
+            }
+            &:hover::after { border-color: rgba(255, 255, 255, 0.65); }
+        }
+        &.rf_expanded {
+            width: 44rem;
+            height: 84dvh;
+        }
     }
 }
+@media (max-width: 575.98px) {
+    .rf_bot_panel .rf_expand { display: none; }
+}
+
+// Giữ xuống dòng của câu trả lời, vì chữ được gán bằng textContent.
+.rf_bot_panel .rf_reply > p { white-space: pre-line; }

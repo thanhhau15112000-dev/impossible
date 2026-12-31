@@ -1,0 +1,214 @@
+/* Dark matte theme for Odoo 19 Portal Chatter (Shadow DOM bundle: portal.assets_chatter_style) */
+
+:host {
+  --gs-surface: #14171d;
+  --gs-input: #161920;
+  --gs-input-focus: #1c2029;
+  --gs-line: rgba(255, 255, 255, 0.12);
+  --gs-line-soft: rgba(255, 255, 255, 0.08);
+  --gs-ink: #f4f5f7;
+  --gs-muted: #9aa2b1;
+  --body-bg: transparent;
+  --o-view-background-color: #161920;
+  --bs-body-bg: transparent;
+  --bs-body-color: #f4f5f7;
+  --bs-secondary-color: #9aa2b1;
+  --bs-tertiary-color: #9aa2b1;
+  --bs-border-color: rgba(255, 255, 255, 0.12);
+  --bs-link-color: #e5e7eb;
+  --bs-link-hover-color: #ffffff;
+  color: #f4f5f7;
+  color-scheme: dark;
+  font-family: "Mona Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.o-portal-Chatter {
+  background: transparent !important;
+  color: var(--gs-ink);
+}
+
+.o-portal-Chatter .o-mail-Chatter-top {
+  background: transparent !important;
+  margin-top: 0 !important;
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+  position: static !important;
+}
+
+.o-portal-Chatter .o-mail-Composer {
+  background: transparent !important;
+}
+
+.o-portal-Chatter .o-mail-Composer-bg {
+  background: var(--gs-input) !important;
+  color: var(--gs-ink) !important;
+}
+
+.o-portal-Chatter .o-mail-Composer-inputContainer {
+  background: var(--gs-input) !important;
+  border: 1px solid var(--gs-line) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.o-portal-Chatter .o-mail-Composer-inputContainer:focus-within {
+  background: var(--gs-input-focus) !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+}
+
+.o-portal-Chatter .o-mail-Composer-inputStyle,
+.o-portal-Chatter .o-mail-Composer-input,
+.o-portal-Chatter textarea {
+  background: transparent !important;
+  color: var(--gs-ink) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  caret-color: #ffffff;
+}
+
+.o-portal-Chatter .o-mail-Composer-input::placeholder,
+.o-portal-Chatter textarea::placeholder {
+  color: #7d8594 !important;
+  opacity: 1;
+}
+
+.o-portal-Chatter .o-mail-Composer-quickActions,
+.o-portal-Chatter .o-mail-Composer-extraActions,
+.o-portal-Chatter .o-mail-Composer-actions {
+  background: transparent !important;
+}
+
+.o-portal-Chatter .o-mail-Composer-actions .btn,
+.o-portal-Chatter .o-mail-Composer-mainActions .btn,
+.o-portal-Chatter .btn-link {
+  color: var(--gs-muted) !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+.o-portal-Chatter .o-mail-Composer-actions .btn:hover,
+.o-portal-Chatter .o-mail-Composer-mainActions .btn:hover,
+.o-portal-Chatter .btn-link:hover {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.o-portal-Chatter .o-mail-Composer-send {
+  background: #ffffff !important;
+  color: #0e1014 !important;
+  border: 1px solid #ffffff !important;
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  padding: 0.4rem 1.05rem !important;
+  box-shadow: none !important;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+.o-portal-Chatter .o-mail-Composer-send:hover:not(:disabled) {
+  background: #e5e7eb !important;
+  border-color: #e5e7eb !important;
+  color: #0e1014 !important;
+}
+
+.o-portal-Chatter .o-mail-Composer-send:disabled,
+.o-portal-Chatter .o-mail-Composer-send.disabled {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: rgba(244, 245, 247, 0.45) !important;
+  opacity: 1 !important;
+}
+
+.o-portal-Chatter .o-mail-Composer-avatar,
+.o-portal-Chatter .o-mail-Message-avatar {
+  border-radius: 8px !important;
+  border: 1px solid var(--gs-line-soft);
+}
+
+/* Thread & Messages */
+.o-portal-Chatter .o-mail-DateSection span {
+  color: var(--gs-muted) !important;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.o-portal-Chatter .o-mail-DateSection hr {
+  border-color: var(--gs-line) !important;
+  opacity: 1;
+}
+
+.o-portal-Chatter .o-mail-Message-author {
+  color: #f4f5f7 !important;
+  font-weight: 600;
+}
+
+.o-portal-Chatter .o-mail-Message-date,
+.o-portal-Chatter .text-muted {
+  color: var(--gs-muted) !important;
+}
+
+.o-portal-Chatter .o-mail-Message-bubble {
+  --o-message-bubble-bg: rgba(20, 23, 29, 0.88);
+  --o-message-bubble-border-color: var(--gs-line-soft);
+  background: var(--o-message-bubble-bg) !important;
+  border: 1px solid var(--gs-line-soft) !important;
+  border-radius: 8px !important;
+  color: var(--gs-ink) !important;
+}
+
+.o-portal-Chatter .o-mail-Message-bubbleTail {
+  display: none !important;
+}
+
+.o-portal-Chatter .o-mail-Message-body,
+.o-portal-Chatter .o-mail-Message-body p {
+  color: #e5e7eb !important;
+}
+
+.o-portal-Chatter .o-mail-Message-body a {
+  color: #ffffff !important;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+
+.o-portal-Chatter .o-mail-Message-tracking,
+.o-portal-Chatter .o-mail-Message-tracking li {
+  color: #c7ccd6 !important;
+}
+
+.o-portal-Chatter .o-mail-AttachmentCard,
+.o-portal-Chatter .o-mail-AttachmentList .o-mail-AttachmentImage {
+  background: var(--gs-surface) !important;
+  border-color: var(--gs-line) !important;
+  color: var(--gs-ink) !important;
+}
+
+.o-portal-Chatter .o-mail-Message-actions .btn-group,
+.o-portal-Chatter .o-mail-Message-actions button {
+  background: var(--gs-surface) !important;
+  border-color: var(--gs-line) !important;
+  color: var(--gs-muted) !important;
+}
+
+.o-portal-Chatter .o-mail-Message-actions button:hover {
+  color: #ffffff !important;
+  background: #222731 !important;
+}
+
+/* Emoji / Dropdown popovers inside Shadow DOM */
+.o-mail-Composer-pickerContainer,
+.o-mail-EmojiPicker,
+.o-dropdown--menu,
+.dropdown-menu {
+  background: #161920 !important;
+  color: #f4f5f7 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+.o-mail-EmojiPicker input,
+.o-mail-EmojiPicker-search input {
+  background: #0e1014 !important;
+  color: #f4f5f7 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}

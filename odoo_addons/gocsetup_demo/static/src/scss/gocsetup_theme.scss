@@ -62,6 +62,9 @@
   --bs-emphasis-color-rgb: 255, 255, 255;
   --bs-secondary-color: #a9b0bd;
   --bs-secondary-color-rgb: 169, 176, 189;
+  --secondary-color: #a9b0bd;
+  --breadcrumb-item-active-color: #f4f5f7;
+  --breadcrumb-divider-color: rgba(255, 255, 255, 0.35);
   --bs-tertiary-color: #9aa2b1;
   --bs-tertiary-color-rgb: 154, 162, 177;
   --bs-tertiary-bg: #161920;
@@ -1615,6 +1618,76 @@ header#top {
     border-color: #ffffff !important;
     color: #0e1014 !important;
     border-radius: 8px !important;
+  }
+
+  .btn-secondary,
+  .btn-outline-secondary {
+    background: transparent !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    color: #f4f5f7 !important;
+    border-radius: 8px !important;
+
+    &:hover,
+    &:focus {
+      background: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(255, 255, 255, 0.45) !important;
+      color: #ffffff !important;
+    }
+  }
+
+  .navspy,
+  .bs-sidenav {
+    --bs-nav-link-color: #a9b0bd;
+    --bs-nav-link-hover-color: #ffffff;
+
+    .nav-link,
+    a {
+      color: #a9b0bd !important;
+      background: transparent !important;
+      border-left: 2px solid transparent;
+      border-radius: 0 !important;
+      padding: 0.35rem 0.65rem;
+      font-size: 0.9rem;
+      transition: color 140ms ease, border-color 140ms ease;
+
+      &:hover,
+      &:focus {
+        color: #ffffff !important;
+        background: transparent !important;
+      }
+
+      &.active {
+        color: #ffffff !important;
+        font-weight: 600;
+        border-left-color: #ffffff;
+        background: transparent !important;
+      }
+    }
+  }
+}
+
+/* Portal top breadcrumb (nằm ngoài .o_portal_sidebar) */
+#wrapwrap .breadcrumb {
+  background: transparent !important;
+  --breadcrumb-item-active-color: #f4f5f7;
+  --breadcrumb-divider-color: rgba(255, 255, 255, 0.35);
+
+  .breadcrumb-item,
+  .breadcrumb-item a {
+    color: #9aa2b1 !important;
+  }
+
+  .breadcrumb-item a:hover {
+    color: #ffffff !important;
+  }
+
+  .breadcrumb-item.active {
+    color: #f4f5f7 !important;
+    font-weight: 500;
+  }
+
+  .breadcrumb-item + .breadcrumb-item::before {
+    color: rgba(255, 255, 255, 0.35) !important;
   }
 }
 

@@ -18,12 +18,6 @@
         <field name="model">refund.case</field>
         <field name="inherit_id" ref="refund_agent.view_refund_case_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='masked_email']" position="after">
-                <div class="d-flex align-items-center gap-2 mb-3" invisible="flow_step != 'verify'" groups="refund_agent.group_refund_intake">
-                    <button name="action_simulate_verification" type="object" string="Giả lập xác minh" class="btn-secondary"/>
-                    <span class="rf_sim" title="Mô phỏng: xác minh luôn, khách không phải nhập mã">SIM</span>
-                </div>
-            </xpath>
             <xpath expr="//div[@name='step_actions']" position="after">
                 <field name="demo_unpaid" invisible="1"/>
                 <field name="has_rejected" invisible="1"/>
