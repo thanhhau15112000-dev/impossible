@@ -1,6 +1,7 @@
 """Điểm vào MCP (Streamable HTTP, không trạng thái, không SSE).
 
-Xác thực bằng API key của từng người dùng Odoo, nên công cụ chạy đúng quyền của người đó.
+Xác thực bằng key MCP của từng người dùng (xem ``models/ir_http.py``), nên công cụ chạy
+đúng quyền của người đó.
 """
 
 import json
@@ -14,7 +15,7 @@ from ..services.mcp import error, handle
 
 
 class RefundMcpController(http.Controller):
-    @http.route("/refund_agent/mcp", type="http", auth="bearer", methods=["POST"], csrf=False,
+    @http.route("/refund_agent/mcp", type="http", auth="refund_mcp", methods=["POST"], csrf=False,
                 max_content_length=64 * 1024)
     def mcp(self) -> Any:
         origin = request.httprequest.headers.get("Origin")

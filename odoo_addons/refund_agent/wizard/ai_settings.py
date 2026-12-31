@@ -5,9 +5,9 @@ from odoo.exceptions import AccessError, UserError
 
 from ..models.agent import _post
 from ..services.agent import AgentError
-from ..services.llm import DEFAULT_ANTHROPIC_MODEL, open_conversation
+from ..services.llm import DEFAULT_ANTHROPIC_MODEL, DEFAULT_GROQ_MODEL, open_conversation
 
-PROVIDERS = [("off", "Tắt trợ lý"), ("anthropic", "Anthropic (Claude)"), ("openai", "OpenAI")]
+PROVIDERS = [("off", "Tắt trợ lý"), ("anthropic", "Anthropic (Claude)"), ("openai", "OpenAI"), ("groq", "Groq")]
 CHECK_PROBLEMS = {
     "auth": "Nhà cung cấp từ chối API key.",
     "rate_limit": "Nhà cung cấp đang giới hạn lượt gọi.",
@@ -108,4 +108,5 @@ class AiSettings(models.TransientModel):
             problem = CHECK_PROBLEMS.get(exc.code, f"Nhà cung cấp báo lỗi ({exc.code}). Kiểm tra lại tên model.")
             # Trả thông báo thay vì ném lỗi để cấu hình vừa nhập vẫn được lưu.
             return self._notify(f"Đã lưu, nhưng chưa kết nối được. {problem}", "warning")
-        return self._notify(f"Kết nối được với model {self.model or DEFAULT_ANTHROPIC_MODEL}.")
+        default = DEFAULT_GROQ_MODEL if self.provider == "groq" else DEFAULT_ANTHROPIC_MODEL
+        return self._notify(f"Kết nối được với model {self.model or default}.")

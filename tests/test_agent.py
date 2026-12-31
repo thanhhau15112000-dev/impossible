@@ -5,9 +5,19 @@ from typing import Any
 
 import pytest
 
-from refund_agent.services.agent import AgentError, Step, ToolCall, ToolResult, amounts, redact, run_agent
+from refund_agent.services.agent import (
+    AgentError,
+    Step,
+    ToolCall,
+    ToolResult,
+    amounts,
+    redact,
+    run_agent,
+    unsupported_figures,
+)
 from refund_agent.services.llm import open_conversation
 from refund_agent.services.mcp import handle
+from refund_agent.services.retrieval import Passage, search
 
 TOOL = {"name": "doc_de_xuat", "description": "Đọc số tiền", "input_schema": {"type": "object"}}
 
@@ -127,3 +137,38 @@ def test_incomplete_configuration(provider: str, model: str) -> None:
     with pytest.raises(AgentError) as raised:
         open_conversation(provider, lambda *a: (200, {}), "k", model, "s", [TOOL], "Hỏi")
     assert raised.value.code == "not_configured"
+
+
+def test_search_matches_without_accents() -> None:
+    passages = [
+        Passage("time", "Thời hạn đổi và trả", "Hàng lỗi trong 30 ngày được hoàn tiền."),
+        Passage("money", "Nhận tiền hoàn", "Nhận bằng chuyển khoản hoặc tiền mặt tại quầy."),
+    ]
+    assert [item.key for item in search("nhan tien mat o dau", passages)][0] == "money"
+    assert search("xyz", passages) == []
+
+
+def test_unsupported_figures() -> None:
+    context = "Trong 30 ngày được hoàn, mở hộp trừ 15%. Giá 1.290.000đ."
+    assert not unsupported_figures("Bạn có 30 ngày, mở hộp bị trừ 15%, giá 1.290.000đ.", context)
+    for invented in ("Bạn có 45 ngày.", "Trừ 20%.", "Giá 990.000đ."):
+        assert unsupported_figures(invented, context)
+
+
+def test_groq_request_and_error_hint() -> None:
+    sent: list[tuple[str, dict[str, Any]]] = []
+
+    def post(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> tuple[int, Any]:
+        sent.append((url, body))
+        return 429, {"error": {"code": "rate_limit_exceeded", "message": "Too many requests"}}
+
+    conversation = open_conversation("groq", post, "k", "", "hệ thống", [], "hỏi")
+    try:
+        conversation.step((), 5)
+    except AgentError as exc:
+        assert (exc.code, exc.hint) == ("rate_limit", "HTTP 429 rate_limit_exceeded")
+    url, body = sent[0]
+    assert url.startswith("https://api.groq.com/")
+    assert body["model"] == "openai/gpt-oss-20b" and "tools" not in body
+    assert body["max_completion_tokens"] <= 1500
+

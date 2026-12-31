@@ -1,4 +1,4 @@
-"""Gọi Claude hoặc OpenAI qua HTTP. Image Odoo không có SDK của hai nhà cung cấp."""
+"""Gọi Claude, OpenAI hoặc Groq qua HTTP. Image Odoo không có SDK của các nhà cung cấp."""
 
 import json
 from collections.abc import Callable
@@ -9,22 +9,26 @@ from .agent import AgentError, Step, ToolCall, ToolResult
 # post(url, headers, body, timeout) -> (status, body JSON)
 Post = Callable[[str, dict[str, str], dict[str, Any], float], tuple[int, Any]]
 
-PROVIDERS = ("anthropic", "openai")
+PROVIDERS = ("anthropic", "openai", "groq")
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-6"
 MAX_TOKENS = 4000
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
+# Gói Groq miễn phí giới hạn token mỗi phút khá thấp.
+GROQ_MAX_TOKENS = 1500
 # Các model nhận output_config.effort và fallbacks="default".
 _TUNABLE = ("claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2")
 
 
 def _request(post: Post, url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> dict[str, Any]:
     status, data = post(url, headers, body, timeout)
-    if status in (401, 403):
-        raise AgentError("auth")
-    if status == 429:
-        raise AgentError("rate_limit")
-    if status != 200 or not isinstance(data, dict):
-        raise AgentError("provider", f"HTTP {status}")
-    return data
+    if status == 200 and isinstance(data, dict):
+        return data
+    error = data.get("error") if isinstance(data, dict) else None
+    error = error if isinstance(error, dict) else {}
+    kind = str(error.get("code") or error.get("type") or "")[:60]
+    code = "auth" if status in (401, 403) else "rate_limit" if status == 429 else "provider"
+    raise AgentError(code, f"HTTP {status} {kind} {str(error.get('message') or '')[:300]}",
+                     hint=f"HTTP {status} {kind}".strip())
 
 
 class AnthropicConversation:
@@ -71,17 +75,15 @@ class OpenAIConversation:
     URL = "https://api.openai.com/v1/chat/completions"
 
     def __init__(self, post: Post, api_key: str, model: str, system: str,
-                 tools: list[dict[str, Any]], question: str) -> None:
+                 tools: list[dict[str, Any]], question: str, max_tokens: int = MAX_TOKENS) -> None:
         self._post = post
         self._headers = {"Authorization": f"Bearer {api_key}"}
-        self._body = {
-            "model": model,
-            "max_completion_tokens": MAX_TOKENS,
-            "tools": [{"type": "function", "function": {
+        self._body: dict[str, Any] = {"model": model, "max_completion_tokens": max_tokens}
+        if tools:
+            self._body["tools"] = [{"type": "function", "function": {
                 "name": tool["name"], "description": tool["description"],
                 "parameters": tool["input_schema"],
-            }} for tool in tools],
-        }
+            }} for tool in tools]
         self._messages: list[dict[str, Any]] = [
             {"role": "system", "content": system}, {"role": "user", "content": question},
         ]
@@ -108,6 +110,19 @@ class OpenAIConversation:
         return Step(message.get("content") or "", calls)
 
 
+class GroqConversation(OpenAIConversation):
+    """API của Groq cùng dạng với OpenAI, khác địa chỉ."""
+
+    URL = "https://api.groq.com/openai/v1/chat/completions"
+
+    def __init__(self, post: Post, api_key: str, model: str, system: str,
+                 tools: list[dict[str, Any]], question: str, max_tokens: int = GROQ_MAX_TOKENS) -> None:
+        super().__init__(post, api_key, model, system, tools, question, min(max_tokens, GROQ_MAX_TOKENS))
+        if model.startswith("openai/gpt-oss"):
+            # Suy luận ít để đỡ tốn hạn mức; không nhận lại phần suy luận trong câu trả lời.
+            self._body.update(reasoning_effort="low", include_reasoning=False)
+
+
 def _arguments(raw: str) -> Any:
     try:
         return json.loads(raw)
@@ -121,4 +136,6 @@ def open_conversation(provider: str, post: Post, api_key: str, model: str, syste
         return AnthropicConversation(post, api_key, model or DEFAULT_ANTHROPIC_MODEL, system, tools, question)
     if provider == "openai" and model:
         return OpenAIConversation(post, api_key, model, system, tools, question)
+    if provider == "groq":
+        return GroqConversation(post, api_key, model or DEFAULT_GROQ_MODEL, system, tools, question)
     raise AgentError("not_configured")

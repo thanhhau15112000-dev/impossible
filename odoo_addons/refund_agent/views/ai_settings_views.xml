@@ -14,8 +14,9 @@
                     <field name="api_key" password="True" invisible="provider == 'off'"
                            placeholder="Dán API key; để trống nếu giữ key đã lưu"/>
                     <field name="model" invisible="provider == 'off'" required="provider == 'openai'"
-                           placeholder="Claude: để trống dùng claude-opus-5-6"/>
+                           placeholder="Để trống dùng model mặc định (Claude, Groq)"/>
                 </group>
+                <p class="text-muted" invisible="provider == 'off'">Key này dùng cho trợ lý trên Ticket và ô chat của khách trên web, chung một hạn mức.</p>
                 <footer>
                     <button name="action_check" type="object" string="Lưu và kiểm tra kết nối"
                             class="btn-primary" invisible="provider == 'off'"/>

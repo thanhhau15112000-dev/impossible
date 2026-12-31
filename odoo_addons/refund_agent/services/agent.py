@@ -62,12 +62,25 @@ def amounts(text: str) -> set[int]:
     return found
 
 
+_FIGURE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(%|ngày)", re.IGNORECASE)
+
+
+def unsupported_figures(answer: str, context: str) -> bool:
+    """Câu trả lời có số tiền, tỷ lệ hoặc số ngày không nằm trong dữ liệu đã gửi."""
+    def figures(text: str) -> set[tuple[str, str]]:
+        return {(number.replace(",", "."), unit.lower()) for number, unit in _FIGURE.findall(text)}
+
+    return bool(amounts(answer) - amounts(context) or figures(answer) - figures(context))
+
+
 class AgentError(Exception):
     """Lượt hỏi phải dừng. ``code`` cho giao diện biết báo gì."""
 
-    def __init__(self, code: str, detail: str = "") -> None:
+    def __init__(self, code: str, detail: str = "", hint: str = "") -> None:
         super().__init__(detail or code)
         self.code = code
+        # Mã HTTP và loại lỗi của nhà cung cấp, đủ ngắn và an toàn để đưa ra console trình duyệt.
+        self.hint = hint
 
 
 @dataclass(frozen=True)

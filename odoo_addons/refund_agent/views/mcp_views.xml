@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_mcp_connect" model="ir.ui.view">
+        <field name="name">refund.mcp.connect.form</field>
+        <field name="model">refund.mcp.connect</field>
+        <field name="arch" type="xml">
+            <form string="Kết nối MCP">
+                <p>Ứng dụng AI (ví dụ Claude Code) tra đơn, hồ sơ, chính sách và số tiền đã tính bằng quyền tài khoản của bạn. Ứng dụng chỉ đọc được, không sửa hay duyệt gì.</p>
+                <p class="text-muted">Dữ liệu đọc được sẽ đi tới nhà cung cấp AI mà ứng dụng đó dùng.</p>
+                <h5>Kết nối qua đăng nhập trên trình duyệt</h5>
+                <p>Chép đoạn dưới và dán vào ô chat của Claude Code. Không cần key.</p>
+                <field name="prompt" widget="CopyClipboardChar" readonly="1"/>
+                <h5 class="mt-4">Tạo key thủ công</h5>
+                <p class="text-muted">Dùng khi ứng dụng không đăng nhập được qua trình duyệt.</p>
+                <group>
+                    <field name="name"/>
+                    <field name="duration"/>
+                </group>
+                <p class="text-muted">Thu hồi key: menu tài khoản → My Preferences (Tùy chọn của tôi) → Security (Bảo mật), xóa key có tên bắt đầu bằng "MCP:".</p>
+                <footer>
+                    <button name="action_create_key" type="object" string="Tạo key" class="btn-primary"/>
+                    <button special="cancel" string="Đóng"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_mcp_key" model="ir.ui.view">
+        <field name="name">refund.mcp.key.form</field>
+        <field name="model">refund.mcp.key</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="insecure" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="not insecure">
+                    Địa chỉ đang dùng HTTP nên key đi qua mạng không mã hóa. Chỉ dùng trong mạng tin cậy.
+                </div>
+                <h5>Claude Code</h5>
+                <p>Chạy lệnh này trong terminal:</p>
+                <field name="command" widget="CopyClipboardChar" readonly="1"/>
+                <h5 class="mt-3">Ứng dụng khác (cấu hình JSON)</h5>
+                <p>Cấu hình có chứa key, không commit vào Git.</p>
+                <field name="config" widget="CopyClipboardChar" readonly="1"/>
+                <group class="mt-3">
+                    <field name="url" widget="CopyClipboardChar" readonly="1"/>
+                    <field name="key" widget="CopyClipboardChar" readonly="1"/>
+                </group>
+                <footer>
+                    <button special="cancel" string="Đã lưu key"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_mcp_connect" model="ir.actions.act_window">
+        <field name="name">Kết nối MCP</field>
+        <field name="res_model">refund.mcp.connect</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_mcp_connect" parent="menu_refund_root" name="Kết nối MCP"
+              action="action_mcp_connect" sequence="80"/>
+</odoo>
