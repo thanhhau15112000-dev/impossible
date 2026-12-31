@@ -28,7 +28,7 @@ export default {
     headers.set("X-Forwarded-For", request.headers.get("CF-Connecting-IP") ?? "");
 
     // Ghép chuỗi để đường dẫn bắt đầu bằng "//" không đổi được máy đích.
-    const target = `http://h03-preview-odoo:8069${url.pathname}${url.search}`;
+    const target = `http://impossible-odoo:8069${url.pathname}${url.search}`;
     return env.ODOO.fetch(
       new Request(target, {
         method: request.method,

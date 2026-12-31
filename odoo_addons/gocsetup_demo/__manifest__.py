@@ -24,11 +24,13 @@
         "views/res_partner_views.xml",
         "views/address_templates.xml",
         "views/website_templates.xml",
+        "views/sepay_views.xml",
     ],
     "assets": {
         "web.assets_frontend": [
             "gocsetup_demo/static/src/scss/gocsetup_theme.scss",
             "gocsetup_demo/static/src/js/vn_address.js",
+            "gocsetup_demo/static/src/js/sepay_portal.js",
         ],
         "portal.assets_chatter_style": [
             "gocsetup_demo/static/src/scss/portal_chatter_dark.scss",

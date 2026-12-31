@@ -1862,3 +1862,171 @@ form[name="address_form"] {
   background-color: #161920;
   color: #f4f5f7;
 }
+
+/* SePay VietQR card trên trang chi tiết đơn hàng Portal */
+.gs-sepay-card {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  padding: 1.25rem;
+  background-color: var(--gs-surface);
+  border: 1px solid var(--gs-line);
+  border-radius: 12px;
+  color: var(--gs-ink);
+}
+
+.gs-sepay-qr-frame {
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 0.5rem;
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+}
+
+.gs-sepay-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.45rem;
+}
+
+.gs-sepay-title {
+  color: var(--gs-ink);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.gs-sepay-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border: 1px solid var(--gs-line-hover);
+  color: var(--gs-muted);
+  background-color: var(--gs-input-bg);
+
+  &.is-paid {
+    color: #0e1014;
+    background-color: #ffffff;
+    border-color: #ffffff;
+  }
+}
+
+.gs-sepay-desc {
+  color: var(--gs-muted);
+  font-size: 0.875rem;
+  margin-bottom: 0.9rem;
+}
+
+.gs-sepay-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.65rem 1.25rem;
+  margin: 0 0 1rem;
+
+  dt {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--gs-muted);
+    margin-bottom: 0.1rem;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--gs-ink);
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+}
+
+.gs-sepay-amount {
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.gs-sepay-copy-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.gs-sepay-code {
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  background-color: var(--gs-input-bg);
+  border: 1px solid var(--gs-line-hover);
+  color: #ffffff;
+  font-size: 0.875rem;
+}
+
+.gs-sepay-copy-btn {
+  border: 1px solid var(--gs-line-hover);
+  background: transparent;
+  color: var(--gs-muted);
+  border-radius: 6px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  &:hover {
+    color: #ffffff;
+    border-color: #ffffff;
+  }
+}
+
+.gs-sepay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.gs-sepay-check-btn {
+  padding: 0.45rem 1.05rem;
+  font-size: 0.875rem;
+}
+
+.gs-sepay-status {
+  color: var(--gs-muted);
+  font-size: 0.8125rem;
+}
+
+.gs-sepay-paid {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--gs-ink);
+
+  strong {
+    color: #ffffff;
+    font-size: 1rem;
+  }
+
+  span {
+    color: var(--gs-muted);
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .gs-sepay-card {
+    grid-template-columns: 1fr;
+  }
+
+  .gs-sepay-qr-frame {
+    max-width: 220px;
+  }
+}
