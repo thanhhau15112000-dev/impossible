@@ -16,6 +16,8 @@ _logger = logging.getLogger(__name__)
 SOURCE_LABELS = {
     "tim_don_hang": "Kết quả tìm đơn",
     "doc_ho_so": "Hồ sơ Ticket",
+    "viec_dang_cho": "Việc đang chờ",
+    "tim_ticket": "Danh sách Ticket",
     "tra_chinh_sach": "Chính sách áp dụng",
     "doc_de_xuat": "Số tiền Odoo đã tính",
 }

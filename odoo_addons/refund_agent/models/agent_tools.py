@@ -41,7 +41,16 @@ TOOLS = [
     {"name": "doc_de_xuat",
      "description": "Đọc số tiền hoàn Odoo đã tính cho Ticket và cách tính. Không tính lại.",
      "input_schema": _schema(ma_ticket=TICKET)},
+    {"name": "viec_dang_cho",
+     "description": "Liệt kê Ticket đang đến lượt tài khoản này xử lý, theo vai trò được cấp.",
+     "input_schema": _schema()},
+    {"name": "tim_ticket",
+     "description": "Tìm Ticket theo mã đơn hiển thị trên Ticket.",
+     "input_schema": _schema(ma_don=_text_input("Mã đơn, ví dụ SO001 hoặc POS101"))},
 ]
+# Công cụ chỉ hiện với các vai này. Công cụ không nêu ở đây thì mọi vai hoàn tiền đều thấy.
+TOOL_ROLES = {"viec_dang_cho": ("intake", "inspection", "approval", "manager", "payout")}
+SCAN_LIMIT = 200
 
 
 class RefundAgentTools(models.AbstractModel):
@@ -49,12 +58,12 @@ class RefundAgentTools(models.AbstractModel):
     _description = "Công cụ đọc dữ liệu hoàn tiền cho agent"
 
     @api.model
-    def _allowed(self) -> bool:
-        return any(self.env.user.has_group("refund_agent.group_refund_" + role) for role in ROLES)
+    def _allowed(self, roles: tuple[str, ...] = ROLES) -> bool:
+        return any(self.env.user.has_group("refund_agent.group_refund_" + role) for role in roles)
 
     @api.model
     def _specs(self) -> list[dict[str, Any]]:
-        return TOOLS
+        return [tool for tool in TOOLS if self._allowed(TOOL_ROLES.get(tool["name"], ROLES))]
 
     @api.model
     def _call(self, name: str, arguments: Any) -> dict[str, Any]:
@@ -69,6 +78,8 @@ class RefundAgentTools(models.AbstractModel):
             return {"error": "invalid_arguments", "message": "Tham số không hợp lệ."}
         if not self._allowed():
             return {"error": "permission", "message": "Tài khoản không có quyền hoàn tiền."}
+        if spec not in self._specs():
+            return {"error": "permission", "message": "Vai trò của tài khoản không dùng công cụ này."}
         try:
             data = getattr(self, "_tool_" + name)(**{key: value.strip() for key, value in arguments.items()})
         except AccessError:
@@ -87,6 +98,30 @@ class RefundAgentTools(models.AbstractModel):
     def _label(self, record: Any, field: str) -> str:
         value = record[field]
         return dict(record._fields[field]._description_selection(self.env)).get(value, value or "")
+
+    def _ticket_list(self, domain: list[Any], keep: Any) -> dict[str, Any]:
+        """Lọc theo giá trị đang hiển thị trên Ticket, trong các Ticket mới nhất."""
+        cases = self.env["refund.case"].search(
+            [("company_id", "=", self.env.company.id), *domain], order="id desc", limit=SCAN_LIMIT + 1)
+        found = cases[:SCAN_LIMIT].filtered(keep)
+        return {
+            "tong": len(found),
+            "chua_xet_het": len(cases) > SCAN_LIMIT,
+            "ticket": [{
+                "ma_ticket": case.name,
+                "trang_thai": self._label(case, "state"),
+                "ma_don": case.flow_order or None,
+                "san_pham": case.flow_product or None,
+                "luot_xu_ly": case.turn_hint or None,
+                "buoc_tiep_theo": case.next_hint or None,
+            } for case in found[:20]],
+        }
+
+    def _tool_viec_dang_cho(self) -> dict[str, Any]:
+        return self._ticket_list([("state", "not in", ("closed", "cancelled"))], lambda case: case.turn_mine)
+
+    def _tool_tim_ticket(self, ma_don: str) -> dict[str, Any]:
+        return self._ticket_list([], lambda case: (case.flow_order or "").upper() == ma_don.upper())
 
     def _tool_tim_don_hang(self, ma: str, kieu: str) -> dict[str, Any]:
         results = lookup_order(self.env["refund.order.lookup"]._lookup_session(), ma, kieu)

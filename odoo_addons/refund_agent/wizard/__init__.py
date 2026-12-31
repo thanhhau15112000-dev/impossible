@@ -3,3 +3,4 @@ from . import return_flow
 from . import return_shipping
 from . import amount_breakdown
 from . import ai_settings
+from . import mcp_connect

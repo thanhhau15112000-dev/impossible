@@ -1,1 +1,1 @@
-from . import mcp
+from . import mcp, mcp_oauth

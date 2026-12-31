@@ -14,6 +14,8 @@ Addon có một bộ công cụ chỉ đọc dùng chung cho hai lối vào: khu
 | `doc_ho_so` | `ma_ticket` | |
 | `tra_chinh_sach` | `ma_ticket` | |
 | `doc_de_xuat` | `ma_ticket` | Đọc số tiền và cách tính Odoo đã lưu trên Ticket. Chưa tính tạm khi Ticket chưa có đánh giá, khác `tinh_de_xuat` trong hợp đồng. |
+| `viec_dang_cho` | không | Ticket đang đến lượt người gọi, tối đa 20. Chỉ hiện với Tiếp nhận, Kho, Người duyệt, Quản lý, Kế toán chi. |
+| `tim_ticket` | `ma_don` | Ticket theo mã đơn đang hiển thị trên Ticket, tối đa 20. |
 
 `goi_y_thay_the`, `doc_bao_cao`, `tao_nhap_ho_so` và `lap_phieu_nhan_tra` chưa có. Mỗi câu hỏi trong khung Trợ lý là một lượt riêng, không nhớ câu trước.
 
@@ -29,7 +31,13 @@ Các biến `AI_*` trong `.env.example` chưa được code đọc.
 
 ### Kết nối MCP
 
-Endpoint nhận JSON-RPC qua HTTP, không giữ phiên. Người dùng tạo API key trong **Preferences → Security** rồi cấu hình client gửi `Authorization: Bearer <api_key>` tới `https://<máy chủ>/refund_agent/mcp`. Công cụ chạy bằng quyền của chủ key. Tài khoản không thuộc nhóm hoàn tiền bị từ chối.
+Nhân viên thuộc nhóm hoàn tiền vào **Trả hàng và hoàn tiền → Kết nối MCP**, đặt tên ứng dụng, chọn hạn, bấm **Tạo key** và nhập lại mật khẩu. Màn hình hiện một lần lệnh `claude mcp add` cho Claude Code và cấu hình JSON cho ứng dụng khác. Cả hai đều chứa key, không commit vào Git.
+
+Cách chính là đăng nhập trên trình duyệt (OAuth 2.1, PKCE). Đoạn chép ở đầu màn hình chỉ chứa địa chỉ. Lần kết nối đầu, ứng dụng mở trình duyệt, người dùng đăng nhập Odoo, nhập lại mật khẩu và bấm **Cho phép**. Token là key `refund_agent.mcp` hạn 7 ngày (hoặc ngắn hơn theo giới hạn của nhóm), hết hạn thì đăng nhập lại. Chỉ nhận địa chỉ trả về trên máy người dùng (`localhost`), nên ứng dụng chạy trên máy chủ từ xa không dùng được cách này. Chuẩn MCP đòi HTTPS khi truy cập từ máy khác.
+
+Endpoint `POST /refund_agent/mcp` nhận JSON-RPC qua HTTP, không giữ phiên, và đòi header `Authorization: Bearer <key>`. Công cụ chạy bằng quyền của chủ key. Key tạo ở màn hình này chỉ dùng được cho MCP, không gọi được XML-RPC hay API khác của Odoo. Key API tạo trong **My Preferences (Tùy chọn của tôi) → Security (Bảo mật)** vẫn được endpoint nhận, nhưng key đó mở toàn bộ quyền của tài khoản nên không đưa cho ứng dụng AI.
+
+Thu hồi: **My Preferences (Tùy chọn của tôi) → Security (Bảo mật)**, xóa key có tên bắt đầu bằng `MCP:`. Khách portal không dùng MCP.
 
 ## Phạm vi tích hợp
 
