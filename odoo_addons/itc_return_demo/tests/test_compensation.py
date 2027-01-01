@@ -264,6 +264,15 @@ class TestCompensation(TransactionCase):
         self._pay(case, 840000, 200000)
         self._open_as_cashier(case.credit_id, case.payment_id, case.compensation_payment_id)
 
+    def test_cashier_opens_counter_documents(self):
+        case = self._ticket("POS001", "GS-07", 200000)
+        self._pay(case, 2439000, 200000)
+        self._open_as_cashier(case.line_ids.pos_line_id.order_id, case.pos_refund_id)
+        self.env.invalidate_all()
+        refund = case.pos_refund_id.with_user(self.cashier)
+        self.assertTrue(refund.lines.mapped("qty"))
+        self.assertTrue(refund.payment_ids.mapped("amount"))
+
     def test_cashier_sees_payee_and_approver_before_paying(self):
         case = self._ticket("SO001", "GS-09", 0)
         view = case.with_user(self.cashier).get_view(view_type="form")["arch"]
