@@ -183,6 +183,15 @@ class TestPortalCustomer(HttpCase):
         self._step(case, self.inspector)
         self.assertEqual(case.state, "received")
 
+    def test_goods_that_cannot_be_held_still_create_the_ticket(self):
+        """Ví dụ giao nhiều đợt: khách vẫn gửi được, Ticket chờ Tiếp nhận xử lý, không giữ dở dang."""
+        with patch.object(type(self.env["refund.case"]), "_prepare_receipt", autospec=True,
+                          side_effect=UserError("Các sản phẩm giao khác đợt cần lập phiếu trả riêng.")):
+            case, _page = self._send(return_method="counter")
+        self.assertEqual((case.state, case.return_method, bool(case.return_picking_id)),
+                         ("verified", False, False))
+        self._received(case)
+
     def test_typed_serial_is_checked_and_held(self):
         order, line = self._serial_order(("SN-A", "SN-B"))
         data = {f"reason_{line.id}": "damaged", f"qty_{line.id}": "1", "return_method": "counter"}
