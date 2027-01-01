@@ -71,7 +71,7 @@ Các ca còn lại:
 | K12 đến K14 | Hủy một trong hai chiếc, hàng hỏng hoặc mất lúc chờ giao lại |
 | K15 đến K17 | Chính sách lúc mua, ngày cuối của hạn, kho kiểm lại lỗi |
 | K18 đến K20 | COD chưa thu, vượt thực thu 1đ, đồng lẻ, hai người xử lý cùng nhóm ưu đãi |
-| K22, K23 | Đổi tài khoản sau khi duyệt, bồi thường và khiếu nại sau khi chi |
+| K22, K23 | Đổi tài khoản sau khi duyệt, bồi thường và chặn khiếu nại sau khi chi |
 | K24 | Đổi thời hạn lưu bằng chứng, mở lại Ticket |
 | K25, K28 | Agent xin gỡ chặn, người duyệt bị thu quyền khi đang mở hồ sơ |
 | K26, K27 | Bảo hành có phí, cảnh báo số lần hoàn |

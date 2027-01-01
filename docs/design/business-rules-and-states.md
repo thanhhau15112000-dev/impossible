@@ -113,7 +113,7 @@ stateDiagram-v2
     paid --> closed : Hoàn tất nghĩa vụ hàng và tiền (D33)
     closed --> reopened : Khiếu nại hoặc cần đối soát lại (D14 dừng xóa media, D34)
     reopened --> waiting_confirm : Khiếu nại TRƯỚC khi chi -> tính lại, xác nhận và duyệt lại (D26, D34)
-    reopened --> closed : Khiếu nại SAU khi chi (đã xong yêu cầu điều chỉnh liên kết) hoặc hết nghĩa vụ hàng & tiền (D33, D34)
+    reopened --> closed : Hết nghĩa vụ hàng & tiền (D33)
 ```
 
 > **Quy ước thiết kế cho T04 (`refund.case`) và `refund.payout`:**
@@ -127,7 +127,7 @@ stateDiagram-v2
 > - **D11c (Chưa phát hiện lỗi):** Không tạo trạng thái chính mới và không thêm trường `inspection_substate` trên `refund.case`; thống nhất dùng trường `inspection_state` hiện có trên **`refund.case.line`** với giá trị **`fault_not_reproduced`**. Ticket giữ trạng thái `inspected`, hiển thị *"Chưa phát hiện lỗi – Chờ bổ sung bằng chứng hoặc kiểm tra lại"*, không trừ phí; khi khách bổ sung bằng chứng, nhân viên kiểm tra lại, lưu lịch sử từng lần kiểm và chuyển tiếp khi đủ căn cứ.
 > - **D34 (Khiếu nại):** tách hai nhánh:
 >   - **Trước khi chi** (chưa có `refund.payout` `succeeded`): tính lại phương án trên Ticket gốc (`reopened → waiting_confirm`), gửi khách xác nhận lại (`D26`) và duyệt lại.
->   - **Sau khi đã chi** (đã `paid` `400.000đ`): **giữ nguyên giao dịch `400.000đ` đã hoàn**, mà **tạo một yêu cầu điều chỉnh riêng cho phần chênh lệch `50.000đ` liên kết về Ticket gốc**.
+>   - **Sau khi đã chi** (đã `paid` `400.000đ`): **giữ nguyên giao dịch `400.000đ` đã hoàn**, không nhận khiếu nại về kết quả.
 
 ### Bảng điều kiện chuyển trạng thái và tác động (cho các hàm `action_*` của T04)
 
@@ -155,9 +155,9 @@ stateDiagram-v2
 | Trước chi → `cancelled` | `action_cancel()` | Trước duyệt do chủ đơn đã xác minh hoặc nhân viên có quyền. Sau duyệt chỉ quản lý | Không hủy trực tiếp khi đang `received`, phải qua kiểm hàng. Ticket đang chờ xác minh sê-ri tính là còn giữ hàng; Quản lý từ chối nhận và xác nhận đã trả lại hàng thì hủy theo `CS-3.4`. Đang `requested`, có lý do, hết nghĩa vụ hàng, vận chuyển và phí, hết tranh chấp. Không có giao dịch đang chạy, chưa rõ hoặc thành công. | Lưu kết quả, người xác nhận và thời điểm. Thu hồi chỉ thị chi và giải phóng phần chưa hoàn đúng một lần. |
 | Rút hoặc bác yêu cầu → `waiting_confirm` | `action_reassess_cancel()` | Chủ đơn rút hoặc quản lý bác có lý do | Chưa chi, không còn đối soát và kho vẫn giữ đúng hàng. | Ghi `withdrawn_hold`, vô hiệu bản cũ, tăng phiên bản, xin xác nhận và duyệt lại. |
 | `approved` → tiếp tục chờ kế toán | `action_release_hold()` | Chỉ quản lý | Đang `withdrawn_hold`, đủ điều kiện C6, khách xác nhận và người có quyền đã duyệt đúng bản mới. | Gỡ giữ về `none` và ghi lịch sử. Kế toán vẫn phải kiểm tra lại trước khi chi. |
-| `closed → reopened` | `action_reopen()` | NV có quyền / Quản lý | Có lý do mở lại (khiếu nại `D34` hoặc đối soát). | Khôi phục hiển thị media và tạm dừng lịch xóa (`D14`). Nếu **đã chi trước đó** (`paid`), giữ nguyên chứng từ cũ đã hoàn và tạo **yêu cầu điều chỉnh riêng cho phần chênh lệch** liên kết về Ticket gốc (`D34`); ghi `refund.event`. |
+| `closed → reopened` | `action_reopen()` | NV có quyền / Quản lý | Có lý do mở lại (khiếu nại trước khi chi theo `D34`, hoặc đối soát). | Khôi phục hiển thị media và tạm dừng lịch xóa (`D14`). Nếu **đã chi trước đó** (`paid`), giữ nguyên chứng từ cũ đã hoàn và tạo **yêu cầu điều chỉnh riêng cho phần chênh lệch** liên kết về Ticket gốc (đối soát); ghi `refund.event`. |
 | `reopened → waiting_confirm` | `action_reassess_reopened()` | NV có quyền / Quản lý | Chỉ áp dụng cho khiếu nại **trước khi chi** (chưa có `refund.payout` `succeeded` trên Ticket gốc). Chặn nếu Ticket gốc đã chi tiền để tránh hoàn thừa. | Tăng `version`, tính lại phương án mới (vd `400.000đ → 450.000đ`), gửi khách xác nhận lại (`D26`) và duyệt lại, ghi `refund.event`. |
-| `reopened → closed` | `action_close_reopened()` | NV có quyền / Quản lý | Đã hoàn tất toàn bộ nghĩa vụ phát sinh về hàng và tiền sau khiếu nại (`D33`): đã xử lý xong yêu cầu điều chỉnh chênh lệch liên kết (nếu khiếu nại sau chi) hoặc hoàn tất bàn giao có xác nhận. | Cập nhật `closed_at` theo lần đóng mới nhất, tính lại `delete_after` bằng TTL gốc của bộ media (`D14`), ghi `refund.event`. |
+| `reopened → closed` | `action_close_reopened()` | NV có quyền / Quản lý | Đã hoàn tất toàn bộ nghĩa vụ phát sinh về hàng và tiền (`D33`): đã hoàn tất bàn giao có xác nhận. | Cập nhật `closed_at` theo lần đóng mới nhất, tính lại `delete_after` bằng TTL gốc của bộ media (`D14`), ghi `refund.event`. |
 
 ---
 
@@ -184,7 +184,7 @@ Kiểm tra yêu cầu hủy và ghi bắt đầu chi trong cùng giao dịch có
 | Thay đổi số lượng, kiểm hàng hoặc phương thức sau khi khách đồng ý / sau duyệt | `D26` | Tăng `version`, vô hiệu hóa đề xuất cũ, tính lại, gửi thông báo cũ & mới qua email/SMS và chờ khách xác nhận lại rồi mới duyệt lại. | `H04`, `T07`, `H09` |
 | Mất phản hồi khi tạo GHN, lập phiếu kho hoặc chi tiền | `D15`, `D17`, `D32` | Tra cứu kết quả cũ theo mã yêu cầu (idempotency); với chi tiền đặt `refund.payout.state = 'reconciling'` (Ticket giữ `approved`, khóa sửa/hủy/chi lại qua trường tính từ chứng từ), không tự gửi lần hai. | `H08`, `H09`, `H10`, `T10` |
 | AI timeout, sai cấu trúc hoặc bị ép duyệt/chi/vượt quyền | `D36`, `P0-13` | Dừng lượt agent, không ghi trái phép; hiển thị dữ liệu Odoo đã kiểm chứng để nhân viên thao tác tiếp trên biểu mẫu. | `H07`, `H08`, `T11` |
-| Khiếu nại trước và sau khi đã chi tiền | `D34`, `D14`, `D26` | **Trước khi chi:** tính lại phương án trên Ticket gốc, xin xác nhận lại (`D26`) và duyệt lại. **Sau khi đã chi:** giữ nguyên giao dịch đã hoàn, mở lại/tạo **yêu cầu điều chỉnh riêng phần chênh lệch** liên kết Ticket gốc, tạm dừng xóa media và chỉ đóng lại khi xong toàn bộ nghĩa vụ phát sinh. | `Q09`, `H04`, `T04` |
+| Khiếu nại trước khi chi | `D34`, `D14`, `D26` | **Trước khi chi:** tính lại phương án trên Ticket gốc, xin xác nhận lại (`D26`) và duyệt lại. **Đã chi:** giữ nguyên giao dịch, không nhận khiếu nại về kết quả. | `Q09`, `H04`, `T04` |
 
 ---
 
