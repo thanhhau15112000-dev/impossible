@@ -47,3 +47,6 @@ access_inspection_rule_inspection,inspection_rule inspection,model_refund_inspec
 access_inspection_rule_manager,inspection_rule manager,model_refund_inspection_rule,group_refund_manager,1,0,0,0
 access_inspection_rule_payout,inspection_rule payout,model_refund_inspection_rule,group_refund_payout,1,0,0,0
 access_inspection_rule_report,inspection_rule report,model_refund_inspection_rule,group_refund_report,1,0,0,0
+access_pos_order_payout,pos.order payout,point_of_sale.model_pos_order,group_refund_payout,1,0,0,0
+access_pos_order_line_payout,pos.order.line payout,point_of_sale.model_pos_order_line,group_refund_payout,1,0,0,0
+access_pos_payment_payout,pos.payment payout,point_of_sale.model_pos_payment,group_refund_payout,1,0,0,0

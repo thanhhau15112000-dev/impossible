@@ -67,9 +67,10 @@
                 <group invisible="state not in ('approved', 'paid')" groups="refund_agent.group_refund_payout,refund_agent.group_refund_manager">
                     <field name="payee_info"/>
                     <field name="refund_method" readonly="1"/>
+                    <field name="refund_approver_id" string="Người đã duyệt" options="{'no_open': True}"/>
                 </group>
                 <group invisible="not compensation_payment_id">
-                    <field name="compensation_payment_id" options="{'no_open': True}"/>
+                    <field name="compensation_payment_id"/>
                 </group>
                 <button name="action_correct_compensation" type="object" string="Sửa bồi thường"
                         groups="refund_agent.group_refund_intake"
