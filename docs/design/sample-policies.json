@@ -22,7 +22,6 @@
         "deadline_anchor_pos": "order_date",
         "require_human_approval": true,
         "separate_approver_and_cashier": true,
-        "shift_lead_max_amount_vnd": 4999999,
         "opened_box_restocking_pct": 10,
         "missing_box_deduction_pct": 2,
         "missing_box_applies_to_defect": false,
@@ -173,7 +172,7 @@
         {
           "code": "CS-8.1",
           "group": "Thẩm quyền duyệt",
-          "summary": "Mọi khoản hoàn đều cần con người duyệt (D27). Trưởng ca duyệt hồ sơ dưới 5.000.000đ không có ngoại lệ đặc biệt."
+          "summary": "Mọi khoản hoàn đều cần con người duyệt (D27). Quản lý duyệt mọi khoản."
         },
         {
           "code": "CS-8.2",
@@ -201,7 +200,6 @@
         "deadline_anchor_pos": "order_date",
         "require_human_approval": true,
         "separate_approver_and_cashier": true,
-        "shift_lead_max_amount_vnd": 1999999,
         "opened_box_restocking_pct": 15,
         "missing_box_deduction_pct": 5,
         "missing_box_applies_to_defect": false,
@@ -277,7 +275,7 @@
         {
           "code": "TM-8.1",
           "group": "Thẩm quyền duyệt",
-          "summary": "Mọi khoản hoàn cần con người duyệt; trưởng ca duyệt dưới 2.000.000đ, quản lý duyệt từ 2.000.000đ trở lên."
+          "summary": "Mọi khoản hoàn cần con người duyệt; Quản lý duyệt mọi khoản."
         }
       ]
     }

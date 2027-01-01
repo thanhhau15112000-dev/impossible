@@ -116,7 +116,7 @@ class TestRefundCase(TransactionCase):
         cls.approval_user = new_test_user(
             cls.env,
             login="h04_approval",
-            groups="base.group_user,refund_agent.group_refund_approval",
+            groups="base.group_user,refund_agent.group_refund_manager",
         )
 
     def _create_sales_case(self, qty: int = 1, **extra):
@@ -246,7 +246,7 @@ class TestRefundCase(TransactionCase):
         with self.assertRaises(UserError):
             case.with_user(self.intake_user).unlink()
 
-        # Báo cáo & Phê duyệt chỉ đọc
+        # Báo cáo & Quản lý chỉ đọc
         with self.assertRaises(AccessError):
             case.with_user(self.report_user).write({"refund_method": "cash"})
         with self.assertRaises(AccessError):

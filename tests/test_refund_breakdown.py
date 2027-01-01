@@ -53,10 +53,9 @@ def test_refused_line_stops_before_money() -> None:
 
 
 def test_approval_names_the_role_and_limit() -> None:
-    stage = approval_stage("shift_lead", 1_499_000, 4_999_999)
-    assert stage and stage.value == "Trưởng ca"
-    assert ("Trưởng ca duyệt đến", "4.999.999đ") in stage.details
-    assert approval_stage(None, 0, None) is None
+    stage = approval_stage("manager", 1_499_000)
+    assert stage and stage.value == "Quản lý"
+    assert approval_stage(None, 0) is None
 
 
 def test_missing_box_waiver_uses_recorded_evidence() -> None:

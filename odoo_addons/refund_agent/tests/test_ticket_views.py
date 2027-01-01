@@ -10,7 +10,7 @@ from odoo.tests import TransactionCase, new_test_user, tagged
 
 from ..models.refund_case import _STATE_TRANSITION, TICKET_STATES
 
-GROUPS = ("intake", "inspection", "approval", "payout", "admin", "report")
+GROUPS = ("intake", "inspection", "manager", "payout", "admin", "report")
 
 
 @tagged("post_install", "-at_install")

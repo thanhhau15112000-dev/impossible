@@ -1,4 +1,6 @@
 import logging
+import re
+import uuid
 
 from odoo import Command, fields, http
 from odoo.http import request
@@ -8,6 +10,8 @@ from odoo.addons.refund_agent.services.contracts import ValidationError as Order
 from odoo.addons.refund_agent.services.ticket_intake import available_quantity
 from odoo.addons.refund_agent.wizard.return_flow import clean_reasons, lock_source_lines
 from werkzeug.exceptions import Forbidden, NotFound
+
+from .customer import MAX_COMPLAINTS, METHODS, read_pickup
 
 
 _logger = logging.getLogger(__name__)
@@ -56,12 +60,13 @@ def evidence_type(data: bytes) -> str | None:
     return None
 
 
-def read_evidence(uploads) -> list[tuple[str, bytes, str]]:
-    files, total = [], 0
+def read_evidence(uploads, images: int = 0, videos: int = 0, total: int = 0) -> list[tuple[str, bytes, str]]:
+    """Giới hạn tính trên cả Ticket, nên tệp đã gửi trước đó được truyền vào."""
+    files = []
     for upload in uploads:
         if not upload.filename:
             continue
-        if len(files) > IMAGE_LIMIT:
+        if len(files) + images + videos > IMAGE_LIMIT:
             raise UserError("Chỉ gửi tối đa 6 ảnh và 1 video.")
         data = upload.read(VIDEO_BYTES + 1)
         kind = evidence_type(data)
@@ -71,8 +76,8 @@ def read_evidence(uploads) -> list[tuple[str, bytes, str]]:
             raise UserError(f"{upload.filename}: vượt dung lượng cho phép.")
         total += len(data)
         files.append((upload.filename[-100:], data, kind))
-    images = sum(kind.startswith("image/") for _, _, kind in files)
-    if images > IMAGE_LIMIT or len(files) - images > 1:
+    new_images = sum(kind.startswith("image/") for _, _, kind in files)
+    if images + new_images > IMAGE_LIMIT or videos + len(files) - new_images > 1:
         raise UserError("Chỉ gửi tối đa 6 ảnh và 1 video.")
     if total > TOTAL_BYTES:
         raise UserError("Tổng dung lượng vượt 80 MB.")
@@ -80,23 +85,49 @@ def read_evidence(uploads) -> list[tuple[str, bytes, str]]:
 
 
 class CustomerReturns(http.Controller):
+    def _attachments(self, case):
+        return request.env["ir.attachment"].sudo().search([
+            ("res_model", "=", "refund.case"), ("res_id", "=", case.id), ("res_field", "=", False)])
+
     def _card(self, case):
         status, next_step = STATUS[case.state]
         card = {"case": case, "status": status, "next": next_step, "amount": False,
                 "amount_label": False, "reasons": [], "rejected": [],
-                "files": request.env["ir.attachment"].sudo().search_count([
-                    ("res_model", "=", "refund.case"), ("res_id", "=", case.id), ("res_field", "=", False)])}
+                "files": len(self._attachments(case)),
+                "can_add": case._evidence_open(), "can_cancel": case._customer_can_cancel(),
+                "can_complain": case._complaint_open(),
+                "complaints_left": MAX_COMPLAINTS - case.complaint_count}
         card.update(self._progress(case))
         declined = case.customer_choice == "decline"
         if declined:
-            card["next"] = ("Hàng đã được bàn giao lại cho bạn." if case.state == "closed"
+            card["next"] = ("Hàng đã được bàn giao lại cho bạn." if case.state in ("closed", "cancelled")
                             else "Bạn đã từ chối phương án. Hãy đến cửa hàng nhận lại hàng."
                             if case.return_channel == "counter"
                             else "Bạn đã từ chối phương án. Cửa hàng sẽ trả lại hàng.")
         elif case.customer_choice == "review" and case.state == "received":
             card["next"] = "Cửa hàng đã nhận yêu cầu kiểm lại."
+        elif case._fault_not_found():
+            card["next"] = "Kho chưa thấy lỗi. Hãy gửi thêm ảnh hoặc video cho thấy lỗi."
+            card["mine"] = True
+        if case.state == "verified" and case.customer_return_method == "ghn":
+            card["next"] = f"Bạn chọn GHN đến lấy: {case.pickup_display}. Cửa hàng sẽ xác nhận rồi đặt đơn. Hãy giữ nguyên hàng và phụ kiện."
+        elif case.state == "verified" and case.customer_return_method == "counter":
+            card["next"] = "Bạn chọn tự mang đến cửa hàng. Đợi cửa hàng xác nhận rồi mang hàng và phụ kiện đến."
+        hold = case.cancel_hold if case.state not in ("cancelled", "closed", "paid") else "none"
+        if case.cancel_reason and case.checking_payment:
+            card["next"] = "Đang kiểm tra kết quả chi, chưa xác nhận hủy."
+        elif hold == "requested":
+            card.update(status="Đã nhận yêu cầu hủy, đang chờ trả hàng", mine=False,
+                        next="Cửa hàng chưa hủy xong. Quản lý sẽ xem và trả lại hàng nếu đồng ý.")
+        elif hold == "withdrawn_hold" and case.cancel_answer:
+            card["next"] = f"Cửa hàng không đồng ý hủy: {case.cancel_answer} " + card["next"]
+        elif case.state == "cancelled" and case.cancel_reason:
+            card["next"] = ("Đã hủy theo yêu cầu của bạn. "
+                            + ("Hàng đã được bàn giao lại cho bạn."
+                               if any(case.line_ids.mapped("received_qty")) else ""))
         row = case.current_assessment_id
-        if not row or row.case_version != case.version or declined or case.state == "cancelled":
+        if (not row or row.case_version != case.version or declined or case.state == "cancelled"
+                or hold == "requested"):
             return card
         # Từ chối một phần: đánh dấu đúng món không được hoàn để khách biết trước khi đồng ý.
         card["rejected"] = [p["line"] for p in (row.evidence or {}).get("parts", []) if p["route"] == "reject"]
@@ -204,6 +235,17 @@ class CustomerReturns(http.Controller):
             raise NotFound()
         return case
 
+    def _available(self, channel, lines):
+        """Trừ cả số đang nằm trong Ticket chờ cửa hàng xử lý, để khách không gửi trùng."""
+        lines = list(lines)
+        key = "sale_line_id" if channel == "sales" else "pos_line_id"
+        waiting = request.env["refund.case.line"].sudo().search([
+            (key, "in", [item.line_ref.line_id for item in lines]), ("case_id.state", "=", "verified")])
+        pending = {}
+        for line in waiting:
+            pending[line[key].id] = pending.get(line[key].id, 0) + line.requested_qty
+        return [(item, max(0, available_quantity(item) - pending.get(item.line_ref.line_id, 0))) for item in lines]
+
     def _lines(self, channel, order):
         reader = request.env["refund.order.source"].with_user(1)
         return read_order_lines(reader._session(), channel, order.id)
@@ -217,9 +259,17 @@ class CustomerReturns(http.Controller):
 
     @http.route("/my/returns", type="http", auth="user", website=True, methods=["GET"])
     def returns(self, **kw):
-        return self._render_returns(sent=kw.get("sent", ""))
+        return self._render_returns(sent=kw.get("sent", ""), again=bool(kw.get("again")),
+                                    done=kw.get("done", ""))
 
-    def _render_returns(self, error: str | None = None, open_order: str = "", sent: str = ""):
+    def _pickup_prefill(self, partner):
+        ward = partner.vn_ward_id.name if "vn_ward_id" in partner._fields else False
+        return {"pickup_name": partner.name, "pickup_phone": partner.phone or "",
+                "pickup_address": partner.street or "", "pickup_ward": ward or partner.street2 or "",
+                "pickup_province": partner.state_id.name or partner.city or ""}
+
+    def _render_returns(self, error: str | None = None, open_order: str = "", sent: str = "",
+                        again: bool = False, done: str = ""):
         partner = self._owner()
         domain = [("company_id", "=", request.env.company.id), ("partner_id", "=", partner.id)]
         cases = request.env["refund.case"].sudo().search(domain, order="id desc")
@@ -236,15 +286,17 @@ class CustomerReturns(http.Controller):
                     blocked.append((order, ", ".join(rows.product_id.mapped("name")),
                                     self._blocked_reason(channel, order, exc)))
                     continue
-                lines = [(item, available_quantity(item)) for item in lines]
-                lines = [entry for entry in lines if entry[1]]
+                lines = [entry for entry in self._available(channel, lines) if entry[1]]
                 if lines:
-                    items.append((channel, order, lines))
+                    # Mỗi biểu mẫu một mã, để bấm gửi hai lần vẫn chỉ ra một Ticket.
+                    items.append((channel, order, lines, uuid.uuid4().hex))
         cases = cases.filtered(lambda c: c._otp_order().partner_id == partner)
         return request.render("itc_return_demo.my_returns", {
             "items": items, "blocked": blocked, "cards": [self._card(c) for c in cases],
             "error": error, "open_order": open_order,
-            "sent": sent if sent in cases.mapped("name") else "",
+            "sent": sent if sent in cases.mapped("name") else "", "again": again,
+            "done": {"evidence": "Đã gửi thêm ảnh, video.", "cancel": "Đã ghi nhận yêu cầu hủy."}.get(done),
+            "methods": METHODS, "pickup": self._pickup_prefill(partner),
         })
 
     @http.route("/my/returns/request/<string:channel>/<int:order_id>",
@@ -253,19 +305,26 @@ class CustomerReturns(http.Controller):
         order = self._order(channel, order_id)
         lines = order.order_line if channel == "sales" else order.lines
         lock_source_lines(request.env.cr, channel, lines.ids)
+        # Lần bấm sau chờ ở khóa trên, rồi thấy Ticket của lần bấm trước.
+        key = kw.get("request_key", "")
+        key = key if re.fullmatch(r"[0-9a-f]{32}", key) else False
+        existing = key and request.env["refund.case"].sudo().search([
+            ("partner_id", "=", order.partner_id.id), ("portal_request_key", "=", key)])
+        if existing:
+            return request.redirect(f"/my/returns?sent={existing.name}&again=1")
         try:
             source_lines = self._lines(channel, order)
         except OrderDataError as exc:
             reason = self._blocked_reason(channel, order, exc)
             return self._render_returns(f"Đơn {order.name} chưa trả hàng online được. {reason}")
         commands = []
-        for line in source_lines:
+        for line, left in self._available(channel, source_lines):
             line_id = line.line_ref.line_id
             reason = kw.get(f"reason_{line_id}")
             qty = kw.get(f"qty_{line_id}", "0")
             if not reason:
                 continue
-            if (not qty.isdecimal() or len(qty) > 6 or not 1 <= int(qty) <= available_quantity(line)
+            if (not qty.isdecimal() or len(qty) > 6 or not 1 <= int(qty) <= left
                     or reason not in ("damaged", "wrong_item", "not_as_described", "change_of_mind")):
                 return self._render_returns("Nhập số lượng từ 1 đến số còn có thể trả.", f"{channel}-{order_id}")
             commands.append(Command.create({
@@ -276,19 +335,51 @@ class CustomerReturns(http.Controller):
         if not commands:
             return self._render_returns("Chọn lý do cho ít nhất một sản phẩm.", f"{channel}-{order_id}")
         try:
+            pickup = read_pickup({"return_method": "counter", **kw})
             files = read_evidence(request.httprequest.files.getlist("evidence"))
         except UserError as exc:
             return self._render_returns(str(exc), f"{channel}-{order_id}")
         case = request.env["refund.case"].sudo().create({
             "partner_id": order.partner_id.id, "intake_channel": "portal", "line_ids": commands,
+            "portal_request_key": key, **pickup,
         })
         case.write({"verification_method": "Tài khoản portal", "verification_ref": order.name,
                     "verified_at": fields.Datetime.now(), "verified_by_id": request.env.uid})
         case._transition_state("draft", "verified", rule_code="D05")
-        request.env["ir.attachment"].sudo().create([
-            {"name": name, "raw": data, "mimetype": kind, "res_model": "refund.case",
-             "res_id": case.id, "public": False} for name, data, kind in files])
+        case._add_evidence(files)
         return request.redirect(f"/my/returns?sent={case.name}")
+
+    @http.route("/my/returns/evidence/<int:case_id>", type="http", auth="user", website=True,
+                methods=["POST"], csrf=True)
+    def add_evidence(self, case_id, **kw):
+        case = self._case(case_id)
+        case._lock_decision()
+        if not case._evidence_open():
+            return self._render_returns("Yêu cầu này không nhận thêm ảnh, video nữa.")
+        old = self._attachments(case)
+        images = len(old.filtered(lambda a: (a.mimetype or "").startswith("image/")))
+        try:
+            files = read_evidence(request.httprequest.files.getlist("evidence"), images=images,
+                                  videos=len(old) - images, total=sum(old.mapped("file_size")))
+        except UserError as exc:
+            return self._render_returns(str(exc))
+        if not files:
+            return self._render_returns("Chọn ảnh hoặc video để gửi.")
+        case._add_evidence(files)
+        case.write({"evidence_added_at": fields.Datetime.now()})
+        case._log_event("customer_evidence", reason=f"Khách gửi thêm {len(files)} tệp", rule_code="D14")
+        return request.redirect("/my/returns?done=evidence")
+
+    @http.route("/my/returns/cancel/<int:case_id>", type="http", auth="user", website=True,
+                methods=["POST"], csrf=True)
+    def cancel(self, case_id, reason="", **kw):
+        case = self._case(case_id)
+        try:
+            with request.env.cr.savepoint():
+                case._customer_cancel(reason)
+        except UserError as exc:
+            return self._render_returns(str(exc))
+        return request.redirect("/my/returns?done=cancel")
 
     @http.route("/my/returns/confirm/<int:case_id>/<int:assessment_id>", type="http",
                 auth="user", website=True, methods=["POST"], csrf=True)

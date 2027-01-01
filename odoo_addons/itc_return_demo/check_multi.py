@@ -97,7 +97,7 @@ def run(name, count, expected_total, partial=False, decline=False):
             print('decline, counter OK')
             return
     if name == 'POS096':
-        assert c.approval_level == 'Trưởng ca'
+        assert c.approval_level == 'Quản lý'
     if expected_total:
         c.sudo()._confirm_customer(c.current_assessment_id.id)
         c.action_demo_approve()

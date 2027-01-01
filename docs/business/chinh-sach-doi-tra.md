@@ -36,7 +36,7 @@ Bảng dưới đây cho biết khách được hoàn tiền, đổi sản phẩ
 Một số điểm cần lưu ý thêm:
 
 - Nếu sản phẩm lỗi trong 7 ngày đầu, khách được chọn giữa nhận lại tiền và đổi sản phẩm mới. (CS-2.1)
-- Từ ngày 8 đến ngày 30, cửa hàng đổi sản phẩm mới cùng mẫu. Nếu mẫu đó đã hết hàng, cửa hàng đề nghị một mẫu tương đương. Nếu khách không đồng ý, trưởng ca có thể duyệt hoàn 100%. (CS-2.2)
+- Từ ngày 8 đến ngày 30, cửa hàng đổi sản phẩm mới cùng mẫu. Nếu mẫu đó đã hết hàng, cửa hàng đề nghị một mẫu tương đương. Nếu khách không đồng ý, Quản lý có thể duyệt hoàn 100%. (CS-2.2)
 - Khi khách trả hàng không lỗi đã mở hộp, sản phẩm phải còn hình thức như mới, không trầy xước, không móp méo. (CS-2.3)
 - Sau 30 ngày, sản phẩm lỗi nhà sản xuất được bảo hành miễn phí theo Điều 7. (CS-2.4)
 - Với lỗi người dùng hoặc sản phẩm đã hết bảo hành, cửa hàng không đổi trả nhưng vẫn nhận sửa và báo giá trước cho khách. (CS-2.5)
@@ -104,8 +104,7 @@ Hệ thống được tự duyệt những hồ sơ đơn giản và có số ti
 | Người duyệt | Loại hồ sơ |
 |---|---|
 | Hệ thống tự duyệt | Hồ sơ đạt đủ bảy điều kiện ở dưới. (CS-8.1) |
-| Trưởng ca | Hồ sơ dưới 5.000.000đ nhưng không đạt đủ điều kiện tự duyệt. (CS-8.2) |
-| Quản lý cửa hàng | Hồ sơ từ 5.000.000đ trở lên, hồ sơ của khách đã hoàn quá 3 lần trong 30 ngày, hồ sơ có serial không khớp, và các trường hợp chính sách chưa quy định. (CS-8.3) |
+| Quản lý cửa hàng | Mọi hồ sơ không đạt đủ điều kiện tự duyệt (CS-8.2), gồm hồ sơ từ 5.000.000đ trở lên, hồ sơ của khách đã hoàn quá 3 lần trong 30 ngày, hồ sơ có serial không khớp, và các trường hợp chính sách chưa quy định. (CS-8.3) |
 
 Một hồ sơ chỉ được hệ thống tự duyệt khi đạt cả bảy điều kiện sau:
 
@@ -127,4 +126,4 @@ Nhân viên có thể hỏi agent bằng câu thông thường, ví dụ "Khách
 
 `tools/refund_rules.py` là bộ quy tắc tham chiếu cho dữ liệu mô phỏng. Phương thức chi trong CSV là phương án mặc định của từng ca mẫu. Việc chọn phương thức khác, xác minh OTP, phân quyền và xác nhận chứng từ thuộc thiết kế module Odoo. Khi đổi chính sách, cập nhật nội dung tại đây và đồng bộ dữ liệu tham chiếu bằng `tools/gen_data.py`.
 
-Hàm `quyet_dinh()` trả về một trong các kết quả sau: `tu_duyet` (tự duyệt), `cho_truong_ca` và `cho_quan_ly` (chờ người duyệt), `exchange` (đổi sản phẩm), `repair` (bảo hành miễn phí), `repair_co_phi` (sửa có tính phí), `tu_choi` (không nhận theo chính sách), `hoan_0d` (đơn chưa thanh toán nên không hoàn tiền), `chan_sl` (số lượng trả vượt số lượng còn được trả), `cho_bo_sung` (còn thiếu thông tin hoặc điều kiện).
+Hàm `quyet_dinh()` trả về một trong các kết quả sau: `tu_duyet` (tự duyệt), `cho_quan_ly` (chờ Quản lý duyệt), `exchange` (đổi sản phẩm), `repair` (bảo hành miễn phí), `repair_co_phi` (sửa có tính phí), `tu_choi` (không nhận theo chính sách), `hoan_0d` (đơn chưa thanh toán nên không hoàn tiền), `chan_sl` (số lượng trả vượt số lượng còn được trả), `cho_bo_sung` (còn thiếu thông tin hoặc điều kiện).

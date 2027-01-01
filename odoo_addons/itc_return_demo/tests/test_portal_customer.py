@@ -1,0 +1,345 @@
+"""ITCP-96: khách tự chọn cách trả, gửi thêm ảnh, xin hủy, khiếu nại trên trang trả hàng."""
+
+import json
+import re
+from unittest.mock import patch
+
+from odoo.exceptions import AccessError, UserError
+from odoo.tests import HttpCase, new_test_user, tagged
+from odoo.tools import file_open
+
+from .. import portal, settlement
+
+PASSWORD = "returns_portal_test_password"
+JPG = b"\xff\xd8\xff" + b"0" * 32
+MP4 = b"\x00\x00\x00\x18ftypisom" + b"0" * 32
+
+
+@tagged("post_install", "-at_install")
+class TestPortalCustomer(HttpCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        with file_open("gocsetup_demo/data/policy_gocsetup_v1.json", "r") as stream:
+            policy = json.load(stream)["policy"]
+        action = cls.env["refund.policy.import"].create({
+            "code": policy["code"], "document": json.dumps({"policies": [policy]}),
+        }).action_import()
+        cls.env["refund.policy"].browse(action["res_id"]).action_approve()
+        base = "base.group_user,refund_agent.group_refund_"
+        cls.manager = new_test_user(cls.env, login="p96_manager", groups=base + "manager")
+        cls.cashier = new_test_user(cls.env, login="p96_cashier", groups=base + "payout")
+        cls.inspector = new_test_user(
+            cls.env, login="p96_inspector", groups=base + "inspection,stock.group_stock_user,point_of_sale.group_pos_user")
+        cls.staff = new_test_user(cls.env, login="p96_staff", groups=(
+            base + "intake,sales_team.group_sale_manager,point_of_sale.group_pos_manager,"
+            "stock.group_stock_user,account.group_account_manager"))
+        cls.startClassPatcher(patch.object(settlement, "DEMO_DATABASE", cls.env.cr.dbname))
+
+    def setUp(self):
+        super().setUp()
+        self.users = [self.env.ref(f"gocsetup_demo.portal_user_kh0{n}") for n in (1, 2)]
+        self.users[0].sudo().password = self.users[1].sudo().password = PASSWORD
+        self.partner = self.users[0].partner_id
+        self.startPatcher(patch.object(
+            portal.CustomerReturns, "_owner", lambda controller: portal.request.env.user.partner_id))
+        self.order = self.env.ref("gocsetup_demo.order_so001")
+        self.line = self.order.order_line.filtered(lambda x: x.product_id.default_code == "GS-09")
+        self._login(0)
+
+    # --- trang khách -----------------------------------------------------------------
+
+    def _login(self, index):
+        self.authenticate(self.users[index].login, PASSWORD)
+        page = self.url_open("/my/returns").text
+        self.csrf = re.search(r'name="csrf_token" value="([^"]+)"', page)
+        self.csrf = self.csrf.group(1) if self.csrf else self.csrf_token()
+
+    def _post(self, url, status=200, files=None, **data):
+        response = self.url_open(url, data={"csrf_token": self.csrf, **data}, files=files)
+        self.assertEqual(response.status_code, status, url)
+        self.env.invalidate_all()
+        return response.text
+
+    def _cases(self):
+        return self.env["refund.case"].search([("partner_id", "=", self.partner.id)])
+
+    def _send(self, **extra):
+        before = self._cases()
+        page = self._post(f"/my/returns/request/sales/{self.order.id}", **{
+            f"reason_{self.line.id}": "damaged", f"qty_{self.line.id}": "1", **extra})
+        return self._cases() - before, page
+
+    def _cancel(self, case, reason="Muốn giữ lại hàng"):
+        return self._post(f"/my/returns/cancel/{case.id}", reason=reason)
+
+    def _complain(self, case, note="Số tiền chưa đúng"):
+        return self._post(f"/my/returns/confirm/{case.id}/{case.current_assessment_id.id}",
+                          choice="review", note=note)
+
+    def _upload(self, case, *files):
+        return self._post(f"/my/returns/evidence/{case.id}",
+                          files=[("evidence", (name, data, "application/octet-stream")) for name, data in files])
+
+    def _attachments(self, case):
+        return self.env["ir.attachment"].search_count(
+            [("res_model", "=", "refund.case"), ("res_id", "=", case.id), ("res_field", "=", False)])
+
+    # --- phía cửa hàng ---------------------------------------------------------------
+
+    def _step(self, case, user, **values):
+        action = case.with_user(user).action_flow()
+        if action.get("res_model") == "refund.flow":
+            wizard = self.env["refund.flow"].with_user(user).with_context(**action["context"]).create(values)
+            wizard.action_apply()
+        self.env.invalidate_all()
+
+    def _received(self, case):
+        self._step(case, self.staff)
+        self._step(case, self.inspector)
+        self.assertEqual(case.state, "received")
+
+    def _proposal(self, case):
+        """Đi tới lúc chờ khách xác nhận."""
+        if case.state == "verified":
+            self._received(case)
+        self._step(case, self.inspector)
+        self._step(case, self.staff)
+        self.assertEqual(case.state, "waiting_confirm", case.assessment_details)
+
+    def _approve(self, case):
+        self._post(f"/my/returns/confirm/{case.id}/{case.current_assessment_id.id}", choice="accept")
+        case.with_user(self.manager).action_demo_approve()
+        self.env.invalidate_all()
+        self.assertEqual(case.state, "approved")
+
+    def _decide(self, case, **values):
+        action = case.with_user(self.manager).action_decide_cancel()
+        self.env["refund.cancel.decision"].with_user(self.manager).with_context(
+            **action["context"]).create(values).action_apply()
+        self.env.invalidate_all()
+
+    # --- ca thử ----------------------------------------------------------------------
+
+    def test_return_method_and_pickup_address(self):
+        case, page = self._send(return_method="ghn", pickup_name="An", pickup_phone="0901234567",
+                                pickup_address="", pickup_ward="Bến Thành", pickup_province="Hồ Chí Minh")
+        self.assertFalse(case)
+        self.assertIn("Nhập đủ tên, số điện thoại và địa chỉ", page)
+        case, page = self._send(return_method="ghn", pickup_name="An", pickup_phone="123",
+                                pickup_address="1 Lê Lợi", pickup_ward="Bến Thành", pickup_province="Hồ Chí Minh")
+        self.assertFalse(case)
+        self.assertIn("Số điện thoại lấy hàng chưa đúng", page)
+        case, page = self._send(return_method="ghn", pickup_name="An", pickup_phone="0901 234 567",
+                                pickup_address="1 Lê Lợi", pickup_ward="Bến Thành", pickup_province="Hồ Chí Minh")
+        self.assertEqual((case.customer_return_method, case.pickup_phone), ("ghn", "0901234567"))
+        self.assertIn("Bạn chọn GHN đến lấy", page)
+        context = case.with_user(self.staff).action_flow()["context"]
+        self.assertEqual((context["default_method"], context["default_pickup_address"]), ("ghn", "1 Lê Lợi"))
+        with self.assertRaises(AccessError):
+            case.with_user(self.staff).write({"pickup_address": "Sửa thay khách"})
+
+    def test_counter_is_prefilled_for_staff(self):
+        case, _page = self._send(return_method="counter")
+        self.assertEqual(case.customer_return_method, "counter")
+        self.assertEqual(case.with_user(self.staff).action_flow()["context"]["default_method"], "counter")
+
+    def test_wrong_quantity_creates_no_ticket(self):
+        """ITCP-223: 0, số âm, quá số còn trả được, không phải số."""
+        for qty in ("0", "-1", "2", "1.5", "abc", "", "1000000"):
+            with self.subTest(qty=qty):
+                case, page = self._send(**{f"qty_{self.line.id}": qty})
+                self.assertFalse(case)
+                self.assertIn("Nhập số lượng từ 1 đến số còn có thể trả.", page)
+
+    def test_same_item_cannot_be_sent_twice(self):
+        key = "a" * 32
+        first, _page = self._send(request_key=key)
+        again, page = self._send(request_key=key)
+        self.assertEqual((len(first), len(again)), (1, 0))
+        self.assertIn("đã được gửi trước đó", page)
+        other, _page = self._send(request_key="b" * 32)
+        self.assertFalse(other)
+
+    def test_more_evidence_is_checked_and_counted_on_the_whole_ticket(self):
+        case, _page = self._send()
+        self._upload(case, ("a.jpg", JPG), ("b.mp4", MP4))
+        self.assertEqual(self._attachments(case), 2)
+        self.assertTrue(case.evidence_added_at)
+        self.assertIn("chỉ nhận ảnh JPEG", self._upload(case, ("virus.jpg", b"MZ not a picture")))
+        self.assertIn("tối đa 6 ảnh và 1 video", self._upload(case, ("c.mp4", MP4)))
+        self.assertIn("tối đa 6 ảnh và 1 video", self._upload(case, *[(f"{n}.jpg", JPG) for n in range(6)]))
+        self.assertEqual(self._attachments(case), 2)
+
+    def test_evidence_after_fault_not_found(self):
+        case, _page = self._send()
+        self._received(case)
+        self._step(case, self.inspector, condition="khong_loi", seal="intact", disposition="stock")
+        self.assertEqual(case.state, "inspected")
+        self.assertIn("Kho chưa thấy lỗi", self.url_open("/my/returns").text)
+        self._upload(case, ("loi.jpg", JPG))
+        self.assertEqual(self._attachments(case), 1)
+        self.assertIn("Khách gửi thêm ảnh", case.with_user(self.staff).next_hint)
+
+    def test_other_customer_cannot_see_or_touch(self):
+        case, _page = self._send()
+        self._login(1)
+        self.assertNotIn(case.name, self.url_open("/my/returns").text)
+        self._post(f"/my/returns/cancel/{case.id}", status=404, reason="Phá")
+        self._post(f"/my/returns/evidence/{case.id}", status=404,
+                   files=[("evidence", ("a.jpg", JPG, "image/jpeg"))])
+        self._post(f"/my/returns/confirm/{case.id}/1", status=404, choice="review", note="Phá")
+        self.assertEqual((case.state, case.cancel_hold, self._attachments(case)), ("verified", "none", 0))
+
+    def test_cancel_before_goods_arrive(self):
+        case, _page = self._send()
+        self._step(case, self.staff)
+        picking = case.return_picking_id
+        self._cancel(case)
+        self.assertEqual((case.state, picking.state), ("cancelled", "cancel"))
+        self._cancel(case)
+        self.assertEqual(case.state, "cancelled")
+        again, _page = self._send()
+        self.assertEqual(len(again), 1)
+
+    def test_cancel_after_approval_holds_payment_until_manager_accepts(self):
+        case, _page = self._send()
+        self._proposal(case)
+        self._approve(case)
+        page = self._cancel(case)
+        self.assertEqual((case.state, case.cancel_hold), ("approved", "requested"))
+        self.assertIn("Đã nhận yêu cầu hủy", page)
+        self.assertIn("Khách xin hủy", case.with_user(self.manager).next_hint)
+        with self.assertRaises(UserError):
+            case.with_user(self.cashier).action_demo_pay()
+        with self.assertRaises(AccessError):
+            case.with_user(self.cashier).action_decide_cancel()
+        self._decide(case, decision="accept", return_channel="counter")
+        self.assertEqual(case.state, "cancelled")
+        self.assertTrue(case.return_picking_id.move_ids.returned_move_ids.filtered(lambda m: m.state == "done"))
+
+    def test_cancel_while_warehouse_holds_goods_stops_money_but_not_inspection(self):
+        case, _page = self._send()
+        self._received(case)
+        self._cancel(case)
+        self.assertEqual((case.state, case.cancel_hold), ("received", "requested"))
+        self.assertFalse(case.with_user(self.manager).can_decide_cancel)
+        self._step(case, self.inspector)
+        self.assertEqual(case.state, "inspected")
+        with self.assertRaises(UserError):
+            case.with_user(self.staff).action_flow()
+        self._decide(case, decision="accept", return_channel="carrier", outbound_tracking="VD-96")
+        self.assertEqual(case.state, "cancelled")
+        self.assertNotIn("Khách xin hủy", case.with_user(self.manager).next_hint or "")
+        self.assertIn("Đã hủy theo yêu cầu của bạn", self.url_open("/my/returns").text)
+
+    def test_pos_goods_are_handed_back_when_cancel_is_accepted(self):
+        order = self.env.ref("gocsetup_demo.order_pos027")
+        line = order.lines[:1]
+        before = self._cases()
+        self._post(f"/my/returns/request/pos/{order.id}",
+                   **{f"reason_{line.id}": "damaged", f"qty_{line.id}": "1"})
+        case = self._cases() - before
+        self.assertEqual(len(case), 1)
+        self._received(case)
+        self._cancel(case)
+        self._step(case, self.inspector)
+        self._decide(case, decision="accept", return_channel="counter")
+        self.assertEqual(case.state, "cancelled")
+        self.assertTrue(case.return_picking_id.move_ids.returned_move_ids.filtered(lambda m: m.state == "done"))
+        # Hàng đã về tay khách thì gửi lại được.
+        before = self._cases()
+        self._post(f"/my/returns/request/pos/{order.id}",
+                   **{f"reason_{line.id}": "damaged", f"qty_{line.id}": "1"})
+        self.assertEqual(len(self._cases() - before), 1)
+
+    def test_cancel_during_unclear_payment_waits_for_the_result(self):
+        case, _page = self._send()
+        self._proposal(case)
+        self._approve(case)
+        case.with_user(self.cashier).action_demo_uncertain()
+        self.env.invalidate_all()
+        self.assertIn("Đang kiểm tra kết quả chi, chưa xác nhận hủy", self._cancel(case))
+        self.assertEqual((case.state, case.cancel_hold), ("approved", "none"))
+        case.with_user(self.cashier).action_demo_reconcile()
+        self.env.invalidate_all()
+        self.assertEqual(case.state, "paid")
+
+    def test_refused_cancel_needs_new_approval_and_release(self):
+        case, _page = self._send()
+        self._proposal(case)
+        self._approve(case)
+        self._cancel(case)
+        self._decide(case, decision="refuse", note="Hàng đã tháo seal")
+        self.assertEqual((case.state, case.cancel_hold), ("inspected", "withdrawn_hold"))
+        self.assertIn("Cửa hàng không đồng ý hủy: Hàng đã tháo seal", self.url_open("/my/returns").text)
+        self._step(case, self.staff)
+        self._approve(case)
+        with self.assertRaises(UserError):
+            case.with_user(self.cashier).action_demo_pay()
+        case.with_user(self.manager).action_release_cancel_hold()
+        self.env.invalidate_all()
+        case.with_user(self.cashier).action_demo_pay()
+        self.env.invalidate_all()
+        self.assertEqual((case.state, case.cancel_hold), ("paid", "none"))
+
+        # Đã chi thì không hủy, không khiếu nại, không nhận thêm ảnh.
+        self.assertIn("không hủy được", self._cancel(case))
+        self.assertIn("không còn khiếu nại được", self._complain(case))
+        self.assertIn("không nhận thêm ảnh", self._upload(case, ("a.jpg", JPG)))
+        self.assertEqual((case.state, case.complaint_count, self._attachments(case)), ("paid", 0, 0))
+
+    def test_complaint_at_most_three_times(self):
+        case, _page = self._send()
+        self._proposal(case)
+        for turn in (1, 2, 3):
+            # Lần 3 khiếu nại sau khi đã duyệt: vẫn được vì chưa chi.
+            if turn == 3:
+                self._approve(case)
+            self._complain(case)
+            self.assertEqual((case.state, case.complaint_count), ("received", turn))
+            self._proposal(case)
+        page = self._complain(case)
+        self.assertIn("đã khiếu nại đủ 3 lần", page)
+        self.assertEqual((case.state, case.complaint_count), ("waiting_confirm", 3))
+
+        # Vẫn không đồng ý: Quản lý trả lại hàng rồi Ticket kết thúc ở Đã hủy.
+        self._post(f"/my/returns/confirm/{case.id}/{case.current_assessment_id.id}",
+                   choice="decline", note="Không đồng ý")
+        case.with_user(self.staff).write({"return_channel": "counter"})
+        self.assertFalse(case.with_user(self.staff).can_close)
+        self.assertTrue(case.with_user(self.manager).can_close)
+        case.with_user(self.manager).action_demo_close()
+        self.env.invalidate_all()
+        self.assertEqual(case.state, "cancelled")
+        self.assertIn("Hàng đã được bàn giao lại cho bạn", self.url_open("/my/returns").text)
+
+    def _order_again(self):
+        """Đơn đã có Ticket kết thúc và hàng đã về tay khách: gửi lại được và đi tới lúc chi."""
+        case, page = self._send(request_key="e" * 32)
+        self.assertTrue(case, page)
+        self._proposal(case)
+        self._approve(case)
+        case.with_user(self.cashier).action_demo_pay()
+        self.env.invalidate_all()
+        self.assertEqual(case.state, "paid")
+
+    def test_new_ticket_after_declined_and_closed(self):
+        case, _page = self._send()
+        self._proposal(case)
+        self._post(f"/my/returns/confirm/{case.id}/{case.current_assessment_id.id}",
+                   choice="decline", note="Không đồng ý")
+        case.with_user(self.staff).write({"return_channel": "counter"})
+        case.with_user(self.manager).action_demo_close()
+        self.env.invalidate_all()
+        self.assertEqual(case.state, "closed")
+        self._order_again()
+
+    def test_new_ticket_after_cancel_with_goods_returned(self):
+        case, _page = self._send()
+        self._received(case)
+        self._cancel(case)
+        self._step(case, self.inspector)
+        self._decide(case, decision="accept", return_channel="counter")
+        self.assertEqual(case.state, "cancelled")
+        self._order_again()

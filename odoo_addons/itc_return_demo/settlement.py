@@ -8,6 +8,8 @@ from odoo.addons.refund_agent.services import read_order_snapshot
 from odoo.addons.refund_agent.services.settlement import SettlementState
 from odoo.addons.gocsetup_demo.seed_data import _get_or_open_pos_session
 
+from .customer import CUSTOMER_FIELDS, MAX_COMPLAINTS
+
 DEMO_DATABASE = "gocsetup_demo"
 
 
@@ -58,7 +60,7 @@ class Settlement(models.Model):
         help='Mã vận đơn của chuyến gửi trả hàng lại cho khách, tạo ở đơn vị vận chuyển.')
     has_rejected = fields.Boolean(compute="_is_unpaid")
     approval_level = fields.Char(compute="_is_unpaid", string="Cấp duyệt",
-        help='Ai cần duyệt khoản này, tùy theo số tiền. Khoản vượt hạn mức trưởng ca phải do quản lý duyệt.')
+        help='Quản lý duyệt mọi khoản hoàn.')
     checking_payment = fields.Boolean(string="Đang đối soát", readonly=True, copy=False)
     compensation_payment_id = fields.Many2one(
         "account.payment", string="Phiếu chi bồi thường", readonly=True, copy=False,
@@ -98,19 +100,13 @@ class Settlement(models.Model):
             evidence = row.evidence or {}
             case.has_rejected = (case.customer_choice == "decline" or row.route == "reject"
                                  or any(x["route"] == "reject" for x in evidence.get("parts", [])))
-            case.approval_level = {"manager": "Quản lý", "shift_lead": "Trưởng ca"}.get(
-                evidence.get("settlement", {}).get("approver"))
+            case.approval_level = "Quản lý" if evidence.get("settlement", {}).get("approver") else False
             case.demo_unpaid = case.customer_choice == "decline" or row.route in ("unpaid", "reject")
 
     def _turn_role(self):
         if not self._next_step() and (self.state == "paid" or (self.state == "inspected" and self.demo_unpaid)):
             return "intake" if self._handoff_missing() else self._close_role()
-        role = super()._turn_role()
-        if role == "approval":
-            settlement = (self.current_assessment_id.sudo().evidence or {}).get("settlement", {})
-            if settlement.get("approver") == "manager":
-                return "manager"
-        return role
+        return super()._turn_role()
 
     def _turn_mine(self, role):
         # Người đã duyệt không được tự chi hoặc đối soát khoản đó.
@@ -125,10 +121,12 @@ class Settlement(models.Model):
                      or (self.return_channel == "carrier" and not (self.outbound_tracking or "").strip())))
 
     def _close_role(self):
-        """Trả lại toàn bộ hàng, không chi: người duyệt đóng. Còn lại: tiếp nhận đóng."""
+        """Trả lại toàn bộ hàng, không chi: Quản lý đóng. Còn lại: tiếp nhận đóng."""
         self.ensure_one()
+        if self._complaints_exhausted():
+            return "manager"
         returns_all = self.customer_choice == "decline" or self.current_assessment_id.sudo().route == "reject"
-        return "approval" if self.state == "inspected" and returns_all else "intake"
+        return "manager" if self.state == "inspected" and returns_all else "intake"
 
     @api.depends("state", "demo_unpaid", "current_assessment_id", "customer_choice")
     @api.depends_context("uid")
@@ -138,13 +136,13 @@ class Settlement(models.Model):
             role = case._close_role()
             allowed = self.env.user.has_group("refund_agent.group_refund_" + role)
             case.can_close = ready and allowed
-            case.waiting_approver_close = ready and role == "approval" and not allowed
+            case.waiting_approver_close = ready and role == "manager" and not allowed
             case.can_choose_return = self.env.user.has_group("refund_agent.group_refund_intake")
 
     @api.model_create_multi
     def create(self, vals_list):
         protected = {"checking_payment", "customer_choice", "customer_feedback",
-                     "demo_approver_id", "demo_confirmed_id", "compensation_payment_id"}
+                     "demo_approver_id", "demo_confirmed_id", "compensation_payment_id"} | CUSTOMER_FIELDS
         if not self.env.su and any(protected & v.keys() or any(self.env.context.get("default_" + k)
                                                             for k in protected) for v in vals_list):
             raise AccessError("Không đặt trước kết quả xử lý.")
@@ -155,7 +153,7 @@ class Settlement(models.Model):
             if (not self.env.user.has_group("refund_agent.group_refund_intake")
                     or any(c.state not in ("paid", "inspected") or not c.has_rejected for c in self)):
                 raise AccessError("Chỉ chọn bàn giao cho hàng bị từ chối trước khi đóng.")
-        if not self.env.su and {"checking_payment", "customer_choice", "customer_feedback"} & vals.keys():
+        if not self.env.su and ({"checking_payment", "customer_choice", "customer_feedback"} | CUSTOMER_FIELDS) & vals.keys():
             raise AccessError("Không sửa trực tiếp phản hồi hoặc trạng thái đối soát.")
         if not self.env.su and {"demo_approver_id", "demo_confirmed_id", "compensation_payment_id"} & vals.keys():
             raise AccessError("Không sửa trực tiếp xác nhận.")
@@ -177,23 +175,41 @@ class Settlement(models.Model):
         self.invalidate_recordset()
         row = self.current_assessment_id
         # Người duyệt, người chi không có quyền kho nên đọc phiếu nhận bằng quyền nội bộ.
-        if (self.state != state or self.company_id != self.env.company or self.cancel_hold != "none"
+        if (self.state != state or self.company_id != self.env.company
+                # Đã bác yêu cầu hủy thì được xác nhận, duyệt lại; chi phải chờ Quản lý gỡ (C6).
+                or self.cancel_hold == "requested" or (self.cancel_hold != "none" and state in ("approved", "paid"))
                 or not row or row.case_version != self.version or row.case_id != self.id
                 or self.return_picking_id.sudo().state != "done" or any(x.received_qty != x.requested_qty for x in self.line_ids)):
             raise UserError("Ticket đã thay đổi hoặc chưa hoàn tất kiểm hàng.")
         return row.sudo()
 
     def _customer_reply(self, assessment_id, choice, note):
-        row = self._demo_lock("waiting_confirm")
-        if row.id != assessment_id or choice not in ("review", "decline"):
+        if choice not in ("review", "decline"):
             raise UserError("Phương án đã thay đổi, hãy tải lại.")
+        # Khiếu nại được tới trước khi chi, kể cả khi đã đồng ý hoặc bị từ chối.
+        state = "waiting_confirm" if choice == "decline" else self.state
+        if state == "approved" and self.checking_payment:
+            raise UserError("Cửa hàng đang kiểm tra kết quả chi, chưa nhận khiếu nại được.")
+        if state == "approved" and self.cancel_hold != "none":
+            raise UserError("Cửa hàng đang xử lý yêu cầu hủy của bạn, chưa nhận khiếu nại được.")
+        if choice == "review" and not self._complaint_open():
+            raise UserError("Yêu cầu này không còn khiếu nại được. Hãy tải lại trang.")
+        row = self._demo_lock(state)
+        if row.id != assessment_id:
+            raise UserError("Phương án đã thay đổi, hãy tải lại.")
+        if choice == "review" and self.complaint_count >= MAX_COMPLAINTS:
+            raise UserError(f"Bạn đã khiếu nại đủ {MAX_COMPLAINTS} lần. "
+                            "Hãy đồng ý với phương án hoặc nhận lại toàn bộ hàng.")
         note = (note or "").strip()
         if not note or len(note) > 500:
             raise UserError("Vui lòng nêu lý do trong 500 ký tự.")
         self.write({"customer_choice": choice, "customer_feedback": note,
                     "demo_confirmed_id": False, "demo_approver_id": False})
-        self._transition_state("waiting_confirm", "inspected", reason=note, rule_code="D26")
+        if state != "inspected":
+            self._transition_state(state, "inspected", reason=note, rule_code="D26")
         if choice == "review":
+            self.complaint_count += 1
+            self._log_event("customer_complaint", reason=f"Lần {self.complaint_count} · {note}", rule_code="D34")
             self.write({"current_assessment_id": False, "approved_assessment_id": False})
             self.line_ids.write({"inspected_at": False, "inspection_state": "not_inspected"})
             self._transition_state("inspected", "received", reason="Khách yêu cầu kiểm lại", rule_code="D26")
@@ -223,7 +239,7 @@ class Settlement(models.Model):
                 options = self._available_lots(line)
                 if len(options) > line.requested_qty:
                     chosen |= options[:line.requested_qty]
-            return {"default_method": "counter", "default_selected_lots": chosen.ids}
+            return {**self._pickup_defaults(), "default_selected_lots": chosen.ids}
         if step == "receive":
             serials = [code for line in self.line_ids for code in (line.reserved_serials or "").splitlines()]
             if not serials:
@@ -249,6 +265,8 @@ class Settlement(models.Model):
             return "Đối soát chứng từ chi trước khi chi lại."
         if self.state == "received" and self.customer_choice == "review":
             return "Khách yêu cầu xem xét lại. Kiểm lại hàng và ghi kết quả."
+        if self.state == "inspected" and self._complaints_exhausted():
+            return "Khách đã khiếu nại đủ 3 lần và không đồng ý. Trả lại hàng, rồi Quản lý bấm Đóng Ticket để hủy."
         if not self._next_step() and self._handoff_missing():
             return "Chọn cách trả lại hàng bị từ chối cho khách (gửi vận chuyển thì nhập mã vận đơn)."
         if self.state == "paid":
@@ -269,11 +287,9 @@ class Settlement(models.Model):
         self._transition_state("waiting_confirm", "waiting_approval", reason="Khách đồng ý chuyển khoản trên portal", rule_code="D26")
 
     def action_demo_approve(self):
-        row = self._demo_lock("waiting_approval", "approval")
+        row = self._demo_lock("waiting_approval", "manager")
         if row != self.demo_confirmed_id:
             raise UserError("Chưa có xác nhận cho đúng phương án.")
-        if row.evidence["settlement"]["approver"] == "manager" and not self.env.user.has_group("refund_agent.group_refund_manager"):
-            raise AccessError("Phương án này cần quản lý duyệt.")
         row.with_env(self.env)._attach_to_case(self, approved=True)
         self.sudo().write({"demo_approver_id": self.env.uid})
         self.sudo()._transition_state("waiting_approval", "approved", rule_code="D28")
@@ -520,7 +536,10 @@ class Settlement(models.Model):
         return self.line_ids.filtered(lambda x: x.id in ids)
 
     def _handoff_rejected(self, row):
-        rejected = self._rejected_lines(row)
+        self._return_goods(self._rejected_lines(row))
+
+    def _return_goods(self, rejected):
+        """Lập phiếu xuất trả đúng món về cho khách."""
         if not rejected:
             return
         if not self.return_channel or (self.return_channel == "carrier" and not (self.outbound_tracking or "").strip()):
@@ -556,8 +575,7 @@ class Settlement(models.Model):
         row = self._demo_lock("inspected" if unpaid else "paid")
         role = self._close_role()
         if not self.env.user.has_group("refund_agent.group_refund_" + role):
-            raise AccessError("Cần người có quyền duyệt xác nhận trả lại hàng bị từ chối."
-                              if role == "approval" else "Thiếu quyền xử lý.")
+            raise AccessError("Cần Quản lý xác nhận trả lại hàng." if role == "manager" else "Thiếu quyền xử lý.")
         if unpaid:
             if role == "intake":
                 if row.route != "unpaid":
@@ -565,9 +583,15 @@ class Settlement(models.Model):
                 self.sudo()._check_balance(0)
         elif not (self.payment_id or self.pos_refund_id):
             raise UserError("Thiếu chứng từ chi.")
+        if unpaid and self.cancel_hold == "withdrawn_hold":
+            # Đóng mà không chi thì không còn khoản nào phải giữ.
+            self.sudo().write({"cancel_hold": "none", "cancel_version": 0})
+        # Khiếu nại đủ số lần mà vẫn không đồng ý: kết thúc là Đã hủy, không phải Đã đóng.
+        end, reason = (("cancelled", "Hết lượt khiếu nại, đã trả lại hàng") if self._complaints_exhausted()
+                       else ("closed", "Đã kiểm tra bàn giao và nghĩa vụ"))
         self.sudo()._handoff_rejected(row)
         self.sudo()._route_accepted(row)
-        self.sudo()._transition_state(self.state, "closed", reason="Đã kiểm tra bàn giao và nghĩa vụ",
+        self.sudo()._transition_state(self.state, end, reason=reason,
                                      settlement=SettlementState(handoff_confirmed=True,
                                                                 payout=None if unpaid else "succeeded"),
                                      rule_code="D33")

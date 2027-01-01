@@ -82,11 +82,10 @@ def plan(
         and ticket.recent_refunds >= number(policy, "frequency_alert_max_count")
     )
     # D24: the goods cap above excludes compensation. C7 uses total only for limits.
-    manager = extra > 0 or frequent or total > number(policy, "shift_lead_max_amount_vnd")
     return SettlementPlan(
         total,
         tuple(methods),
-        "manager" if manager else "shift_lead",
+        "manager",  # Nhóm chốt 30/12/2026: Quản lý duyệt mọi khoản.
         "frequency" if frequent else None,
         result.ticket_id,
         result.ticket_version,

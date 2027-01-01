@@ -77,6 +77,9 @@
     .rf_item:has(.rf_reason option[value=""]:checked) :is(.rf_qty, .rf_note) { display: none; }
     form:not(:has(.rf_reason option:not([value=""]):checked)) .rf_after { display: none; }
     .rf_files { display: block; margin: 4px 0 16px; input { margin: 4px 0; } }
+    .rf_method { margin: 12px 0; }
+    .rf_pickup { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 8px; margin-top: 8px; }
+    .rf_method:has(input[value="counter"]:checked) .rf_pickup { display: none; }
 
     .rf_secondary {
         color: var(--bs-body-color);

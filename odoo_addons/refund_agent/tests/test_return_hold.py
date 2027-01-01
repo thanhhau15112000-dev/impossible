@@ -158,7 +158,7 @@ class TestHoldOnTicket(TransactionCase):
     def setUpClass(cls) -> None:
         super().setUpClass()
         cls.staff = new_test_user(cls.env, "t05_staff", STAFF + ",stock.group_stock_user")
-        cls.approver = new_test_user(cls.env, "t05_approver", "base.group_user,refund_agent.group_refund_approval")
+        cls.approver = new_test_user(cls.env, "t05_approver", "base.group_user,refund_agent.group_refund_manager")
         cls.partner = cls.env["res.partner"].create({"name": "Khách T05", "email": "t05@localhost.test"})
         cls.product = cls.env["product.product"].create({
             "name": "Bàn phím T05", "is_storable": True, "tracking": "serial",

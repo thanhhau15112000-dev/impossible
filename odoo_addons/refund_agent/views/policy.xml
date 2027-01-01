@@ -152,13 +152,6 @@
                                 </div>
                                 <div class="rp_heading"><span>04</span><h4>Phê duyệt và lưu bằng chứng</h4></div>
                                 <div class="rp_row">
-                                    <div><label for="lead_limit" string="Trưởng ca duyệt tối đa"/></div>
-                                    <div class="rp_value"><field name="lead_limit" readonly="state != 'draft'"/><span>đ</span></div>
-                                    <div class="rp_hint">Vượt mức này hoặc có bồi thường thì cần Quản lý duyệt.</div>
-                                    <button type="object" name="action_view_clauses" class="btn-link rp_link"
-                                            context="{'policy_topic': 'lead_limit'}" string="Liên kết văn bản"/>
-                                </div>
-                                <div class="rp_row">
                                     <div><label for="separate_roles" string="Tách người duyệt và người chi"/></div>
                                     <div class="rp_value"><field name="separate_roles" readonly="state != 'draft'"/></div>
                                     <div class="rp_hint">Khi bật, người đã duyệt phiếu không thể tự chi phiếu đó.</div>

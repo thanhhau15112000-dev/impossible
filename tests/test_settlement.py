@@ -20,7 +20,7 @@ def test_separate_roles_and_limits() -> None:
     p = sample()
     result = quote(t, order)
     proposal = plan(t, p, result, 3000000)
-    assert proposal.approver == "shift_lead" and "cash" in proposal.methods
+    assert proposal.approver == "manager" and "cash" in proposal.methods
     assert "cash" not in plan(t, p, result, 1).methods
     other = plan(t, sample(1), quote(t, order, 1), 3000000)
     assert other.approver == "manager" and "cash" not in other.methods
@@ -100,7 +100,7 @@ def test_authority_threshold(shop: int, threshold: int) -> None:
     t, order = scenario("RC01")
     p = sample(shop)
     result = replace(quote(t, order, shop), cap_amount=threshold)
-    assert plan(t, p, replace(result, refund_amount=threshold - 1)).approver == "shift_lead"
+    assert plan(t, p, replace(result, refund_amount=threshold - 1)).approver == "manager"
     assert plan(t, p, replace(result, refund_amount=threshold)).approver == "manager"
     assert plan(t, p, replace(result, extra_refund=1)).approver == "manager"
 

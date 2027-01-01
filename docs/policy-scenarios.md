@@ -20,7 +20,7 @@ Các ca K01–K28 là kịch bản kiểm tra bổ sung. Kết quả đã chạy
 
 | Kiểm tra | GocSetUp | TechMart |
 |---|---|---|
-| #21 · Hồ sơ thường 400.000đ và dưới ngưỡng 1đ | Trưởng ca đến 4.999.999đ | Trưởng ca đến 1.999.999đ |
+| #21 · Hồ sơ thường 400.000đ | Quản lý | Quản lý |
 | #21 · Đúng ngưỡng hoặc cộng 1đ bồi thường vào 400.000đ | Quản lý ở cả hai ca | Quản lý ở cả hai ca |
 | #22 · Ngày cuối và ngày kế tiếp | Ngày 7 hoàn, 8 và 30 đổi, 31 bảo hành | Ngày 15 hoàn, 16 và 45 đổi, 46 bảo hành |
 | #22 · Ngày 10 và 40 | Đổi rồi bảo hành. Ngày 40 hết bảo hành thì báo giá sửa, chưa rõ hạn thì chờ xác minh | Hoàn rồi đổi |

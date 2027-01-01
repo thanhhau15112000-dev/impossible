@@ -10,9 +10,8 @@ from typing import Literal
 
 from .contracts import PermissionDeniedError, ValidationError
 
-# "manager" là Quản lý nghiệp vụ: mở lại Ticket và kết thúc hủy sau khi đã duyệt. Nhóm quyền
-# Quản lý bao gồm nhóm Phê duyệt nên người này cũng có vai trò "approval".
-Role = Literal["intake", "inspection", "approval", "payout", "manager"]
+# "manager" là Quản lý nghiệp vụ: duyệt mọi khoản, mở lại Ticket, kết thúc hủy sau khi đã duyệt.
+Role = Literal["intake", "inspection", "payout", "manager"]
 
 
 @dataclass(frozen=True)
@@ -57,10 +56,10 @@ STEPS: dict[tuple[str, str], Step] = {
     ("approved", "inspected"): _step("intake", "inspection", reason=True),
     ("waiting_confirm", "closed"): _step("intake"),
     ("waiting_confirm", "cancelled"): _step("intake", reason=True),
-    ("waiting_approval", "approved"): _step("approval"),
+    ("waiting_approval", "approved"): _step("manager"),
     ("waiting_approval", "waiting_confirm"): _step("intake", bump=True),
     # Người duyệt từ chối.
-    ("waiting_approval", "closed"): _step("approval", reason=True),
+    ("waiting_approval", "closed"): _step("manager", reason=True),
     ("waiting_approval", "cancelled"): _step("intake", reason=True),
     ("approved", "waiting_confirm"): _step("intake", bump=True),
     ("approved", "paid"): _step("payout"),

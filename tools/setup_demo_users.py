@@ -74,7 +74,6 @@ DEMO_USERS: tuple[DemoUserSpec, ...] = (
         group_xml_ids=(
             "base.group_user",
             "point_of_sale.group_pos_user",
-            "refund_agent.group_refund_approval",
             "refund_agent.group_refund_manager",
             "refund_agent.group_refund_report",
             "sales_team.group_sale_salesman_all_leads",

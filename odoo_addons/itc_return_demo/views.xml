@@ -31,6 +31,24 @@
                 <field name="can_close" invisible="1"/>
                 <field name="waiting_approver_close" invisible="1"/>
                 <field name="can_choose_return" invisible="1"/>
+                <field name="cancel_hold" invisible="1"/>
+                <field name="can_decide_cancel" invisible="1"/>
+                <div class="alert alert-warning" role="alert"
+                     invisible="cancel_hold == 'none' or state in ('paid', 'closed', 'cancelled')">
+                    <strong invisible="cancel_hold != 'requested'">Tạm dừng chi do khách yêu cầu hủy.</strong>
+                    <strong invisible="cancel_hold != 'withdrawn_hold'">Không đồng ý hủy. Vẫn tạm dừng chi đến khi Quản lý gỡ.</strong>
+                    <div invisible="not cancel_reason">Lý do khách: <field name="cancel_reason" class="oe_inline" readonly="1"/></div>
+                    <button name="action_decide_cancel" type="object" string="Xử lý yêu cầu hủy" class="btn-primary"
+                            invisible="not can_decide_cancel" groups="refund_agent.group_refund_manager"/>
+                    <button name="action_release_cancel_hold" type="object" string="Gỡ tạm dừng chi" class="btn-secondary"
+                            invisible="cancel_hold != 'withdrawn_hold' or state != 'approved'"
+                            groups="refund_agent.group_refund_manager" confirm="Gỡ tạm dừng để Kế toán được chi?"/>
+                </div>
+                <group invisible="not customer_return_method and not complaint_count">
+                    <field name="customer_return_method" invisible="not customer_return_method"/>
+                    <field name="pickup_display" invisible="customer_return_method != 'ghn'"/>
+                    <field name="complaint_count" invisible="not complaint_count"/>
+                </group>
                 <group>
                     <field name="approval_level" invisible="not approval_level or amount_breakdown or customer_choice == 'decline'"/>
                     <field name="customer_choice" invisible="not customer_choice"/>
@@ -38,15 +56,15 @@
                 </group>
                 <div class="mb-2 fw-bold" invisible="state != 'inspected' or not demo_unpaid or not has_rejected">
                     Bàn giao lại hàng bị từ chối trước khi đóng.
-                    <span invisible="not waiting_approver_close">Chọn cách trả lại hàng, sau đó người duyệt đóng Ticket.</span>
+                    <span invisible="not waiting_approver_close">Chọn cách trả lại hàng, sau đó Quản lý đóng Ticket.</span>
                 </div>
                 <group invisible="not has_rejected or state not in ('paid', 'inspected', 'closed')"
-                       groups="refund_agent.group_refund_intake,refund_agent.group_refund_approval">
+                       groups="refund_agent.group_refund_intake,refund_agent.group_refund_manager">
                     <field name="return_channel" widget="radio" readonly="state == 'closed' or not can_choose_return"/>
                     <field name="outbound_tracking" invisible="return_channel != 'carrier'" readonly="state == 'closed' or not can_choose_return"
                            placeholder="Mã vận đơn đã tạo bên ngoài"/>
                 </group>
-                <group invisible="state not in ('approved', 'paid')" groups="refund_agent.group_refund_payout,refund_agent.group_refund_approval">
+                <group invisible="state not in ('approved', 'paid')" groups="refund_agent.group_refund_payout,refund_agent.group_refund_manager">
                     <field name="payee_info"/>
                     <field name="refund_method" readonly="1"/>
                 </group>
@@ -63,6 +81,7 @@
                 </div>
                 <div class="alert alert-warning" role="alert" invisible="not checking_payment">
                     Chưa rõ kết quả chi, đã khóa chi lại.
+                    <strong invisible="not cancel_reason">Khách xin hủy: đang kiểm tra kết quả chi, chưa xác nhận hủy.</strong>
                     <button name="action_demo_reconcile" type="object" string="Đối soát chứng từ"
                             groups="refund_agent.group_refund_payout" class="btn-secondary"/>
                 </div>
@@ -70,15 +89,15 @@
                     <span class="rf_sim" title="Chi mô phỏng: chỉ tạo chứng từ trong database thử" invisible="state != 'approved'">SIM</span>
                     <span class="text-muted" invisible="state != 'approved'">Không chuyển tiền thật</span>
                     <button name="action_demo_approve" string="Duyệt phương án" type="object"
-                            groups="refund_agent.group_refund_approval" invisible="state != 'waiting_approval' or not turn_mine"
+                            groups="refund_agent.group_refund_manager" invisible="state != 'waiting_approval' or not turn_mine or cancel_hold == 'requested'"
                             class="btn-primary" confirm="Duyệt đúng phương án khách đã xác nhận?"/>
                     <button name="action_demo_pay" string="Ghi nhận chi mô phỏng" type="object"
-                            groups="refund_agent.group_refund_payout" invisible="state != 'approved' or checking_payment or not turn_mine"
+                            groups="refund_agent.group_refund_payout" invisible="state != 'approved' or checking_payment or not turn_mine or cancel_hold != 'none'"
                             class="btn-primary" confirm="Lập chứng từ hoàn trong database thử?"/>
                     <!-- Kịch bản thử lỗi: chỉ hiện ở chế độ nhà phát triển. -->
                     <span groups="base.group_no_one">
                         <button name="action_demo_uncertain" string="Mô phỏng mất phản hồi chi" type="object"
-                                groups="refund_agent.group_refund_payout" invisible="state != 'approved' or checking_payment"
+                                groups="refund_agent.group_refund_payout" invisible="state != 'approved' or checking_payment or cancel_hold != 'none'"
                                 class="btn-link" confirm="Lập chứng từ thử và chuyển sang chờ đối soát?"/>
                     </span>
                     <button name="action_demo_close" string="Đóng Ticket" type="object"
@@ -116,6 +135,40 @@
             </form>
         </field>
     </record>
+    <record id="cancel_decision_access" model="ir.model.access">
+        <field name="name">Xử lý yêu cầu hủy</field>
+        <field name="model_id" ref="model_refund_cancel_decision"/>
+        <field name="group_id" ref="refund_agent.group_refund_manager"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_write" eval="True"/>
+    </record>
+    <record id="cancel_decision_form" model="ir.ui.view">
+        <field name="name">refund.cancel.decision.form</field>
+        <field name="model">refund.cancel.decision</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="revision" invisible="1"/>
+                <field name="goods_held" invisible="1"/>
+                <group>
+                    <field name="case_id" options="{'no_open': True}"/>
+                    <field name="cancel_reason"/>
+                    <field name="decision" widget="radio" readonly="not goods_held" force_save="1"/>
+                    <field name="return_channel" widget="radio" invisible="not goods_held or decision != 'accept'"
+                           required="goods_held and decision == 'accept'"/>
+                    <field name="outbound_tracking" invisible="not goods_held or decision != 'accept' or return_channel != 'carrier'"
+                           required="goods_held and decision == 'accept' and return_channel == 'carrier'"/>
+                    <field name="note" invisible="decision != 'refuse'" required="decision == 'refuse'"/>
+                </group>
+                <p invisible="not goods_held or decision != 'accept'">Chỉ xác nhận sau khi đã giao hoặc gửi hàng lại cho khách. Hệ thống ghi phiếu xuất rồi hủy Ticket.</p>
+                <p invisible="decision != 'refuse'">Ticket về Đã kiểm hàng: tính lại, khách xác nhận, duyệt lại, rồi Quản lý gỡ tạm dừng chi.</p>
+                <footer>
+                    <button name="action_apply" string="Xác nhận" type="object" class="btn-primary"/>
+                    <button string="Bỏ qua" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
     <template id="portal_return_link" inherit_id="portal.portal_my_home">
         <xpath expr="//div[hasclass('o_portal_docs')]" position="before">
             <a class="btn btn-primary mb-3" href="/my/returns">Trả hàng và hoàn tiền</a>
@@ -127,7 +180,8 @@
                 <h2>Trả hàng và hoàn tiền</h2>
                 <p class="rf_label">Bản thử nghiệm, không chuyển tiền thật.</p>
                 <div t-if="error" class="alert alert-danger" role="alert" t-out="error"/>
-                <div t-if="sent" class="alert alert-success" role="status">Đã gửi yêu cầu <strong t-out="sent"/>. Theo dõi tiến độ ở mục Yêu cầu của tôi.</div>
+                <div t-if="sent" class="alert alert-success" role="status">Đã gửi yêu cầu <strong t-out="sent"/>. <t t-if="again"> Yêu cầu này đã được gửi trước đó, không tạo thêm.</t> Theo dõi tiến độ ở mục Yêu cầu của tôi.</div>
+                <div t-if="done" class="alert alert-success" role="status" t-out="done"/>
                 <h4 t-if="cards" class="mt-4">Yêu cầu của tôi</h4>
                 <section t-foreach="cards" t-as="card" class="rf_card">
                     <t t-set="c" t-value="card['case']"/>
@@ -157,7 +211,7 @@
                     <p t-if="c.return_channel == 'carrier' and c.outbound_tracking">Vận đơn gửi lại <t t-out="c.outbound_tracking"/></p>
                     <p t-if="c.tracking_code">Vận đơn <t t-out="c.tracking_code"/>: <span t-field="c.shipping_status"/></p>
                     <p t-if="card['files']" class="rf_label"><t t-out="card['files']"/> tệp đính kèm</p>
-                    <t t-if="c.state == 'waiting_confirm' and c.current_assessment_id.case_version == c.version">
+                    <t t-if="c.state == 'waiting_confirm' and c.current_assessment_id.case_version == c.version and c.cancel_hold != 'requested'">
                         <form t-att-action="'/my/returns/confirm/%s/%s' % (c.id,c.current_assessment_id.id)" method="post">
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                             <button name="choice" value="accept" class="btn btn-primary">Đồng ý</button>
@@ -165,16 +219,47 @@
                         </form>
                         <details class="rf_more">
                             <summary>Tôi chưa đồng ý</summary>
-                            <p class="rf_label mb-2">Yêu cầu xem xét lại: cửa hàng kiểm lại hàng và tính lại. Nhận lại toàn bộ hàng: không hoàn tiền, cửa hàng trả hàng cho bạn.</p>
+                            <p class="rf_label mb-2">Khiếu nại: cửa hàng kiểm lại hàng và tính lại (còn <t t-out="card['complaints_left']"/> lần). Nhận lại toàn bộ hàng: không hoàn tiền, cửa hàng trả hàng cho bạn.</p>
                             <form t-att-action="'/my/returns/confirm/%s/%s' % (c.id,c.current_assessment_id.id)" method="post">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                                 <textarea name="note" required="required" maxlength="500" class="form-control mb-2"
                                           aria-label="Lý do" placeholder="Lý do (bắt buộc)"/>
-                                <button name="choice" value="review" class="btn rf_secondary">Yêu cầu xem xét lại</button>
+                                <button t-if="card['complaints_left'] &gt; 0" name="choice" value="review" class="btn rf_secondary">Khiếu nại, xem xét lại</button>
                                 <button name="choice" value="decline" class="btn rf_secondary">Nhận lại toàn bộ hàng</button>
                             </form>
                         </details>
                     </t>
+                    <details t-if="card['can_complain'] and c.state != 'waiting_confirm'" class="rf_more">
+                        <summary>Khiếu nại kết quả</summary>
+                        <p t-if="card['complaints_left'] &lt;= 0" class="rf_label">Bạn đã khiếu nại đủ 3 lần.</p>
+                        <form t-else="" t-att-action="'/my/returns/confirm/%s/%s' % (c.id, c.current_assessment_id.id)" method="post">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <p class="rf_label mb-2">Cửa hàng kiểm lại và tính lại, chưa chi tiền. Còn <t t-out="card['complaints_left']"/> lần.</p>
+                            <textarea name="note" required="required" maxlength="500" class="form-control mb-2"
+                                      aria-label="Lý do khiếu nại" placeholder="Lý do (bắt buộc)"/>
+                            <button name="choice" value="review" class="btn rf_secondary">Gửi khiếu nại</button>
+                        </form>
+                    </details>
+                    <details t-if="card['can_add']" class="rf_more">
+                        <summary>Gửi thêm ảnh, video</summary>
+                        <form t-att-action="'/my/returns/evidence/%s' % c.id" method="post" enctype="multipart/form-data">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <input type="file" name="evidence" multiple="multiple" required="required" class="form-control mb-2"
+                                   accept=".jpg,.jpeg,.png,.webp,.mp4,.mov" aria-label="Ảnh hoặc video"/>
+                            <span class="rf_label mb-2">Cả yêu cầu tối đa 6 ảnh và 1 video</span>
+                            <button class="btn rf_secondary">Gửi</button>
+                        </form>
+                    </details>
+                    <details t-if="card['can_cancel']" class="rf_more">
+                        <summary>Hủy yêu cầu</summary>
+                        <form t-att-action="'/my/returns/cancel/%s' % c.id" method="post">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <p class="rf_label mb-2">Nếu cửa hàng đang giữ hàng, Quản lý sẽ xem trước khi hủy. Trong lúc chờ sẽ không chi tiền.</p>
+                            <textarea name="reason" required="required" maxlength="500" class="form-control mb-2"
+                                      aria-label="Lý do hủy" placeholder="Lý do (bắt buộc)"/>
+                            <button class="btn rf_secondary">Xin hủy</button>
+                        </form>
+                    </details>
                     <details t-if="card['reasons']" class="rf_more">
                         <summary>Cách tính và điều kiện áp dụng</summary>
                         <t t-foreach="card['reasons']" t-as="group">
@@ -196,6 +281,7 @@
                     </summary>
                     <form t-att-action="'/my/returns/request/%s/%s' % (it[0],it[1].id)" method="post" enctype="multipart/form-data">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <input type="hidden" name="request_key" t-att-value="it[3]"/>
                         <div t-foreach="it[2]" t-as="entry" class="rf_item">
                             <t t-set="lid" t-value="entry[0].line_ref.line_id"/>
                             <span class="rf_name" t-out="entry[0].product_name"/>
@@ -215,6 +301,20 @@
                                    aria-label="Mô tả tình trạng" placeholder="Mô tả tình trạng (không bắt buộc)"/>
                         </div>
                         <div class="rf_after">
+                            <fieldset class="rf_method">
+                                <legend class="fs-6">Bạn trả hàng bằng cách nào?</legend>
+                                <label t-foreach="methods" t-as="method" class="d-block">
+                                    <input type="radio" name="return_method" t-att-value="method[0]"
+                                           t-att-checked="'checked' if method_index == 0 else None"/> <t t-out="method[1]"/>
+                                </label>
+                                <div class="rf_pickup">
+                                    <input type="text" name="pickup_name" t-att-value="pickup['pickup_name']" maxlength="200" class="form-control" aria-label="Người gửi" placeholder="Người gửi"/>
+                                    <input type="tel" name="pickup_phone" t-att-value="pickup['pickup_phone']" maxlength="20" class="form-control" aria-label="Điện thoại" placeholder="Điện thoại"/>
+                                    <input type="text" name="pickup_address" t-att-value="pickup['pickup_address']" maxlength="200" class="form-control" aria-label="Số nhà, đường" placeholder="Số nhà, đường"/>
+                                    <input type="text" name="pickup_ward" t-att-value="pickup['pickup_ward']" maxlength="200" class="form-control" aria-label="Phường / xã" placeholder="Phường / xã"/>
+                                    <input type="text" name="pickup_province" t-att-value="pickup['pickup_province']" maxlength="200" class="form-control" aria-label="Tỉnh / thành phố" placeholder="Tỉnh / thành phố"/>
+                                </div>
+                            </fieldset>
                             <label class="rf_files">Ảnh hoặc video (không bắt buộc)
                                 <input type="file" name="evidence" multiple="multiple" class="form-control"
                                        accept=".jpg,.jpeg,.png,.webp,.mp4,.mov"/>

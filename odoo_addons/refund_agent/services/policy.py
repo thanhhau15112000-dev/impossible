@@ -25,7 +25,6 @@ def validate_policy(policy: PolicySnapshot) -> None:
         "refund_window_days",
         "exchange_window_days",
         "return_handover_days",
-        "shift_lead_max_amount_vnd",
         "opened_box_restocking_pct",
         "missing_box_deduction_pct",
         "missing_accessory_deduction_pct_each",
