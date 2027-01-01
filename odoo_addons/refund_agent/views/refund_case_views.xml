@@ -281,6 +281,7 @@
                                 <field name="conclusion" widget="refund_conclusion"/>
                                 <field name="disposition"/>
                                 <field name="inspection_note" optional="show"/>
+                                <field name="assessed_policy" column_invisible="True"/>
                                 <field name="inspection_photo" widget="image" options="{'size': [48, 48]}"/>
                                 <field name="reserved_serials"/>
                                 <field name="customer_note"/>

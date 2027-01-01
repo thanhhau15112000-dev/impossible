@@ -220,14 +220,16 @@ class TestPolicy(TransactionCase):
             old.unlink()
         self.assertEqual(new.previous_policy_id, old)
         # Auto-increment version and inherit effective_from from stopped_at
-        new.action_stop()
+        with self.assertRaises(UserError):
+            new.action_stop()
         action = new.action_create_next_version()
         third = self.policy.browse(action["res_id"])
         self.assertEqual(third.version, "3")
         self.assertEqual(third.previous_policy_id, new)
-        self.assertEqual(third.effective_from, new.stopped_at)
+        self.assertTrue(third.effective_from)
         self.assertFalse(third.gap_warning)
         # Gap warning when start date skips ahead of previous end
+        third.previous_policy_id = old
         third.effective_from = "2099-01-01 00:00:00"
         self.assertTrue(third.gap_warning)
         # Reject non-numeric version, duplicate version, and version <= previous
@@ -236,8 +238,9 @@ class TestPolicy(TransactionCase):
         with self.assertRaises(IntegrityError), self.env.cr.savepoint(), mute_logger("odoo.sql_db"):
             new.copy({"version": "1"})
         third.unlink()
-        v10 = new.copy({"version": "10", "effective_from": new.stopped_at})
-        v10.action_approve()
+        v10 = new.copy({"version": "10"})
+        v10.action_replace_now()
+        self.assertEqual(v10.effective_from, new.stopped_at)
         v_back = v10.copy({"version": "5", "effective_from": "2099-01-01 00:00:00"})
         with self.assertRaises(UserError):
             v_back.action_approve()
@@ -475,13 +478,43 @@ class TestPolicy(TransactionCase):
                          "Đổi ý")
         self.assertEqual(len(case.event_ids.filtered(lambda e: e.event_type == "assessment_approved")), 3)
 
+    def test_stop_guard_and_failed_replacement(self):
+        old = self.draft()
+        old.effective_to = "2090-01-01 00:00:00"
+        old.action_approve()
+        scheduled = old.copy({"effective_to": False})
+        scheduled.action_approve()
+        with self.assertRaisesRegex(UserError, "thay thế"):
+            old.action_stop()
+        # An immediate replacement without an end overlaps the scheduled version.
+        draft = old.copy({"effective_to": False})
+        with self.assertRaisesRegex(UserError, "Chồng lấn"):
+            draft.action_replace_now()
+        self.assertEqual(old.state, "approved")
+        self.assertFalse(old.stopped_at)
+        self.assertEqual(draft.state, "draft")
+        draft.effective_to = old.effective_to
+        draft.action_replace_now()
+        self.assertEqual(draft.effective_from, old.stopped_at)
+        self.assertEqual(scheduled.effective_from, draft.effective_to)
+
     def test_stopped_policy_keeps_history(self):
         policy = self.draft()
         policy.action_approve()
-        policy.action_stop()
+        with self.assertRaisesRegex(UserError, "thay thế"):
+            policy.action_stop()
+        draft = policy.copy({"channel": "sales"})
+        with self.assertRaises(UserError):
+            policy.action_stop()
+        with self.assertRaisesRegex(UserError, "cùng công ty"):
+            draft.action_replace_now()
+        self.assertEqual(policy.state, "approved")
+        draft.channel = policy.channel
+        draft.action_replace_now()
+        self.assertEqual(policy.state, "stopped")
         self.assertEqual(self.lookup().policy_id, policy.id)
-        self.order.date_order = "2099-01-01 00:00:00"
-        self.assertIn("policy_at_purchase", self.lookup().missing_data)
+        self.order.date_order = policy.stopped_at
+        self.assertEqual(self.lookup().policy_id, draft.id)
 
     def test_same_dates_in_separate_companies(self):
         p = self.draft()

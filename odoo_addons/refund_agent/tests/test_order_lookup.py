@@ -202,7 +202,10 @@ class TestOrderLookup(TransactionCase):
         """Kết quả chỉ có tên đã che, không có tên thật và SĐT."""
         lines = self._search("0901234567", "phone")
         self.assertEqual(set(lines.mapped("masked_customer")), {"N*** V*** A***"})
-        shown = str(lines.read())
+        self.assertEqual(set(lines.mapped("tab_detail")), {"•••• 4567"})
+        # Chỉ xét nội dung hiển thị. ID và phần micro giây có thể trùng các chữ số cần che.
+        columns = ("source", "order_name", "invoice_names", "masked_customer", "tab_detail")
+        shown = " ".join(row[key] or "" for row in lines for key in columns)
         self.assertNotIn("Nguyễn", shown)
         self.assertNotIn("901", shown)
 

@@ -131,6 +131,28 @@ class ReturnLine(models.Model):
 
     return_product = fields.Char(compute="_product_name", string="Sản phẩm")
 
+    assessed_policy = fields.Json(compute="_compute_assessed_policy", string="Chính sách đã áp dụng")
+
+    @api.depends("case_id.current_assessment_id")
+    @api.depends_context("uid", "company")
+    def _compute_assessed_policy(self):
+        # Use the saved per-line assessment, even if a newer policy is active.
+        for case in self.case_id:
+            facts = case._assessment_facts() if case.current_assessment_id.has_access("read") else {}
+            for line in self.filtered(lambda item: item.case_id == case):
+                saved = facts.get(line.id, {}).get("policy") or {}
+                line.assessed_policy = False
+                if not saved.get("policy_id"):
+                    continue
+                policy = self.env["refund.policy"].browse(saved["policy_id"]).exists()
+                if policy and policy.has_access("read") and policy.company_id == case.company_id:
+                    line.assessed_policy = {
+                        "label": f"{policy.name} · {policy.code} · Phiên bản {policy.version}",
+                        "url": f"/odoo/action-{self.env.ref('refund_agent.policy_action').id}/{policy.id}",
+                    }
+        for line in self.filtered(lambda item: not item.case_id):
+            line.assessed_policy = False
+
     def _product_name(self):
         for line in self:
             line.conclusion = FINDINGS.get(line.condition_code, "Chưa kiểm")
