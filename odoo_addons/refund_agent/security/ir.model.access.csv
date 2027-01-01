@@ -60,3 +60,6 @@ access_ai_settings_admin,refund.ai.settings admin,model_refund_ai_settings,group
 access_mcp_connect_user,refund.mcp.connect user,model_refund_mcp_connect,base.group_user,1,1,1,0
 access_mcp_key_user,refund.mcp.key user,model_refund_mcp_key,base.group_user,1,0,1,0
 access_mcp_oauth_code_system,refund.mcp.oauth.code system,model_refund_mcp_oauth_code,base.group_system,1,0,0,0
+access_pos_order_payout,pos.order payout,point_of_sale.model_pos_order,group_refund_payout,1,0,0,0
+access_pos_order_line_payout,pos.order.line payout,point_of_sale.model_pos_order_line,group_refund_payout,1,0,0,0
+access_pos_payment_payout,pos.payment payout,point_of_sale.model_pos_payment,group_refund_payout,1,0,0,0

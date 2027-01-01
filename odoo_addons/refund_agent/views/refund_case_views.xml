@@ -332,6 +332,7 @@
                         domain="[('state', 'in', ('paid', 'closed'))]"/>
                 <separator/>
                 <filter name="open" string="Đang xử lý" domain="[('state', 'not in', ('closed', 'cancelled'))]"/>
+                <filter name="cancel_requested" string="Khách xin hủy" domain="[('cancel_hold', '=', 'requested'), ('state', 'not in', ('paid', 'closed', 'cancelled'))]"/>
                 <filter name="mine" string="Tôi tạo" domain="[('created_by_id', '=', uid)]"/>
                 <separator/>
                 <filter name="state_draft" string="Nháp tiếp nhận" domain="[('state', '=', 'draft')]"/>

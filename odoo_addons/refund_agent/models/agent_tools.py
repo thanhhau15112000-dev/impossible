@@ -14,7 +14,7 @@ from ..services import get_policy, lookup_order
 from ..services.agent import redact_data
 from ..services.contracts import OrderLineRef, RefundServiceError
 
-ROLES = ("intake", "inspection", "approval", "manager", "payout", "admin", "report")
+ROLES = ("intake", "inspection", "manager", "payout", "admin", "report")
 
 
 def _text_input(description: str, **extra: Any) -> dict[str, Any]:
@@ -49,7 +49,7 @@ TOOLS = [
      "input_schema": _schema(ma_don=_text_input("Mã đơn, ví dụ SO001 hoặc POS101"))},
 ]
 # Công cụ chỉ hiện với các vai này. Công cụ không nêu ở đây thì mọi vai hoàn tiền đều thấy.
-TOOL_ROLES = {"viec_dang_cho": ("intake", "inspection", "approval", "manager", "payout")}
+TOOL_ROLES = {"viec_dang_cho": ("intake", "inspection", "manager", "payout")}
 SCAN_LIMIT = 200
 
 

@@ -50,7 +50,7 @@ class RefundAssessment(models.Model):
     amount_display = fields.Char(string="Hoàn hàng")
     compensation_display = fields.Char(string="Bồi thường")
     explanation = fields.Text(string="Căn cứ và hướng xử lý", required=True)
-    evidence = fields.Json(required=True, groups="refund_agent.group_refund_approval")
+    evidence = fields.Json(required=True, groups="refund_agent.group_refund_manager")
 
     @api.model
     def _record_from_snapshots(self, ticket, order, cash_balance=None, *, compensation_reason=None):
@@ -58,7 +58,7 @@ class RefundAssessment(models.Model):
         self.check_access("read")
         if not any(
             self.env.user.has_group("refund_agent.group_refund_" + role)
-            for role in ("intake", "inspection", "approval")
+            for role in ("intake", "inspection", "manager")
         ):
             raise AccessError("Thiếu quyền đánh giá.")
         if ticket.company_id != self.env.company.id or ticket.ticket_id <= 0 or ticket.version <= 0:
@@ -135,7 +135,7 @@ class RefundAssessment(models.Model):
             details.append(messages.get(result.blocked_reason, f"Dừng · {result.blocked_reason}"))
         if settlement.approver:
             details.append(
-                "Trình quản lý" if settlement.approver == "manager" else "Trình trưởng ca"
+                "Trình quản lý"
             )
         if settlement.warning == "frequency":
             details.append("Cảnh báo tần suất hoàn")
@@ -180,8 +180,6 @@ class RefundAssessment(models.Model):
         parts, notes = [], []
         methods = None
         total = 0
-        limits = []
-        management = False
         blocked = False
         for line, row in rows:
             if row.sudo().evidence.get("promotion") and row.route != "refund":
@@ -190,11 +188,6 @@ class RefundAssessment(models.Model):
             amount = plan["total"] or 0
             if row.route == "refund" and row.amount_status == "known" and amount > 0 and plan["approver"]:
                 total += amount
-                limit = row.sudo().evidence["policy"]["parameters"].get("shift_lead_max_amount_vnd")
-                if type(limit) is not int or limit < 0:
-                    raise UserError("Thiếu hạn mức duyệt của chính sách.")
-                limits.append(limit)
-                management |= plan["approver"] == "manager"
                 options = set(plan["methods"])
                 methods = options if methods is None else methods & options
             elif row.route not in ("reject", "unpaid"):
@@ -209,7 +202,7 @@ class RefundAssessment(models.Model):
             route = "review"
         approver = None
         if total and not blocked:
-            approver = "manager" if management or total > min(limits) else "shift_lead"
+            approver = "manager"
         values = {
             "company_id": case.company_id.id, "case_id": case.id, "case_name": case.name,
             "case_version": case.version, "evaluated_at": fields.Datetime.now(), "route": route,
@@ -230,7 +223,7 @@ class RefundAssessment(models.Model):
             raise UserError("Sai loại hồ sơ.")
         # Use the actor's environment even when the caller passed a privileged record.
         case = case.with_env(self.env)
-        if approved and not self.env.user.has_group("refund_agent.group_refund_approval"):
+        if approved and not self.env.user.has_group("refund_agent.group_refund_manager"):
             raise AccessError("Thiếu quyền duyệt.")
         case.check_access("read" if approved else "write")
         case._lock_decision()
@@ -251,11 +244,9 @@ class RefundAssessment(models.Model):
                 raise UserError("Đang xét hủy hoặc phương án chưa được lập lại.")
             if case.current_assessment_id != self or not self.evidence["settlement"]["total"]:
                 raise UserError("Phương án không còn hiệu lực.")
-            level = self.evidence["settlement"].get("approver")
-            if level != "shift_lead" and (
-                level != "manager" or not self.env.user.has_group("refund_agent.group_refund_manager")
-            ):
-                raise AccessError("Cần quản lý nghiệp vụ duyệt ngoại lệ hoặc khoản vượt hạn mức.")
+            if (not self.evidence["settlement"].get("approver")
+                    or not self.env.user.has_group("refund_agent.group_refund_manager")):
+                raise AccessError("Chỉ Quản lý nghiệp vụ được duyệt.")
             if case.approved_assessment_id == self:
                 return
             values = {"approved_assessment_id": self.id, "refund_approver_id": self.env.uid,

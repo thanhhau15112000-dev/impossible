@@ -16,7 +16,7 @@ Các tài liệu liên quan: [Phân loại yêu cầu](phan-loai-yeu-cau.md), [X
 
 **Agent** hỗ trợ tra đơn, tra chính sách và trình bày số tiền do code tính. Agent chỉ yêu cầu hệ thống tạo hồ sơ khi nhân viên đã xác nhận dữ liệu và yêu cầu tạo. Quyền duyệt và chi thuộc Odoo hoặc người có thẩm quyền.
 
-**Trưởng ca và quản lý cửa hàng** duyệt các hồ sơ mà hệ thống không được tự duyệt, theo Điều 10 của chính sách.
+**Quản lý cửa hàng** duyệt các hồ sơ mà hệ thống không được tự duyệt, theo Điều 10 của chính sách.
 
 **Kế toán** xác nhận các chứng từ chi tiền như hóa đơn điều chỉnh giảm (credit note) và phiếu chi.
 
@@ -52,7 +52,7 @@ Dựa trên kết quả kiểm tra, code tính số tiền hoàn theo Điều 6 
 
 ### Bước 6. Duyệt
 
-Nếu hồ sơ đạt cả bảy điều kiện, hệ thống tự duyệt. Nếu không, hồ sơ chuyển cho trưởng ca hoặc quản lý tùy số tiền và tính chất hồ sơ. Người duyệt có thể đồng ý hoặc từ chối, và khi từ chối phải ghi lý do.
+Nếu hồ sơ đạt cả bảy điều kiện, hệ thống tự duyệt. Nếu không, hồ sơ chuyển cho Quản lý. Quản lý có thể đồng ý hoặc từ chối, và khi từ chối phải ghi lý do.
 
 ### Bước 7. Thực hiện và đóng hồ sơ
 
@@ -75,7 +75,7 @@ flowchart TD
   P -- Còn thiếu thông tin --> S[Chờ khách bổ sung]
   S --> K
   P -- Đạt 7 điều kiện --> D[Đã duyệt]
-  P -- Chưa đạt --> Q{Trưởng ca hoặc quản lý duyệt}
+  P -- Chưa đạt --> Q{Quản lý duyệt}
   Q -- Đồng ý --> D
   Q -- Từ chối --> T
   D --> F[Ghi chứng từ và kết quả nhận hàng]
@@ -104,7 +104,7 @@ flowchart TD
 
 **Khách muốn hủy yêu cầu.** Khách được hủy khi hồ sơ chưa được duyệt. Sau khi đã duyệt, việc hủy phải do nhân viên xử lý.
 
-**Mẫu sản phẩm cần đổi đã hết hàng.** Agent gợi ý tối đa ba mẫu cùng loại, giá chênh không quá 10% và còn hàng trong kho. Nếu khách không chọn được mẫu nào, trưởng ca có thể duyệt hoàn tiền 100%.
+**Mẫu sản phẩm cần đổi đã hết hàng.** Agent gợi ý tối đa ba mẫu cùng loại, giá chênh không quá 10% và còn hàng trong kho. Nếu khách không chọn được mẫu nào, Quản lý có thể duyệt hoàn tiền 100%.
 
 **Số serial không khớp.** Hồ sơ được chuyển cho quản lý cửa hàng, và agent không gửi câu trả lời tự động cho khách.
 

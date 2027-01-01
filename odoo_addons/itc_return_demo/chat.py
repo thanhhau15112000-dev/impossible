@@ -94,7 +94,7 @@ def own_passages(cards: list[dict], items: list[tuple]) -> list[Passage]:
         if card["amount"]:
             text += f" {card['amount_label']}: {card['amount']}."
         passages.append(Passage(f"case-{case.id}", f"Yêu cầu {case.name} của bạn", text))
-    for channel, order, lines in items[:8]:
+    for channel, order, lines, *_rest in items[:8]:
         text = "; ".join(f"{line.product_name}, còn trả được {qty}" for line, qty in lines)
         passages.append(Passage(f"order-{channel}-{order.id}", f"Đơn {order.name} của bạn", text))
     return passages

@@ -46,9 +46,7 @@ Một phần dữ liệu được nhóm viết tay từ trước và giữ nguy�
 
 Ca **RC01** là ca chính để demo. Khách mua chuột giá 450.000đ, được giảm 50.000đ, sau một ngày thì chuột bị lỗi. Hệ thống tự duyệt hoàn 400.000đ. Các ca RC03, RC11 và RC14 cũng được tự duyệt.
 
-Các ca chờ **trưởng ca** duyệt là RC04, RC09, RC10, RC12, RC13, RC15, RC16, RC26, RC28, RC31, RC37 và RC40. Mỗi ca thiếu ít nhất một điều kiện tự duyệt, ví dụ số tiền từ 500.000đ trở lên hoặc khách trả vì đổi ý.
-
-Các ca chờ **quản lý** duyệt là RC17, RC27, RC32, RC33, RC35, RC36 và RC38. Các ca này có số tiền từ 5 triệu trở lên, khách đã hoàn quá 3 lần, hoặc serial không khớp.
+Các ca chờ **Quản lý** duyệt là RC04, RC09, RC10, RC12, RC13, RC15, RC16, RC17, RC26, RC27, RC28, RC31, RC32, RC33, RC35, RC36, RC37, RC38 và RC40. Mỗi ca thiếu ít nhất một điều kiện tự duyệt, ví dụ số tiền từ 500.000đ trở lên, khách trả vì đổi ý, khách đã hoàn quá 3 lần hoặc serial không khớp.
 
 Các ca được **đổi sản phẩm** là RC02 và RC18 đến RC21. Các ca chuyển **sửa chữa** là RC06 và RC22 (bảo hành miễn phí), RC23 đến RC25 (sửa có phí).
 

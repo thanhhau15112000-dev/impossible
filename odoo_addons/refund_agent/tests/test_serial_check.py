@@ -13,7 +13,7 @@ PRICE = 100000
 
 POLICY = {
     "refund_window_days": 7, "exchange_window_days": 30, "return_handover_days": 7,
-    "shift_lead_max_amount_vnd": 4999999, "opened_box_restocking_pct": 10,
+    "opened_box_restocking_pct": 10,
     "missing_box_deduction_pct": 2, "missing_accessory_deduction_pct_each": 5,
     "frequency_alert_max_count": 3, "frequency_alert_window_days": 30, "media_retention_days": 90,
     "cash_counter_max_amount_vnd": 5000000, "voucher_partial_return_mode": "recover_difference",
@@ -36,8 +36,6 @@ class TestSerialCheck(TransactionCase):
         cls.inspector = new_test_user(
             cls.env, "serial_inspector", staff + "refund_agent.group_refund_inspection")
         # Người duyệt và Quản lý không có quyền bán hàng, quầy hay kho.
-        cls.approver = new_test_user(
-            cls.env, "serial_approver", "base.group_user,refund_agent.group_refund_approval")
         cls.manager = new_test_user(
             cls.env, "serial_manager", "base.group_user,refund_agent.group_refund_manager")
         parent = cls.env["product.category"].create({"name": "Góc Setup"})
@@ -173,7 +171,7 @@ class TestSerialCheck(TransactionCase):
         receipt = case.return_picking_id.with_user(self.manager)
         self.assertEqual(receipt.sudo().refund_next_step, "serial")
 
-        for user in (self.inspector, self.approver, self.intake):
+        for user in (self.inspector, self.intake):
             with self.assertRaises(AccessError), self.env.cr.savepoint():
                 self._decide(case, "accept", user=user)
         with self.assertRaisesRegex(UserError, "ghi căn cứ"), self.env.cr.savepoint():

@@ -14,7 +14,7 @@ STATES = {
     "waiting_approval",
     "approved", "paid", "closed", "cancelled", "reopened",
 }
-ALL_ROLES: set[Role] = {"intake", "inspection", "approval", "payout", "manager"}
+ALL_ROLES: set[Role] = {"intake", "inspection", "payout", "manager"}
 Q01 = Path(__file__).parents[1] / "docs" / "design" / "business-rules-and-states.md"
 
 
@@ -50,7 +50,7 @@ def test_only_listed_roles_can_move(current: str, new: str) -> None:
 
 def test_approve_pay_and_late_cancel_have_their_own_role() -> None:
     """D28, C6: duyệt, xác nhận chi và hủy sau duyệt mỗi bước một vai trò."""
-    assert STEPS["waiting_approval", "approved"].roles == {"approval"}
+    assert STEPS["waiting_approval", "approved"].roles == {"manager"}
     assert STEPS["approved", "paid"].roles == {"payout"}
     assert STEPS["approved", "cancelled"].roles == {"manager"}
 

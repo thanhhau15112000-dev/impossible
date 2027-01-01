@@ -5,7 +5,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools import file_open
 
@@ -94,7 +94,17 @@ class TestCompensation(TransactionCase):
             card = portal.CustomerReturns()._card(case)
         self.assertEqual(card["amount"], display)
         self.assertEqual(bool(card.get("breakdown")), bool(case.extra_refund))
-        case._confirm_customer(case.current_assessment_id.id)
+        # ITCP-247: sudo on the portal retains the customer UID, unlike the test admin.
+        customer = case.partner_id.user_ids.filtered("share")[:1] or new_test_user(
+            self.env, login=f"voucher_customer_{case.partner_id.id}", groups="base.group_portal",
+            partner_id=case.partner_id.id,
+        )
+        request = SimpleNamespace(env=case.with_user(customer).env, redirect=lambda url: url)
+        with patch.object(portal, "request", request):
+            result = portal.CustomerReturns().confirm(case.id, case.current_assessment_id.id)
+        self.assertEqual(result.get_data(as_text=True), "/my/returns")
+        self.assertEqual(case.state, "waiting_approval")
+        self.assertEqual(case.demo_confirmed_id.evidence["settlement"]["total"], total)
         case.with_user(self.manager).action_demo_approve()
 
     def _pay(self, case, goods, extra):
@@ -249,6 +259,52 @@ class TestCompensation(TransactionCase):
         self.assertFalse(case.payment_id)
         self._pay(case, 840000, 100000)
 
+    def _open_as_cashier(self, *documents):
+        """Đọc như lúc bấm mở chứng từ, và chắc chắn Kế toán không sửa được."""
+        for document in documents:
+            self.assertTrue(document)
+            opened = document.with_user(self.cashier)
+            self.env.invalidate_all()
+            self.assertEqual(len(opened.web_read({"name": {}, "state": {}, "partner_id": {}})), 1)
+            with self.assertRaises(AccessError):
+                opened.check_access("write")
+
+    def test_cashier_opens_sales_documents(self):
+        case = self._ticket("SO001", "GS-09", 200000)
+        self._pay(case, 840000, 200000)
+        self._open_as_cashier(case.credit_id, case.payment_id, case.compensation_payment_id)
+
+    def test_cashier_opens_counter_documents(self):
+        case = self._ticket("POS001", "GS-07", 200000)
+        self._pay(case, 2439000, 200000)
+        self._open_as_cashier(case.line_ids.pos_line_id.order_id, case.pos_refund_id)
+        self.env.invalidate_all()
+        refund = case.pos_refund_id.with_user(self.cashier)
+        self.assertTrue(refund.lines.mapped("qty"))
+        self.assertTrue(refund.payment_ids.mapped("amount"))
+
+    def test_cashier_sees_payee_and_approver_before_paying(self):
+        case = self._ticket("SO001", "GS-09", 0)
+        view = case.with_user(self.cashier).get_view(view_type="form")["arch"]
+        for name in ("flow_amount", "payee_info", "refund_approver_id"):
+            self.assertIn(f'name="{name}"', view)
+        ticket = case.with_user(self.cashier)
+        self.assertEqual(ticket.flow_amount, "840.000đ")
+        self.assertIn(case.partner_id.name, ticket.payee_info)
+        self.assertEqual(ticket.refund_approver_id, self.manager)
+
+    def test_cashier_cannot_pay_before_approval_or_twice(self):
+        case = self._ticket("SO001", "GS-09", 0, approve=False)
+        with self.assertRaises(UserError):
+            case.with_user(self.cashier).action_demo_pay()
+        self.assertFalse(case.credit_id or case.payment_id)
+        self._approve(case)
+        self._pay(case, 840000, 0)
+        documents = case.credit_id, case.payment_id
+        with self.assertRaises(UserError):
+            case.with_user(self.cashier).action_demo_pay()
+        self.assertEqual((case.credit_id, case.payment_id), documents)
+
     def test_voucher_two_open_tickets(self):
         self._sales_voucher()
         first = self._ticket("SO091", "GS-09", 0, approve=False)
@@ -302,6 +358,22 @@ class TestCompensation(TransactionCase):
         case._transition_state("received", "inspected")
         self._approve(case)
         self._pay(case, 1600000, 0)
+
+    def test_portal_voucher_owner_and_stale_balance(self):
+        order = self._sales_voucher()
+        case = self._ticket("SO091", "GS-09", 0, approve=False)
+        case.with_user(self.staff).action_flow()
+        row = case.current_assessment_id
+        other = new_test_user(self.env, login="other_voucher_customer", groups="base.group_portal")
+        with self.assertRaisesRegex(UserError, "xác minh"):
+            case.with_user(other).sudo()._confirm_customer(row.id)
+        owner = case.partner_id.user_ids.filtered("share")[:1] or new_test_user(
+            self.env, login="owner_voucher_customer", groups="base.group_portal", partner_id=case.partner_id.id)
+        order.refund_vouchers = {}
+        with self.assertRaisesRegex(UserError, "voucher"):
+            case.with_user(owner).sudo()._confirm_customer(row.id)
+        self.assertEqual(case.state, "waiting_confirm")
+        self.assertFalse(case.demo_confirmed_id)
 
     def test_voucher_stale_approval(self):
         order = self._sales_voucher()

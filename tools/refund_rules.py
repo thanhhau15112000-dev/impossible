@@ -24,7 +24,7 @@ DIEU_KHOAN = [
     ("CS-1.1", "Phạm vi", "Áp dụng cho hàng mua online và tại quầy của cửa hàng; mốc tính ngày là ngày nhận hàng (online) hoặc ngày mua (tại quầy)"),
     ("CS-1.2", "Phạm vi", "Lỗi NSX là lỗi phần cứng/phần mềm gốc do nhân viên kiểm xác nhận; lỗi người dùng gồm rơi vỡ, vào nước, cháy nổ do nguồn điện, tự tháo máy"),
     ("CS-2.1", "Ma trận", "Lỗi NSX hoặc giao sai trong 7 ngày: hoàn 100% giá thực trả hoặc đổi 1-1, theo lựa chọn của khách"),
-    ("CS-2.2", "Ma trận", "Lỗi NSX từ ngày 8 đến ngày 30: đổi 1-1 cùng mẫu; hết mẫu thì đổi mẫu tương đương hoặc hoàn 100% do trưởng ca duyệt"),
+    ("CS-2.2", "Ma trận", "Lỗi NSX từ ngày 8 đến ngày 30: đổi 1-1 cùng mẫu; hết mẫu thì đổi mẫu tương đương hoặc hoàn 100% do Quản lý duyệt"),
     ("CS-2.3", "Ma trận", "Không lỗi trong 7 ngày: còn seal hoàn 100%; đã mở hộp hoàn sau khi trừ phí khấu hao 10% giá thực trả; ngoại hình phải như mới"),
     ("CS-2.4", "Ma trận", "Lỗi NSX sau 30 ngày và còn bảo hành: sửa bảo hành miễn phí (CS-5)"),
     ("CS-2.5", "Ma trận", "Lỗi người dùng hoặc hết bảo hành: không trả/đổi; nhận sửa có phí"),
@@ -44,7 +44,7 @@ DIEU_KHOAN = [
     ("CS-7.1", "Chống lạm dụng", "Mỗi khách tối đa 3 hồ sơ hoàn tiền trong 30 ngày; vượt thì quản lý duyệt"),
     ("CS-7.2", "Chống lạm dụng", "Mất hóa đơn: đối chiếu email mua hàng hoặc xác minh OTP qua liên hệ lưu trên đơn gốc; chưa xác minh thì dừng hoàn tiền"),
     ("CS-8.1", "Thẩm quyền", "Tự duyệt khi đạt đủ A1-A7 (tiền hoàn dưới 500.000đ)"),
-    ("CS-8.2", "Thẩm quyền", "Trưởng ca duyệt hồ sơ dưới 5.000.000đ không đạt tự duyệt"),
+    ("CS-8.2", "Thẩm quyền", "Quản lý duyệt hồ sơ dưới 5.000.000đ không đạt tự duyệt"),
     ("CS-8.3", "Thẩm quyền", "Quản lý cửa hàng duyệt hồ sơ từ 5.000.000đ, ngoại lệ chính sách, nghi gian lận"),
 ]
 
@@ -85,7 +85,7 @@ def _lam_tron(x: float) -> int:
 def quyet_dinh(c: Ca) -> tuple[str, int, list[str], list[str]]:
     """Trả (kết quả, tiền hoàn, điều khoản áp dụng, điều kiện tự duyệt bị trượt).
 
-    Kết quả: tu_duyet | cho_truong_ca | cho_quan_ly | exchange | repair | repair_co_phi
+    Kết quả: tu_duyet | cho_quan_ly | exchange | repair | repair_co_phi
              | tu_choi | hoan_0d | chan_sl | cho_bo_sung
     """
     if c.sl_yeu_cau > c.sl_con_tra:
@@ -151,7 +151,7 @@ def quyet_dinh(c: Ca) -> tuple[str, int, list[str], list[str]]:
         return "tu_duyet", tien, refs + ["CS-8.1"], []
     if tien >= NGUONG_QUAN_LY or "A6" in truot:
         return "cho_quan_ly", tien, refs + ["CS-8.3"], truot
-    return "cho_truong_ca", tien, refs + ["CS-8.2"], truot
+    return "cho_quan_ly", tien, refs + ["CS-8.2"], truot
 
 
 def kenh_chi(kenh_don: str, kenh_tt: str, tien: int) -> str:

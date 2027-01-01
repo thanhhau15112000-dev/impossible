@@ -2,11 +2,11 @@
 
 from dataclasses import asdict
 
-from odoo import fields, models
+from odoo import SUPERUSER_ID, fields, models
 from odoo.exceptions import UserError
 
 from ..services import read_order_snapshot
-from ..services.contracts import Promotion
+from ..services.contracts import Promotion, RefundServiceError
 from ..services.refund_calc import unit_value
 
 
@@ -148,8 +148,19 @@ class RefundVoucher(models.Model):
                 self._line_evidence(x).get("promotion") for x in self.line_ids):
             return
         if not snap:
-            snap = read_order_snapshot(self.env["refund.order.source"].sudo()._session(),
-                                       "sales" if first.sale_line_id else "pos", order.id)
+            reader = self.env["refund.order.source"]
+            if not self.env.user._is_internal():
+                # sudo retains the portal UID. Only the order bound to this customer's
+                # locked Ticket may be read internally, never a client-supplied ID.
+                if (not self.env.user.has_group("base.group_portal")
+                        or self.partner_id != self.env.user.partner_id or order.partner_id != self.partner_id
+                        or order.company_id != self.company_id or self.company_id != self.env.company):
+                    raise UserError("Không thể xác minh đơn hàng của bạn.")
+                reader = reader.with_user(SUPERUSER_ID).with_company(self.company_id)
+            try:
+                snap = read_order_snapshot(reader._session(), "sales" if first.sale_line_id else "pos", order.id)
+            except RefundServiceError as exc:
+                raise UserError("Chưa đối chiếu được voucher. Vui lòng thử lại sau.") from exc
         for line in self.line_ids:
             promo = self._voucher_context(line.sale_line_id or line.pos_line_id, snap)
             current = asdict(promo) if promo else None

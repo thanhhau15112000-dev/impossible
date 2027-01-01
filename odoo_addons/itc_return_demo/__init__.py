@@ -1,1 +1,1 @@
-from . import settlement, portal, assistant, chat
+from . import customer, settlement, portal, assistant, chat

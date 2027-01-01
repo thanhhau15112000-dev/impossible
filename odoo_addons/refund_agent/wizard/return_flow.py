@@ -66,14 +66,14 @@ STATE_HINTS = {
 
 # Vai đang giữ việc tiếp theo, hiện trên đầu Ticket.
 TURN_LABELS = {
-    "intake": "Tiếp nhận", "inspection": "Kho", "approval": "Người duyệt", "manager": "Quản lý",
+    "intake": "Tiếp nhận", "inspection": "Kho", "manager": "Quản lý",
     "payout": "Kế toán chi", "customer": "Khách hàng",
 }
 STEP_ROLES = {
     "verify": "intake", "reserve": "intake", "shipping": "intake", "receive": "inspection",
     "inspect": "inspection", "serial": "manager", "calculate": "intake", "resolve": "intake",
 }
-STATE_ROLES = {"waiting_confirm": "customer", "waiting_approval": "approval", "approved": "payout"}
+STATE_ROLES = {"waiting_confirm": "customer", "waiting_approval": "manager", "approved": "payout"}
 
 # Kho đã cầm hàng nhưng chưa đối chiếu được sê-ri, chờ Quản lý quyết định (CS-3.4).
 FINDING_REASONS = {"loi_nsx": "damaged", "giao_sai": "wrong_item"}
@@ -134,7 +134,7 @@ class ReturnLine(models.Model):
     def _product_name(self):
         for line in self:
             line.conclusion = FINDINGS.get(line.condition_code, "Chưa kiểm")
-            # Nhóm Phê duyệt, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
+            # Nhóm Quản lý, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
             source = line.sudo().sale_line_id or line.sudo().pos_line_id
             line.return_product = source.product_id.display_name
 
@@ -678,7 +678,7 @@ class ReturnCase(models.Model):
 
     @api.depends("state", "version", "shipping_status", "return_method", "current_assessment_id", "line_ids.received_qty",
                  "line_ids.condition_code", "line_ids.customer_note", "line_ids.serial_status",
-                 "payment_id", "pos_refund_id", "verification_ref", "verified_at")
+                 "payment_id", "pos_refund_id", "verification_ref", "verified_at", "cancel_hold")
     @api.depends_context("uid")
     def _flow_display(self):
         for case in self:
@@ -757,13 +757,20 @@ class ReturnCase(models.Model):
     def _can_cancel(self):
         """Chỉ hủy khi cửa hàng chưa nhận hàng và không còn vận đơn đang chạy."""
         for case in self:
-            case.can_cancel = (
-                case.state in ("draft", "verified", "waiting_return")
-                and case.cancel_hold == "none" and case.company_id == self.env.company
-                and not any(case.line_ids.mapped("received_qty"))
-                and not case._serial_pending()
-                and case.return_picking_id.sudo().state != "done"
-                and not (case.return_method == "ghn" and case.shipping_status != "cancelled"))
+            case.can_cancel = (case.cancel_hold == "none" and case.company_id == self.env.company
+                               and case._goods_with_customer())
+
+    def _goods_with_customer(self) -> bool:
+        """Hàng còn ở chỗ khách và không có vận đơn đang chạy."""
+        return (self.state in ("draft", "verified", "waiting_return")
+                and not any(self.line_ids.mapped("received_qty"))
+                and not self._serial_pending()
+                and self.return_picking_id.sudo().state != "done"
+                and not (self.return_method == "ghn" and self.shipping_status != "cancelled"))
+
+    def _cancel_blocks(self, step: str) -> bool:
+        """K05: đang xin hủy thì chỉ nhận và kiểm hàng để trả lại khách, không tính tiền tiếp."""
+        return self.cancel_hold == "requested" and step not in ("shipping", "receive", "serial", "inspect")
 
     def action_cancel_request(self) -> dict:
         self.ensure_one()
@@ -1124,7 +1131,7 @@ class ReturnFlow(models.TransientModel):
             raise AccessError("Thiếu quyền thực hiện bước này.")
         self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [case.id])
         case.invalidate_recordset()
-        if (case.company_id != self.env.company or case.cancel_hold != "none"
+        if (case.company_id != self.env.company or case._cancel_blocks(self.step)
                 or case.version != self.revision or not case.line_ids
                 or (self.step not in ("cancel", "cancel_shipping") and case._next_step() != self.step)):
             raise UserError("Hồ sơ đã thay đổi hoặc đang chờ hủy. Hãy tải lại Ticket.")
@@ -1313,7 +1320,9 @@ class ReturnFlow(models.TransientModel):
             # Đã trả hàng nên không còn giữ của khách; hủy để nhả sê-ri.
             case.sudo()._transition_state("waiting_return", "cancelled", reason=f"{label} · {note}",
                                           rule_code="CS-3.4",
-                                          settlement=SettlementState(handoff_confirmed=True))
+                                          settlement=SettlementState(
+                                              handoff_confirmed=True, cancel_hold=case.cancel_hold,
+                                              cancel_version=case.cancel_version or None))
         return {"type": "ir.actions.client", "tag": "reload"}
 
     def _reserve_serials(self, line, source, returned):
@@ -1369,7 +1378,7 @@ class ReturnFlow(models.TransientModel):
         if self.resolution == "accept" and case._needs_rule_review():
             raise UserError("Cần kiểm lại điều khoản đã đánh dấu trước khi tính tiền.")
         rejected = self.resolution == "reject"
-        if rejected and not self.env.user.has_group("refund_agent.group_refund_approval"):
+        if rejected and not self.env.user.has_group("refund_agent.group_refund_manager"):
             raise AccessError("Cần quyền duyệt để từ chối yêu cầu.")
         note = (self.decision_note or "").strip()
         if not self.resolution or (rejected and not note):

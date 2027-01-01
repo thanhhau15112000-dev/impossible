@@ -4,13 +4,15 @@ from typing import Any
 
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tests import TransactionCase, freeze_time, new_test_user, tagged
 
 from ..services.contracts import PermissionDeniedError
 from ..services.refund_services import lookup_order
 
 
+# Mã hóa đơn trong test ghi năm 2026 nên đóng băng ngày, tránh đỏ khi sang năm mới.
 @tagged("post_install", "-at_install")
+@freeze_time("2026-12-28")
 class TestOrderLookup(TransactionCase):
     @classmethod
     def setUpClass(cls) -> None:

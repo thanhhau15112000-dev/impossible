@@ -52,7 +52,6 @@ class TestPolicy(TransactionCase):
             "refund_window_days": 7,
             "exchange_window_days": 30,
             "return_handover_days": 7,
-            "shift_lead_max_amount_vnd": 4999999,
             "opened_box_restocking_pct": 10,
             "missing_box_deduction_pct": 2,
             "missing_accessory_deduction_pct_each": 5,
@@ -175,7 +174,7 @@ class TestPolicy(TransactionCase):
         self.assertEqual(policy.refund_methods, "bank_transfer")
         policy.write({
             "box_pct": 3, "box_on_defect": True, "accessory_on_defect": False,
-            "cash_limit": 1000000, "lead_limit": 999999, "refund_methods": "both",
+            "cash_limit": 1000000, "refund_methods": "both",
         })
         policy.invalidate_recordset()
         self.assertTrue(policy.box_on_defect)
@@ -186,7 +185,6 @@ class TestPolicy(TransactionCase):
         self.assertTrue(params["missing_box_applies_to_defect"])
         self.assertFalse(params["missing_accessory_applies_to_defect"])
         self.assertEqual(params["cash_counter_max_amount_vnd"], 1000000)
-        self.assertEqual(params["shift_lead_max_amount_vnd"], 999999)
         self.assertEqual(params["allowed_refund_methods"], ["bank_transfer", "cash_counter"])
         self.assertTrue(params["require_human_approval"])
         with self.assertRaises(UserError):
@@ -307,7 +305,7 @@ class TestPolicy(TransactionCase):
         case.sudo()._transition_state("waiting_confirm", "inspected", reason="Kiểm quyền")
         with self.assertRaises(AccessError):
             case.with_user(new_test_user(
-                self.env, login="only_approval", groups="base.group_user,refund_agent.group_refund_approval",
+                self.env, login="only_report", groups="base.group_user,refund_agent.group_refund_report",
             )).action_flow()
 
     def test_assessment_history(self):
@@ -436,6 +434,11 @@ class TestPolicy(TransactionCase):
         with self.assertRaises(UserError):
             case._check_payout_assessment(second.id, 400000)
         self.assertEqual(replacement.sudo().evidence["settlement"]["total"], 600000)
+        staff = new_test_user(
+            self.env, login="q07_staff", groups="base.group_user,refund_agent.group_refund_intake",
+        )
+        with self.assertRaises(AccessError):
+            replacement.with_user(staff)._attach_to_case(case, approved=True)
         replacement.with_user(manager)._attach_to_case(case, approved=True)
 
         def facts(record):
@@ -460,6 +463,8 @@ class TestPolicy(TransactionCase):
         fresh.with_user(approver)._attach_to_case(case, approved=True)
         self.assertEqual(case.cancel_hold, "withdrawn_hold")
         args.update(expected_version=case.version, reason="Kiểm tra lại", confirmed_assessment_id=fresh.id)
+        with self.assertRaises(AccessError):
+            case.with_user(staff)._apply_cancel_decision("release", **args)
         case.with_user(manager)._apply_cancel_decision("release", **args)
         case.invalidate_recordset()
         self.assertEqual(case.cancel_hold, "none")

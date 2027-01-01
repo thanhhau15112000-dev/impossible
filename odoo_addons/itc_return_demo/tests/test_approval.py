@@ -15,12 +15,13 @@ class TestDemoApproval(TransactionCase):
         manager = new_test_user(
             self.env, login="d28_manager", groups="base.group_user,refund_agent.group_refund_manager"
         )
-        lead = new_test_user(
-            self.env, login="d28_lead", groups="base.group_user,refund_agent.group_refund_approval"
+        staff = new_test_user(
+            self.env, login="d28_staff",
+            groups="base.group_user,refund_agent.group_refund_intake,refund_agent.group_refund_payout",
         )
         admin = new_test_user(
             self.env, login="d28_admin",
-            groups="base.group_user,refund_agent.group_refund_admin,refund_agent.group_refund_approval",
+            groups="base.group_user,refund_agent.group_refund_admin",
         )
         self.assertFalse(manager.has_group("refund_agent.group_refund_admin"))
         order = self.env.ref("gocsetup_demo.order_so001")
@@ -53,7 +54,7 @@ class TestDemoApproval(TransactionCase):
         # Chỉ thay tên cơ sở dữ liệu thử, giữ kiểm tra khóa, vai trò và phiên bản.
         with patch.object(settlement, "DEMO_DATABASE", self.env.cr.dbname):
             case._confirm_customer(row.id)
-            for actor in (lead, admin):
+            for actor in (staff, admin):
                 with self.assertRaises(AccessError):
                     case.with_user(actor).action_demo_approve()
                 self.assertEqual(case.state, "waiting_approval")

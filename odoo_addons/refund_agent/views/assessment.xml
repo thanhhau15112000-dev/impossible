@@ -46,6 +46,6 @@
         <field name="view_mode">list,form</field>
     </record>
     <menuitem id="menu_assessment" parent="menu_refund_history" name="Lịch sử tính hoàn tiền"
-              groups="group_refund_intake,group_refund_inspection,group_refund_approval,group_refund_payout,group_refund_admin,group_refund_report"
+              groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout,group_refund_admin,group_refund_report"
               action="assessment_action" sequence="20"/>
 </odoo>

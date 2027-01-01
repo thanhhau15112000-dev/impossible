@@ -138,7 +138,7 @@ class TestTicketFlow(TransactionCase):
             self._move("intake", "verified")
 
     def test_wrong_role_is_blocked(self) -> None:
-        """Tiếp nhận, Xác nhận chi không duyệt được; người duyệt và Quản lý không tự chi."""
+        """Tiếp nhận, Xác nhận chi không duyệt được; Quản lý không tự chi."""
         with self.assertRaises(AccessError):
             self._move("manager", "verified")
         self._go_to("waiting_approval")
@@ -418,9 +418,9 @@ class TestTicketFlow(TransactionCase):
         self._move("intake", "waiting_confirm")
         # Kho sửa lại thành không nhận món nào, để không vướng điều kiện trả hàng.
         self._inspect(received_qty=0, eligible_qty=0)
-        for role in ("intake",):
-            with self.subTest(role=role), self.assertRaises(AccessError):
-                self._move(role, "cancelled", "Khách đổi ý")
+        # Vai duyệt chính là Quản lý, nên chỉ còn thử Tiếp nhận.
+        with self.assertRaises(AccessError):
+            self._move("intake", "cancelled", "Khách đổi ý")
         self.case.sudo().write({"cancel_hold": "requested", "cancel_version": self.case.version})
         self._move("manager", "cancelled", "Khách đổi ý", SettlementState(
             cancel_hold="requested", cancel_version=self.case.version, previously_approved=True,

@@ -43,7 +43,6 @@ TICKET_STATES: list[tuple[str, str]] = [
 ROLE_GROUPS: dict[Role, str] = {
     "intake": "refund_agent.group_refund_intake",
     "inspection": "refund_agent.group_refund_inspection",
-    "approval": "refund_agent.group_refund_approval",
     "payout": "refund_agent.group_refund_payout",
     "manager": "refund_agent.group_refund_manager",
 }
@@ -187,7 +186,7 @@ class RefundCase(models.Model):
     extra_refund = fields.Integer(string="Bồi thường thêm (VND)", copy=False,
         help='Khoản cửa hàng trả thêm ngoài tiền hàng. Chỉ nhập được khi Ticket đang ở trạng thái Đã kiểm hàng.')
     extra_refund_reason = fields.Text(string="Lý do bồi thường", copy=False,
-        help='Bắt buộc khi có bồi thường thêm. Người duyệt đọc lý do này.')
+        help='Bắt buộc khi có bồi thường thêm. Quản lý đọc lý do này.')
     assessment_amount = fields.Char(related="current_assessment_id.amount_display", compute_sudo=False,
         help='Số tiền của lần tính gần nhất. Đây chưa phải số đã chi.')
     assessment_route = fields.Selection(related="current_assessment_id.route", compute_sudo=False,
@@ -268,7 +267,7 @@ class RefundCase(models.Model):
         store=True,
     )
     # Thông tin đơn gốc để xem, lọc và gom nhóm (T01). Đọc bằng quyền nội bộ vì nhóm
-    # Phê duyệt, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
+    # Quản lý, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
     order_name = fields.Char(
         string="Mã đơn", compute="_compute_order_info", store=True, index=True
     )
@@ -725,7 +724,7 @@ class RefundCase(models.Model):
         if new_state in ("cancelled", "verified") and expected_state == "waiting_return":
             self._cancel_return_picking()
 
-        # Nhóm Kiểm định, Phê duyệt, Xác nhận chi chỉ có quyền đọc Ticket, nên ghi bằng
+        # Nhóm Kiểm định, Quản lý, Xác nhận chi chỉ có quyền đọc Ticket, nên ghi bằng
         # quyền nội bộ sau khi đã kiểm đủ. Lịch sử vẫn ghi đúng người thao tác.
         self.sudo().with_context(refund_allow_state_write=_STATE_TRANSITION).write({"state": new_state})
         self.invalidate_recordset(["state"])
