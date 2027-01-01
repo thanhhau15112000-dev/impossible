@@ -132,16 +132,17 @@ class TestOrderLookup(TransactionCase):
 
     def test_invoice_tail_skips_credit_note(self) -> None:
         """Số cuối hóa đơn ra đơn gốc, số cuối phiếu hoàn thì không."""
+        year = fields.Date.today().year
         invoice = self.sale._create_invoices()
         invoice.action_post()
-        invoice.name = "INV/2026/98701"
+        invoice.name = f"INV/{year}/98701"
         refund = invoice._reverse_moves()
         refund.action_post()
-        refund.name = "RINV/2026/98702"
+        refund.name = f"RINV/{year}/98702"
         self.assertEqual(self._found("98701", "invoice"), [("sales", self.sale.id)])
         self.assertFalse(self._found("98702", "invoice"))
         # Gõ đủ mã phiếu hoàn vẫn ra đơn gốc như trước.
-        self.assertEqual(self._found("RINV/2026/98702", "invoice"), [("sales", self.sale.id)])
+        self.assertEqual(self._found(f"RINV/{year}/98702", "invoice"), [("sales", self.sale.id)])
 
     def test_wrong_or_hostile_input_finds_nothing(self) -> None:
         """Gõ nhầm ô, ký tự đại diện, chuỗi dài, SQL hay HTML đều không ra đơn nào."""
@@ -168,14 +169,15 @@ class TestOrderLookup(TransactionCase):
 
     def test_invoice_slash_can_be_typed_differently(self) -> None:
         """Gõ gạch chéo ngược hoặc gạch ngang thay cho "/" vẫn ra đúng hóa đơn."""
+        year = fields.Date.today().year
         invoice = self.sale._create_invoices()
         invoice.action_post()
-        invoice.name = "INV/2026/98701"
+        invoice.name = f"INV/{year}/98701"
         for mark in (chr(92), "-"):
             query = invoice.name.replace("/", mark)
             with self.subTest(query=query):
                 self.assertEqual(self._found(query, "invoice"), [("sales", self.sale.id)])
-        self.assertFalse(self._found("INV/2026/111111".replace("/", chr(92)), "invoice"))
+        self.assertFalse(self._found(f"INV/{year}/111111".replace("/", chr(92)), "invoice"))
 
     def test_too_many_results_shows_notice(self) -> None:
         """Hơn 50 đơn khớp thì hiện 50 đơn và bật thông báo."""
@@ -210,48 +212,50 @@ class TestOrderLookup(TransactionCase):
 
     def test_invoice_code_is_shown(self) -> None:
         """Kết quả hiện mã hóa đơn, nhiều hóa đơn thì mã khớp đứng đầu."""
+        year = fields.Date.today().year
         self.assertFalse(self._search("T02-SO001", "order_code").invoice_names)
         first = self.sale._create_invoices()
         first.action_post()
-        first.name = "INV/2026/98701"
+        first.name = f"INV/{year}/98701"
         self.sale.order_line.product_uom_qty = 2
         second = self.sale._create_invoices()
         second.action_post()
-        second.name = "INV/2026/98702"
+        second.name = f"INV/{year}/98702"
         for query, shown in (
-            ("98701", "INV/2026/98701\nINV/2026/98702"),
-            ("98702", "INV/2026/98702\nINV/2026/98701"),
+            ("98701", f"INV/{year}/98701\nINV/{year}/98702"),
+            ("98702", f"INV/{year}/98702\nINV/{year}/98701"),
         ):
             with self.subTest(query=query):
                 self.assertEqual(self._search(query, "invoice").invoice_names, shown)
 
     def test_cancelled_invoice_and_credit_note_are_labelled(self) -> None:
         """Hóa đơn đã hủy và phiếu hoàn vẫn ra đơn gốc nhưng ghi rõ để không nhầm."""
+        year = fields.Date.today().year
         cancelled = self.sale._create_invoices()
         cancelled.action_post()
-        cancelled.name = "INV/2026/98701"
+        cancelled.name = f"INV/{year}/98701"
         cancelled.button_draft()
         self.assertEqual(
-            self._search("INV/2026/98701", "invoice").invoice_names, "INV/2026/98701 (nháp)"
+            self._search(f"INV/{year}/98701", "invoice").invoice_names, f"INV/{year}/98701 (nháp)"
         )
         cancelled.button_cancel()
-        for query in ("INV/2026/98701", "98701"):
+        for query in (f"INV/{year}/98701", "98701"):
             with self.subTest(query=query):
                 self.assertEqual(
-                    self._search(query, "invoice").invoice_names, "INV/2026/98701 (đã hủy)"
+                    self._search(query, "invoice").invoice_names, f"INV/{year}/98701 (đã hủy)"
                 )
         valid = self.sale._create_invoices()
         valid.action_post()
-        valid.name = "INV/2026/98702"
+        valid.name = f"INV/{year}/98702"
         refund = valid._reverse_moves()
         refund.action_post()
-        refund.name = "RINV/2026/98703"
-        shown = self._search("RINV/2026/98703", "invoice").invoice_names.split("\n")
-        self.assertEqual(shown[0], "RINV/2026/98703 (phiếu hoàn tiền)")
-        self.assertCountEqual(shown[1:], ["INV/2026/98701 (đã hủy)", "INV/2026/98702"])
+        refund.name = f"RINV/{year}/98703"
+        shown = self._search(f"RINV/{year}/98703", "invoice").invoice_names.split("\n")
+        self.assertEqual(shown[0], f"RINV/{year}/98703 (phiếu hoàn tiền)")
+        self.assertCountEqual(shown[1:], [f"INV/{year}/98701 (đã hủy)", f"INV/{year}/98702"])
         # Tìm theo cách khác cũng thấy nhãn, không riêng mục Mã hóa đơn.
         by_code = self._search("T02-SO001", "order_code").invoice_names
-        self.assertIn("RINV/2026/98703 (phiếu hoàn tiền)", by_code)
+        self.assertIn(f"RINV/{year}/98703 (phiếu hoàn tiền)", by_code)
 
     def test_pos_invoice_code_is_shown(self) -> None:
         """Đơn POS có xuất hóa đơn cũng tìm và hiện được mã hóa đơn."""
