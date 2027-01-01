@@ -42,6 +42,7 @@ STEPS = {
     "receive": ("Nhận hàng trả", "inspection"),
     "inspect": ("Ghi nhận kết quả kiểm hàng", "inspection"),
     "calculate": ("Tính tiền hoàn", "intake"),
+    "cancel_shipping": ("Hủy vận đơn GHN", "intake"),
     "cancel": ("Hủy yêu cầu", "intake"),
 }
 
@@ -185,8 +186,12 @@ class ReturnLine(models.Model):
                                    if available_quantity(x) or key == str(source.id)]
                         if len(options) > 1:
                             info["product"] = {"value": str(source.id), "label": "Sản phẩm cùng đơn", "options": options}
+                has_report = bool(
+                    line.id and self.env["refund.inspection.report"].sudo().search_count([("line_id", "=", line.id)])
+                )
                 if (self.env.user.has_group("refund_agent.group_refund_inspection")
-                        and line.inspected_at and line.inspection_state == "inspected"):
+                        and line.inspected_at and line.inspection_state == "inspected"
+                        and not has_report):
                     keys.extend(["condition_code", "return_seal", "disposition", "box_missing",
                                  "missing_accessory_count", "missing_accessories", "inspection_note"])
                     category = _inspection_category_for_line(line)
@@ -211,7 +216,8 @@ class ReturnLine(models.Model):
                         "type": field.type,
                     }
                 if (self.env.user.has_group("refund_agent.group_refund_inspection")
-                        and line.inspected_at and line.inspection_state == "inspected"):
+                        and line.inspected_at and line.inspection_state == "inspected"
+                        and not has_report):
                     info["inspection_photo"] = {
                         "value": "",
                         "label": "Ảnh kiểm hàng",
@@ -246,7 +252,7 @@ class ReturnLine(models.Model):
         self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [case.id])
         case.invalidate_recordset()
         self.invalidate_recordset()
-        allowed = self.edit_info
+        allowed = self.edit_info or {}
         if (revision != case.version or not isinstance(changes, dict) or not changes
                 or not isinstance(original, dict) or not changes.keys() <= allowed.keys()
                 or any(k != "inspection_photo" and original.get(k) != allowed[k]["value"] for k in changes)):
@@ -799,16 +805,21 @@ class ReturnCase(models.Model):
             partner = source.order_id.partner_id
             address = source.order_id.partner_shipping_id if self.line_id.sale_line_id else partner
             products = self.line_ids.sale_line_id.product_id or self.line_ids.pos_line_id.product_id
+            state = address.state_id if (address.state_id and address.state_id.country_id.code == "VN") else self.env["res.country.state"]
+            if "vn_ward_id" in address._fields and address.vn_ward_id:
+                pickup_ward = address.vn_ward_id.name
+            elif "vn_ward_id" in address._fields:
+                city = (address.city or "").strip()
+                pickup_ward = city if city and city.lower() != (state.name or "").strip().lower() else False
+            else:
+                pickup_ward = address.street2 or False
             defaults = {
                 "default_pickup_name": address.name or partner.name,
                 "default_pickup_phone": address.phone or partner.phone,
                 "default_pickup_address": address.street,
-                "default_pickup_ward": (
-                    address.vn_ward_id.name
-                    if "vn_ward_id" in address._fields and address.vn_ward_id
-                    else (address.city if "vn_ward_id" in address._fields else address.street2)
-                ),
-                "default_pickup_province": address.state_id.name or address.city,
+                "default_pickup_province_id": state.id or False,
+                "default_pickup_ward": pickup_ward,
+                "default_pickup_province": state.name or address.city,
                 "default_grams": round(sum((x.sale_line_id or x.pos_line_id).product_id.weight * x.requested_qty for x in self.line_ids) * 1000),
                 "default_length": max(products.mapped("return_length")),
                 "default_width": max(products.mapped("return_width")),
@@ -1122,10 +1133,12 @@ class ReturnFlow(models.TransientModel):
         case.invalidate_recordset()
         if (case.company_id != self.env.company or case._cancel_blocks(self.step)
                 or case.version != self.revision or not case.line_ids
-                or (self.step != "cancel" and case._next_step() != self.step)):
+                or (self.step not in ("cancel", "cancel_shipping") and case._next_step() != self.step)):
             raise UserError("Hồ sơ đã thay đổi hoặc đang chờ hủy. Hãy tải lại Ticket.")
         if self.step == "cancel":
             return self._cancel(case)
+        if self.step == "cancel_shipping":
+            return self._cancel_shipping(case)
         if self.step == "serial":
             return self._decide_serial(case)
         line = self.inspection_line
@@ -1178,6 +1191,7 @@ class ReturnFlow(models.TransientModel):
                 *self.inspection_rule_ids.mapped("display_name"),
                 "Đã đối chiếu quà tặng và sê-ri",
             ])))
+            now = fields.Datetime.now()
             line.write({"inspection_rule_ids": [fields.Command.set(self.inspection_rule_ids.ids)],
                         "missing_accessory_count": self.missing_accessory_count,
                         "missing_accessories": self.missing_accessories,
@@ -1186,8 +1200,53 @@ class ReturnFlow(models.TransientModel):
                         "inspection_photo": self.inspection_photo, "inspection_note": self.inspection_note,
                         "disposition": self.disposition, "condition_code": self.condition, "return_seal": self.seal,
                         "box_missing": self.missing_box, "inspected_by_id": self.env.uid,
-                        "inspected_at": fields.Datetime.now(), "inspection_state": "inspected",
+                        "inspected_at": now, "inspection_state": "inspected",
                         "eligible_qty": line.received_qty})
+            # Lưu 1 biên bản kiểm hàng bất biến theo đúng chính sách lúc mua để CSKH & Quản lý đối chiếu.
+            policy = self._inspection_policy()
+            report_model = self.env["refund.inspection.report"].sudo()
+            round_no = report_model.search_count([("line_id", "=", line.id)]) + 1
+            selected_ids = set(self.inspection_rule_ids.ids)
+            checklist = [
+                {"id": r.id, "label": r.display_name, "kind": r.kind, "checked": r.id in selected_ids}
+                for r in self.available_rule_ids
+            ]
+            checked_lines = [
+                item for item in (
+                    self.seal_rule,
+                    f"Thiếu hộp · {self.box_rule}" if self.missing_box else "Đủ hộp",
+                    f"Thiếu {self.missing_accessory_count} loại phụ kiện: {self.missing_accessories}"
+                    if self.missing_accessory_count else "Đủ phụ kiện",
+                    *self.inspection_rule_ids.mapped("display_name"),
+                ) if item
+            ]
+            report_model.create({
+                "name": f"BB-{case.name}-{round_no}",
+                "case_id": case.id,
+                "line_id": line.id,
+                "round_no": round_no,
+                "inspected_by_id": self.env.uid,
+                "inspected_at": now,
+                "policy_id": policy.policy_id if policy and policy.policy_id else False,
+                "policy_label": self.policy_caption or False,
+                "product_name": line.return_product,
+                "requested_qty": line.requested_qty,
+                "received_qty": line.received_qty,
+                "reason_code": line.reason_code,
+                "condition_code": self.condition,
+                "return_seal": self.seal,
+                "disposition": self.disposition,
+                "box_missing": self.missing_box,
+                "missing_accessory_count": self.missing_accessory_count,
+                "missing_accessories": self.missing_accessories or False,
+                "account_logout_status": self.account_logout_status,
+                "activation_status": self.activation_status,
+                "checked_rules_text": "\n".join(checked_lines) or False,
+                "checklist_json": checklist,
+                "inspection_photo": self.inspection_photo,
+                "inspection_note": self.inspection_note or False,
+                "preview_refund_display": self.preview_refund or self.preview_note or False,
+            })
             # Inspection has write access to the line only. Limit elevation to the fixed transition.
             if all(case.line_ids.mapped("inspected_at")):
                 case.sudo()._transition_state(case.state, "inspected", rule_code="D18")
@@ -1283,11 +1342,28 @@ class ReturnFlow(models.TransientModel):
             raise UserError("Chọn đúng số sê-ri còn được trả từ phiếu xuất.")
         line.sudo().write({"reserved_serials": "\n".join(selected.mapped("name"))})
 
+    def _compose_reason(self, quick_field: str, note: str | bool) -> str:
+        text = (note or "").strip()
+        quick = self[quick_field]
+        if not quick or quick == "other":
+            return text
+        label = dict(self._fields[quick_field].selection).get(quick, "")
+        return f"{label} · {text}" if text else label
+
+    def _cancel_shipping(self, case):
+        case.check_access("write")
+        if case._next_step() != "shipping" or case.shipping_status not in ("ready", "failed"):
+            raise UserError("Chỉ được hủy vận đơn khi đang chờ lấy hàng hoặc lấy thất bại.")
+        reason = self._compose_reason("cancel_shipping_reason", self.decision_note)
+        if not reason:
+            raise UserError("Cần ghi lý do hủy vận đơn.")
+        return case._shipping_update("cancel", reason=reason)
+
     def _cancel(self, case):
         case.check_access("write")
         if not case.can_cancel:
             raise UserError("Cửa hàng đã nhận hàng hoặc vận đơn còn hiệu lực. Không thể hủy yêu cầu.")
-        reason = (self.decision_note or "").strip()
+        reason = self._compose_reason("cancel_ticket_reason", self.decision_note)
         if not reason:
             raise UserError("Cần ghi lý do hủy.")
         # Trạng thái đã hủy không còn giữ số lượng; phiếu nhập trả chưa nhận bị hủy theo.

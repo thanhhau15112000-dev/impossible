@@ -259,8 +259,8 @@ class CustomerReturns(http.Controller):
 
     @http.route("/my/returns", type="http", auth="user", website=True, methods=["GET"])
     def returns(self, **kw):
-        return self._render_returns(sent=kw.get("sent", ""), again=bool(kw.get("again")),
-                                    done=kw.get("done", ""))
+        return self._render_returns(sent=kw.get("sent", ""), open_order=kw.get("order", ""),
+                                    again=bool(kw.get("again")), done=kw.get("done", ""))
 
     def _pickup_prefill(self, partner):
         ward = partner.vn_ward_id.name if "vn_ward_id" in partner._fields else False
@@ -268,8 +268,8 @@ class CustomerReturns(http.Controller):
                 "pickup_address": partner.street or "", "pickup_ward": ward or partner.street2 or "",
                 "pickup_province": partner.state_id.name or partner.city or ""}
 
-    def _render_returns(self, error: str | None = None, open_order: str = "", sent: str = "",
-                        again: bool = False, done: str = ""):
+    def _returns_data(self):
+        """Yêu cầu và đơn còn trả được của khách đang đăng nhập."""
         partner = self._owner()
         domain = [("company_id", "=", request.env.company.id), ("partner_id", "=", partner.id)]
         cases = request.env["refund.case"].sudo().search(domain, order="id desc")
@@ -291,6 +291,14 @@ class CustomerReturns(http.Controller):
                     # Mỗi biểu mẫu một mã, để bấm gửi hai lần vẫn chỉ ra một Ticket.
                     items.append((channel, order, lines, uuid.uuid4().hex))
         cases = cases.filtered(lambda c: c._otp_order().partner_id == partner)
+        return cases, items, blocked
+
+    def _render_returns(self, error: str | None = None, open_order: str = "", sent: str = "",
+                        again: bool = False, done: str = ""):
+        partner = self._owner()
+        cases, items, blocked = self._returns_data()
+        if open_order and not error and open_order not in {f"{channel}-{order.id}" for channel, order, _lines, _key in items}:
+            error = "Đơn bạn vừa chọn không còn sản phẩm nào trả được."
         return request.render("itc_return_demo.my_returns", {
             "items": items, "blocked": blocked, "cards": [self._card(c) for c in cases],
             "error": error, "open_order": open_order,

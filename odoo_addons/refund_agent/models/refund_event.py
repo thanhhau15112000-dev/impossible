@@ -10,6 +10,44 @@ CHANGE_EVENT_TYPES = frozenset(
     {"data_updated", "line_updated", "note_updated", "evidence_updated"}
 )
 
+ACTOR_ROLE_SELECTION = [
+    ("intake", "Tiếp nhận"),
+    ("inspection", "Kho"),
+    ("manager", "Quản lý"),
+    ("payout", "Kế toán chi"),
+    ("admin", "Quản trị"),
+]
+
+EVENT_TYPE_ROLES = {
+    "created": "intake",
+    "data_updated": "intake",
+    "note_updated": "intake",
+    "ghn_booking": "intake",
+    "ghn_status": "intake",
+    "assessment": "intake",
+    "inspection_resolution": "intake",
+    "return_picking": "inspection",
+    "inspection_policy": "inspection",
+    "evidence_updated": "inspection",
+    "serial_report": "inspection",
+    "serial_decision": "manager",
+    "cancel_release": "manager",
+    "cancel_reconcile": "manager",
+}
+
+STATE_TARGET_ROLES = {
+    "verified": "intake",
+    "waiting_return": "intake",
+    "received": "inspection",
+    "inspected": "inspection",
+    "waiting_confirm": "intake",
+    "waiting_approval": "intake",
+    "approved": "manager",
+    "paid": "payout",
+    "closed": "intake",
+    "reopened": "manager",
+}
+
 
 class RefundEvent(models.Model):
     """Lịch sử thay đổi Ticket — chỉ ghi thêm, chặn sửa và xóa từ người dùng thường."""
@@ -39,6 +77,11 @@ class RefundEvent(models.Model):
         string="Người thực hiện",
         required=True,
         default=lambda self: self.env.user,
+    )
+    actor_role = fields.Selection(
+        ACTOR_ROLE_SELECTION,
+        string="Vai trò thao tác",
+        readonly=True,
     )
     rule_code = fields.Char(string="Mã quy tắc")
     occurred_at = fields.Datetime(
@@ -148,6 +191,38 @@ class RefundEvent(models.Model):
             event.audit_changes = rows
             event.audit_stage = stage
             event.log_category = "change" if kind in CHANGE_EVENT_TYPES else "activity"
+
+    def _infer_actor_role(self, vals: dict) -> str | bool:
+        """Suy luận vai trò nghiệp vụ phía server — không tin giá trị từ client."""
+        actor = self.env["res.users"].sudo().browse(vals.get("actor_id") or self.env.uid)
+        user_roles = [
+            role for role in ("intake", "inspection", "manager", "payout")
+            if actor.has_group(f"refund_agent.group_refund_{role}")
+        ]
+        if len(user_roles) == 1:
+            return user_roles[0]
+        event_type = vals.get("event_type") or ""
+        if event_type in EVENT_TYPE_ROLES:
+            return EVENT_TYPE_ROLES[event_type]
+        if event_type == "state_changed":
+            try:
+                data = json.loads(vals.get("changes") or "{}")
+            except ValueError:
+                data = {}
+            new_state = (data.get("state") or {}).get("new") if isinstance(data, dict) else None
+            if new_state in STATE_TARGET_ROLES:
+                return STATE_TARGET_ROLES[str(new_state)]
+        if event_type == "line_updated":
+            return "inspection"
+        if actor.has_group("refund_agent.group_refund_admin"):
+            return "admin"
+        return False
+
+    @api.model_create_multi
+    def create(self, vals_list: list[dict]):
+        for vals in vals_list:
+            vals["actor_role"] = self._infer_actor_role(vals)
+        return super().create(vals_list)
 
     def write(self, vals: dict) -> bool:
         if not self.env.is_superuser():

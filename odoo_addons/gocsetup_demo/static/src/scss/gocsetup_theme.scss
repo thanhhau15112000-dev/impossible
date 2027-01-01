@@ -62,6 +62,9 @@
   --bs-emphasis-color-rgb: 255, 255, 255;
   --bs-secondary-color: #a9b0bd;
   --bs-secondary-color-rgb: 169, 176, 189;
+  --secondary-color: #a9b0bd;
+  --breadcrumb-item-active-color: #f4f5f7;
+  --breadcrumb-divider-color: rgba(255, 255, 255, 0.35);
   --bs-tertiary-color: #9aa2b1;
   --bs-tertiary-color-rgb: 154, 162, 177;
   --bs-tertiary-bg: #161920;
@@ -1616,6 +1619,76 @@ header#top {
     color: #0e1014 !important;
     border-radius: 8px !important;
   }
+
+  .btn-secondary,
+  .btn-outline-secondary {
+    background: transparent !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    color: #f4f5f7 !important;
+    border-radius: 8px !important;
+
+    &:hover,
+    &:focus {
+      background: rgba(255, 255, 255, 0.08) !important;
+      border-color: rgba(255, 255, 255, 0.45) !important;
+      color: #ffffff !important;
+    }
+  }
+
+  .navspy,
+  .bs-sidenav {
+    --bs-nav-link-color: #a9b0bd;
+    --bs-nav-link-hover-color: #ffffff;
+
+    .nav-link,
+    a {
+      color: #a9b0bd !important;
+      background: transparent !important;
+      border-left: 2px solid transparent;
+      border-radius: 0 !important;
+      padding: 0.35rem 0.65rem;
+      font-size: 0.9rem;
+      transition: color 140ms ease, border-color 140ms ease;
+
+      &:hover,
+      &:focus {
+        color: #ffffff !important;
+        background: transparent !important;
+      }
+
+      &.active {
+        color: #ffffff !important;
+        font-weight: 600;
+        border-left-color: #ffffff;
+        background: transparent !important;
+      }
+    }
+  }
+}
+
+/* Portal top breadcrumb (nằm ngoài .o_portal_sidebar) */
+#wrapwrap .breadcrumb {
+  background: transparent !important;
+  --breadcrumb-item-active-color: #f4f5f7;
+  --breadcrumb-divider-color: rgba(255, 255, 255, 0.35);
+
+  .breadcrumb-item,
+  .breadcrumb-item a {
+    color: #9aa2b1 !important;
+  }
+
+  .breadcrumb-item a:hover {
+    color: #ffffff !important;
+  }
+
+  .breadcrumb-item.active {
+    color: #f4f5f7 !important;
+    font-weight: 500;
+  }
+
+  .breadcrumb-item + .breadcrumb-item::before {
+    color: rgba(255, 255, 255, 0.35) !important;
+  }
 }
 
 /* Login page (/web/login) flat dark form */
@@ -1788,4 +1861,172 @@ form[name="address_form"] {
 #wrapwrap select option {
   background-color: #161920;
   color: #f4f5f7;
+}
+
+/* SePay VietQR card trên trang chi tiết đơn hàng Portal */
+.gs-sepay-card {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  padding: 1.25rem;
+  background-color: var(--gs-surface);
+  border: 1px solid var(--gs-line);
+  border-radius: 12px;
+  color: var(--gs-ink);
+}
+
+.gs-sepay-qr-frame {
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 0.5rem;
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+}
+
+.gs-sepay-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.45rem;
+}
+
+.gs-sepay-title {
+  color: var(--gs-ink);
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.gs-sepay-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border: 1px solid var(--gs-line-hover);
+  color: var(--gs-muted);
+  background-color: var(--gs-input-bg);
+
+  &.is-paid {
+    color: #0e1014;
+    background-color: #ffffff;
+    border-color: #ffffff;
+  }
+}
+
+.gs-sepay-desc {
+  color: var(--gs-muted);
+  font-size: 0.875rem;
+  margin-bottom: 0.9rem;
+}
+
+.gs-sepay-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.65rem 1.25rem;
+  margin: 0 0 1rem;
+
+  dt {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--gs-muted);
+    margin-bottom: 0.1rem;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--gs-ink);
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+}
+
+.gs-sepay-amount {
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.gs-sepay-copy-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.gs-sepay-code {
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  background-color: var(--gs-input-bg);
+  border: 1px solid var(--gs-line-hover);
+  color: #ffffff;
+  font-size: 0.875rem;
+}
+
+.gs-sepay-copy-btn {
+  border: 1px solid var(--gs-line-hover);
+  background: transparent;
+  color: var(--gs-muted);
+  border-radius: 6px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  &:hover {
+    color: #ffffff;
+    border-color: #ffffff;
+  }
+}
+
+.gs-sepay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.gs-sepay-check-btn {
+  padding: 0.45rem 1.05rem;
+  font-size: 0.875rem;
+}
+
+.gs-sepay-status {
+  color: var(--gs-muted);
+  font-size: 0.8125rem;
+}
+
+.gs-sepay-paid {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--gs-ink);
+
+  strong {
+    color: #ffffff;
+    font-size: 1rem;
+  }
+
+  span {
+    color: var(--gs-muted);
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .gs-sepay-card {
+    grid-template-columns: 1fr;
+  }
+
+  .gs-sepay-qr-frame {
+    max-width: 220px;
+  }
 }

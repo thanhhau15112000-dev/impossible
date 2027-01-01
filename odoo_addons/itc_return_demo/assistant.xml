@@ -1,0 +1,215 @@
+<odoo>
+    <template id="return_policy" name="Chính sách đổi trả">
+        <t t-call="website.layout">
+            <div id="wrap">
+                <div class="container py-4 rf_policy">
+                    <h1>Chính sách đổi trả</h1>
+                    <t t-if="policy">
+                        <p class="rf_sub">Phiên bản <t t-out="policy['version']"/>, áp dụng từ <t t-out="policy['since']"/>. Đơn hàng được xét theo chính sách có hiệu lực vào ngày mua.</p>
+                        <p t-if="policy['has_special']" class="rf_sub">Một số sản phẩm có điều kiện riêng. Cửa hàng báo cho bạn khi xét yêu cầu.</p>
+                        <div class="rf_actions">
+                            <a class="btn btn-primary" href="/my/returns">Gửi yêu cầu trả hàng</a>
+                            <button type="button" class="btn btn-outline-secondary rf_open">Hỏi trợ lý</button>
+                        </div>
+                        <section t-foreach="policy['sections'].values()" t-as="section">
+                            <h2 t-out="section[0]"/>
+                            <ul><li t-foreach="section[1]" t-as="text" t-out="text"/></ul>
+                        </section>
+                    </t>
+                    <p t-else="">Cửa hàng đang cập nhật chính sách. Vui lòng liên hệ hello@gocsetup.local để được hỗ trợ.</p>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- Một ô chat nổi cho mọi trang web. Khung không chứa dữ liệu khách, nội dung tải khi mở. -->
+    <template id="assistant_launcher" name="Ô chat trợ lý" inherit_id="website.layout">
+        <!-- Phải nằm trong #wrapwrap, Odoo chỉ gắn JavaScript cho phần tử bên trong. -->
+        <xpath expr="//div[@id='wrapwrap']" position="inside">
+            <t t-set="rf_path" t-value="request.httprequest.path if request else '/web/'"/>
+            <div t-if="not rf_path.startswith(('/web/', '/shop/checkout', '/shop/address', '/shop/payment', '/shop/extra_info'))"
+                 class="rf_bot" data-limit="300">
+                <button type="button" class="btn btn-primary rf_launch rf_open"
+                        aria-haspopup="dialog" aria-label="Hỏi trợ lý" title="Hỏi trợ lý">
+                    <i class="fa fa-comments" aria-hidden="true"/>
+                </button>
+                <aside class="rf_bot_panel" role="dialog" aria-label="Trợ lý GocSetup" hidden="hidden">
+                    <div class="rf_resize_handle" role="separator" aria-label="Kéo để chỉnh kích thước" title="Kéo để chỉnh kích thước"/>
+                    <header>
+                        <strong>Trợ lý GocSetup</strong>
+                        <div class="rf_header_actions">
+                            <button type="button" class="btn btn-sm btn-link rf_expand"
+                                    aria-label="Mở rộng khung chat" title="Mở rộng">
+                                <i class="fa fa-expand" aria-hidden="true"/>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-link rf_close"
+                                    aria-label="Đóng" title="Đóng">
+                                <i class="fa fa-times" aria-hidden="true"/>
+                            </button>
+                        </div>
+                    </header>
+                    <div class="rf_bot_log" aria-live="polite"/>
+                    <footer>
+                        <div class="rf_chips">
+                            <button type="button" data-show="policy">Chính sách</button>
+                            <button type="button" data-show="orders">Đơn của tôi</button>
+                            <button type="button" data-show="form">Trả hàng</button>
+                        </div>
+                        <form class="rf_ask">
+                            <textarea class="form-control" rows="2" maxlength="300" aria-label="Câu hỏi"
+                                      placeholder="Hỏi về đơn hàng, đổi trả..."/>
+                            <button type="submit" class="btn btn-primary">Gửi</button>
+                        </form>
+                        <small class="rf_privacy">Câu hỏi được gửi tới dịch vụ AI bên ngoài. Đừng nhập địa chỉ hay số tài khoản.</small>
+                    </footer>
+                </aside>
+                <div class="rf_content" hidden="hidden"/>
+            </div>
+        </xpath>
+    </template>
+
+    <!-- Câu trả lời cho nút gợi ý, dựng sẵn ở máy chủ. -->
+    <template id="assistant_content" name="Nội dung trợ lý">
+        <div>
+            <template data-answer="hello">
+                <p>Chào bạn. Bạn gõ câu hỏi hoặc chọn một gợi ý bên dưới.</p>
+                <p t-if="public"><a href="/web/login?redirect=/my/returns">Đăng nhập</a> để hỏi về đơn của bạn.</p>
+            </template>
+            <template data-answer="policy">
+                <p t-if="not policy">Cửa hàng đang cập nhật chính sách.</p>
+                <p t-else="">Bạn muốn biết về phần nào?</p>
+                <div class="rf_chips">
+                    <button t-foreach="(policy or {}).get('sections', {})" t-as="key" type="button" t-att-data-show="'policy-%s' % key"
+                            t-out="policy['sections'][key][0]"/>
+                </div>
+            </template>
+            <template t-foreach="(policy or {}).get('sections', {})" t-as="key" t-att-data-answer="'policy-%s' % key">
+                <ul><li t-foreach="policy['sections'][key][1]" t-as="text" t-out="text"/></ul>
+                <a href="/chinh-sach-doi-tra">Xem toàn bộ chính sách</a>
+            </template>
+
+            <t t-if="not signed">
+                <t t-foreach="['orders', 'form']" t-as="name">
+                    <template t-att-data-answer="name">
+                        <p>Đơn hàng và yêu cầu nằm ở trang Trả hàng. Bạn cần đăng nhập để mở.</p>
+                        <a class="btn btn-primary btn-sm" href="/my/returns">Mở trang Trả hàng</a>
+                    </template>
+                </t>
+            </t>
+            <t t-else="">
+                <template data-answer="orders">
+                    <p t-if="not cards and not items">Tài khoản của bạn chưa có đơn hàng nào trả được.</p>
+                    <t t-if="cards">
+                        <p>Yêu cầu đã gửi</p>
+                        <div class="rf_chips">
+                            <button t-foreach="cards" t-as="card" type="button" t-att-data-show="'case-%s' % card['case'].id">
+                                <t t-out="card['case'].name"/>, <t t-out="card['status']"/>
+                            </button>
+                        </div>
+                    </t>
+                    <t t-if="items">
+                        <p>Đơn còn trả được</p>
+                        <div class="rf_chips">
+                            <button t-foreach="items" t-as="it" type="button" t-att-data-show="'order-%s-%s' % (it[0], it[1].id)" t-out="it[1].name"/>
+                        </div>
+                    </t>
+                </template>
+                <template t-foreach="cards" t-as="card" t-att-data-answer="'case-%s' % card['case'].id">
+                    <p><strong t-out="card['case'].name"/>, đơn <t t-out="card['case'].flow_order"/>: <t t-out="card['status']"/>.</p>
+                    <p t-if="card['mine']"><strong>Việc này đang chờ bạn làm.</strong></p>
+                    <p t-if="card['next']" t-out="card['next']"/>
+                    <p t-if="card['amount']"><t t-out="card['amount_label']"/>: <strong t-out="card['amount']"/></p>
+                </template>
+                <template t-foreach="items" t-as="it" t-att-data-answer="'order-%s-%s' % (it[0], it[1].id)">
+                    <p>Đơn <strong t-out="it[1].name"/> còn trả được:</p>
+                    <ul>
+                        <li t-foreach="it[2]" t-as="entry"><t t-out="entry[0].product_name"/>, tối đa <t t-out="entry[1]"/></li>
+                    </ul>
+                    <p>Cửa hàng xét điều kiện và số tiền sau khi kiểm hàng.</p>
+                    <div class="rf_chips">
+                        <button type="button" t-att-data-show="'pick-%s-%s' % (it[0], it[1].id)">Trả hàng của đơn này</button>
+                    </div>
+                </template>
+
+                <template data-answer="form">
+                    <p t-if="not items">Tài khoản của bạn chưa có sản phẩm nào trả được.</p>
+                    <t t-else="">
+                        <p>Bạn muốn trả hàng của đơn nào?</p>
+                        <div class="rf_chips">
+                            <button t-foreach="items" t-as="it" type="button" t-att-data-show="'pick-%s-%s' % (it[0], it[1].id)">
+                                <t t-out="it[1].name"/>: <t t-out="', '.join(entry[0].product_name for entry in it[2])"/>
+                            </button>
+                        </div>
+                    </t>
+                </template>
+                <template t-foreach="items" t-as="it" t-att-data-answer="'pick-%s-%s' % (it[0], it[1].id)">
+                    <p>Sản phẩm nào trong đơn <t t-out="it[1].name"/>?</p>
+                    <div class="rf_chips">
+                        <button t-foreach="it[2]" t-as="entry" type="button" data-show="reason"
+                                t-att-data-line="entry[0].line_ref.line_id" t-att-data-order="'%s-%s' % (it[0], it[1].id)"
+                                t-att-data-max="entry[1]" t-out="entry[0].product_name"/>
+                    </div>
+                </template>
+                <template data-answer="reason">
+                    <p>Lý do trả là gì?</p>
+                    <div class="rf_chips">
+                        <button type="button" data-show="detail" data-reason="damaged">Hỏng hoặc lỗi</button>
+                        <button type="button" data-show="detail" data-reason="wrong_item">Giao sai hàng</button>
+                        <button type="button" data-show="detail" data-reason="not_as_described">Khác mô tả</button>
+                        <button type="button" data-show="detail" data-reason="change_of_mind">Đổi ý</button>
+                    </div>
+                </template>
+                <template data-answer="detail">
+                    <form class="rf_fill">
+                        <label class="rf_fill_qty">Số lượng
+                            <input type="number" name="qty" value="1" min="1" required="required" class="form-control"/>
+                        </label>
+                        <label>Mô tả tình trạng (không bắt buộc)
+                            <textarea name="note" maxlength="500" rows="2" class="form-control"/>
+                        </label>
+                        <button type="submit" class="btn btn-primary btn-sm">Điền vào đơn</button>
+                    </form>
+                </template>
+            </t>
+        </div>
+    </template>
+
+    <template id="my_returns_assistant" inherit_id="itc_return_demo.my_returns">
+        <xpath expr="//h2" position="after">
+            <div t-if="policy" class="rf_actions">
+                <button type="button" class="btn btn-primary rf_open">Hỏi trợ lý</button>
+                <a class="btn btn-link" href="/chinh-sach-doi-tra">Chính sách đổi trả</a>
+            </div>
+        </xpath>
+        <xpath expr="//details[hasclass('rf_order')]" position="attributes">
+            <attribute name="t-att-data-order">'%s-%s' % (it[0], it[1].id)</attribute>
+        </xpath>
+    </template>
+
+    <template id="portal_policy_link" inherit_id="itc_return_demo.portal_return_link">
+        <xpath expr="//a[@href='/my/returns']" position="after">
+            <a class="btn btn-link mb-3" href="/chinh-sach-doi-tra">Chính sách đổi trả</a>
+        </xpath>
+    </template>
+    <template id="account_menu_returns" inherit_id="portal.user_dropdown">
+        <xpath expr="//div[@id='o_logout_divider']" position="before">
+            <a groups="base.group_portal" href="/my/returns" role="menuitem" class="dropdown-item ps-3">
+                <i class="fa fa-fw fa-undo me-1 small text-primary-emphasis"/> Trả hàng và hoàn tiền
+            </a>
+        </xpath>
+    </template>
+    <template id="order_return_button" inherit_id="sale.sale_order_portal_content">
+        <xpath expr="//div[@id='introduction']" position="inside">
+            <a t-if="sale_order.state == 'sale' and sale_order.partner_id == request.env.user.partner_id
+                     and request.env.user._is_portal()"
+               t-attf-href="/my/returns?order=sales-#{sale_order.id}" class="btn btn-primary mt-2 mb-2 d-print-none">
+                Trả hàng đơn này
+            </a>
+        </xpath>
+    </template>
+    <template id="footer_policy_link" inherit_id="gocsetup_demo.gocsetup_footer">
+        <xpath expr="//a[@href='/my/home']" position="after">
+            <a href="/chinh-sach-doi-tra">Chính sách đổi trả</a>
+        </xpath>
+    </template>
+</odoo>

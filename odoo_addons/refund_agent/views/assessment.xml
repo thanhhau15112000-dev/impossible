@@ -41,10 +41,11 @@
         </field>
     </record>
     <record id="assessment_action" model="ir.actions.act_window">
-        <field name="name">Lịch sử đánh giá</field>
+        <field name="name">Lịch sử tính hoàn tiền</field>
         <field name="res_model">refund.assessment</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_assessment" parent="menu_refund_config" name="Lịch sử đánh giá"
+    <menuitem id="menu_assessment" parent="menu_refund_history" name="Lịch sử tính hoàn tiền"
+              groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout,group_refund_admin,group_refund_report"
               action="assessment_action" sequence="20"/>
 </odoo>

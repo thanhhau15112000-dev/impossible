@@ -5,6 +5,7 @@ import { Component, useState, onWillUpdateProps, xml } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 import { X2ManyField } from "@web/views/fields/x2many/x2many_field";
+import { RefundAgent } from "./agent_panel";
 
 const fields = registry.category("fields");
 const LOG_STAGES = [
@@ -39,6 +40,70 @@ function fileToBase64(file) {
     });
 }
 
+const GHN_STATUS_LABELS = {
+    ready_to_pick: "Chờ lấy hàng",
+    picking: "Đang đến lấy hàng",
+    pick_fail: "Lấy hàng thất bại",
+    picked: "Đã lấy hàng",
+    storing: "Đang lưu kho trung chuyển",
+    transporting: "Đang vận chuyển",
+    sorting: "Đang phân loại",
+    delivering: "Đang giao về kho",
+    delivered: "Giao thành công",
+    delivery_fail: "Giao về kho thất bại",
+    waiting_to_return: "Chờ hoàn về người gửi",
+    return: "Đang tạo yêu cầu hoàn",
+    return_transporting: "Đang vận chuyển hoàn",
+    return_sorting: "Đang phân loại hoàn",
+    returning: "Đang hoàn về người gửi",
+    return_fail: "Hoàn hàng thất bại",
+    returned: "Đã hoàn về người gửi",
+    exception: "Sự cố ngoại lệ",
+    damage: "Hàng bị hư hỏng",
+    lost: "Hàng bị thất lạc",
+    scrap: "Hàng hủy / thanh lý",
+    cancel: "Đã hủy vận đơn",
+};
+const ACTOR_ROLE_LABELS = {
+    intake: "Tiếp nhận",
+    inspection: "Kho",
+    approval: "Người duyệt",
+    manager: "Quản lý",
+    payout: "Kế toán chi",
+    admin: "Quản trị",
+};
+
+const REASON_EVENT_TYPES = new Set([
+    "correction",
+    "cancel_request",
+    "cancel_withdraw",
+    "serial_decision",
+    "inspection_resolution",
+    "note_updated",
+]);
+
+function formatAuditValue(value) {
+    if (value === null || value === undefined || value === "") return "—";
+    const text = String(value);
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(text)) {
+        try {
+            return formatDateTime(deserializeDateTime(text.replace("T", " ").slice(0, 19)));
+        } catch {
+            return text;
+        }
+    }
+    return text;
+}
+
+function formatAuditNote(raw) {
+    if (!raw) return "";
+    let text = String(raw);
+    for (const [code, label] of Object.entries(GHN_STATUS_LABELS)) {
+        text = text.replace(new RegExp(`\\b${code}\\b`, "g"), label);
+    }
+    return text;
+}
+
 class ReturnHistory extends Component {
     static components = { Dialog };
     static props = { close: Function, title: String, ticketName: { type: String, optional: true }, events: Array };
@@ -47,9 +112,13 @@ class ReturnHistory extends Component {
         this.ui = useState({
             tab: hasChanges ? "change" : "activity",
             stage: "all",
+            stageOpen: false,
             query: "",
             order: "desc",
         });
+    }
+    get dialogTitle() {
+        return this.props.ticketName ? `${this.props.title} · ${this.props.ticketName}` : this.props.title;
     }
     get changeCount() {
         return this.props.events.filter((e) => e.log_category === "change").length;
@@ -73,17 +142,39 @@ class ReturnHistory extends Component {
         return activityTone(event);
     }
     eventChanges(event) {
-        return Array.isArray(event.audit_changes) ? event.audit_changes : [];
+        return Array.isArray(event.audit_changes)
+            ? event.audit_changes.map((ch) => ({
+                  ...ch,
+                  oldText: formatAuditValue(ch.old),
+                  newText: formatAuditValue(ch.new),
+                  hasOld: ch.old !== null && ch.old !== undefined && ch.old !== "" && ch.old !== "—",
+              }))
+            : [];
+    }
+    eventNote(event) {
+        return formatAuditNote(event.reason);
+    }
+    formatDetail(text) {
+        return formatAuditNote(text);
+    }
+    isReasonEvent(event) {
+        return REASON_EVENT_TYPES.has(event.event_type);
+    }
+    actorLabel(event) {
+        const name = event.actor_id ? event.actor_id[1] : "—";
+        const role = ACTOR_ROLE_LABELS[event.actor_role];
+        return role ? `${name} · ${role}` : name;
     }
     get filteredEvents() {
         const q = this.ui.query.trim().toLowerCase();
         const rows = this.tabEvents.filter((e) => {
-            if (this.ui.stage !== "all" && e.audit_stage !== this.ui.stage) return false;
+            if (this.ui.stage !== "all" && String(e.audit_stage) !== String(this.ui.stage)) return false;
             if (!q) return true;
             const hay = [
                 e.audit_title,
                 e.audit_detail,
                 e.reason,
+                formatAuditNote(e.reason),
                 e.actor_id?.[1],
                 e.rule_code,
                 `v${e.version}`,
@@ -98,8 +189,9 @@ class ReturnHistory extends Component {
     get groupedSections() {
         const items = this.filteredEvents;
         if (this.ui.stage !== "all") {
+            const stageNum = Number(this.ui.stage);
             return items.length
-                ? [{ key: this.ui.stage, label: this.stageLabel(this.ui.stage), items }]
+                ? [{ key: stageNum, label: this.stageLabel(stageNum), items }]
                 : [];
         }
         const stageOrder = this.ui.order === "desc" ? [...LOG_STAGES].reverse() : LOG_STAGES;
@@ -114,9 +206,19 @@ class ReturnHistory extends Component {
     setTab(tab) {
         this.ui.tab = tab;
         this.ui.stage = "all";
+        this.ui.stageOpen = false;
     }
-    setStage(stage) {
-        this.ui.stage = stage;
+    toggleStageMenu() {
+        this.ui.stageOpen = !this.ui.stageOpen;
+    }
+    pickStage(value) {
+        this.ui.stage = value;
+        this.ui.stageOpen = false;
+    }
+    get stageButtonLabel() {
+        if (this.ui.stage === "all") return `Tất cả giai đoạn (${this.stageCount("all")})`;
+        const num = Number(this.ui.stage);
+        return `${this.stageLabel(num)} (${this.stageCount(num)})`;
     }
     toggleOrder() {
         this.ui.order = this.ui.order === "desc" ? "asc" : "desc";
@@ -125,7 +227,7 @@ class ReturnHistory extends Component {
         return LOG_STAGES;
     }
     static template = xml`
-        <Dialog title="props.title" size="'xl'" contentClass="'rf_log_modal'" bodyClass="'p-0'">
+        <Dialog title="dialogTitle" size="'lg'" contentClass="'rf_log_modal'" bodyClass="'p-0'">
             <div class="rf_log_shell">
                 <div class="rf_log_toolbar">
                     <div class="rf_log_tabs" role="tablist" aria-label="Phân loại nhật ký">
@@ -133,106 +235,140 @@ class ReturnHistory extends Component {
                                 t-att-aria-selected="ui.tab === 'change' ? 'true' : 'false'"
                                 t-att-class="'rf_log_tab' + (ui.tab === 'change' ? ' is_active is_change' : '')"
                                 t-on-click="() => this.setTab('change')">
-                            <span>Log thay đổi dữ liệu</span>
+                            <span>Thay đổi dữ liệu</span>
                             <span class="rf_log_count" t-esc="changeCount"/>
                         </button>
                         <button type="button" role="tab"
                                 t-att-aria-selected="ui.tab === 'activity' ? 'true' : 'false'"
                                 t-att-class="'rf_log_tab' + (ui.tab === 'activity' ? ' is_active is_activity' : '')"
                                 t-on-click="() => this.setTab('activity')">
-                            <span>Log hoạt động</span>
+                            <span>Hoạt động</span>
                             <span class="rf_log_count" t-esc="activityCount"/>
                         </button>
                     </div>
                     <div class="rf_log_controls">
-                        <span class="rf_log_ticket" t-if="props.ticketName" t-esc="props.ticketName"/>
                         <input type="search" class="form-control form-control-sm rf_log_search"
-                               placeholder="Lọc theo trường, lý do, người làm, quy tắc..."
+                               placeholder="Tìm trong nhật ký..."
                                t-model="ui.query"/>
+                        <div class="rf_stage_dropdown">
+                            <button type="button" class="btn btn-sm btn-outline-secondary rf_stage_btn"
+                                    t-att-aria-expanded="ui.stageOpen ? 'true' : 'false'"
+                                    t-on-click="toggleStageMenu">
+                                <span t-esc="stageButtonLabel"/>
+                                <i class="fa fa-angle-down ms-1" aria-hidden="true"/>
+                            </button>
+                            <div class="rf_stage_menu" t-if="ui.stageOpen" role="menu">
+                                <button type="button" role="menuitem"
+                                        t-att-class="'rf_stage_option' + (ui.stage === 'all' ? ' is_selected' : '')"
+                                        t-on-click="() => this.pickStage('all')">
+                                    <span>Tất cả giai đoạn</span>
+                                    <span class="rf_opt_count" t-esc="stageCount('all')"/>
+                                </button>
+                                <button type="button" role="menuitem"
+                                        t-foreach="stages" t-as="st" t-key="st.key"
+                                        t-att-class="'rf_stage_option' + (ui.stage === (st.key + '') ? ' is_selected' : '')"
+                                        t-on-click="() => this.pickStage(st.key + '')">
+                                    <span t-esc="st.label"/>
+                                    <span class="rf_opt_count" t-esc="stageCount(st.key)"/>
+                                </button>
+                            </div>
+                        </div>
                         <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap"
                                 t-on-click="toggleOrder">
-                            <t t-esc="ui.order === 'desc' ? 'Mới nhất trước' : 'Cũ nhất trước'"/>
+                            <t t-esc="ui.order === 'desc' ? 'Mới nhất' : 'Cũ nhất'"/>
                         </button>
                     </div>
-                </div>
-
-                <div class="rf_log_stages" role="group" aria-label="Phân vùng theo giai đoạn">
-                    <button type="button"
-                            t-att-class="'rf_stage_chip' + (ui.stage === 'all' ? ' is_active' : '')"
-                            t-on-click="() => this.setStage('all')">
-                        <span>Tất cả</span>
-                        <small t-esc="stageCount('all')"/>
-                    </button>
-                    <button type="button" t-foreach="stages" t-as="st" t-key="st.key"
-                            t-att-class="'rf_stage_chip stage_' + st.key + (ui.stage === st.key ? ' is_active' : '') + (stageCount(st.key) ? '' : ' is_empty')"
-                            t-on-click="() => this.setStage(st.key)">
-                        <span t-esc="st.label"/>
-                        <small t-esc="stageCount(st.key)"/>
-                    </button>
                 </div>
 
                 <div class="rf_log_body">
                     <div class="rf_log_empty" t-if="!groupedSections.length">
                         <strong>Không có mục phù hợp</strong>
                         <p class="mb-0 text-muted">
-                            <t t-if="ui.query">Thử xóa từ khóa hoặc chuyển phân vùng giai đoạn.</t>
-                            <t t-elif="ui.tab === 'change'">Chưa có thay đổi dữ liệu nào trong phân vùng này.</t>
-                            <t t-else="">Chưa có hoạt động nào trong phân vùng này.</t>
+                            <t t-if="ui.query">Thử xóa từ khóa hoặc đổi giai đoạn.</t>
+                            <t t-elif="ui.tab === 'change'">Chưa có thay đổi dữ liệu nào trong giai đoạn này.</t>
+                            <t t-else="">Chưa có hoạt động nào trong giai đoạn này.</t>
                         </p>
                     </div>
 
                     <section class="rf_log_section" t-foreach="groupedSections" t-as="section" t-key="section.key">
                         <header class="rf_log_section_head">
-                            <span t-att-class="'rf_stage_dot stage_' + section.key"/>
                             <h5 class="mb-0" t-esc="section.label"/>
                             <span class="rf_section_meta" t-esc="section.items.length + ' mục'"/>
                         </header>
 
-                        <div class="rf_log_list">
-                            <article t-foreach="section.items" t-as="item" t-key="item.id"
-                                     t-att-class="ui.tab === 'change' ? 'rf_log_card is_change_card' : ('rf_log_card is_activity_card tone_' + eventTone(item))">
-                                <div class="rf_log_card_head">
+                        <div class="rf_log_list" t-if="ui.tab === 'change'">
+                            <article t-foreach="section.items" t-as="item" t-key="item.id" class="rf_log_group">
+                                <div class="rf_log_group_head">
                                     <div class="rf_log_title_wrap">
-                                        <span t-att-class="'rf_log_badge ' + (ui.tab === 'change' ? 'badge_change' : 'badge_' + eventTone(item))"
-                                              t-esc="ui.tab === 'change' ? 'Thay đổi' : 'Hoạt động'"/>
                                         <strong t-esc="item.audit_title"/>
-                                        <span class="rf_rule_chip" t-if="item.rule_code" t-esc="item.rule_code"/>
-                                        <span class="rf_ver_chip" t-esc="'v' + item.version"/>
+                                        <span class="rf_log_meta_inline"
+                                              t-att-title="item.rule_code ? 'Quy tắc ' + item.rule_code : ''"
+                                              t-esc="'v' + item.version"/>
                                     </div>
                                     <div class="rf_log_meta">
-                                        <span class="rf_log_actor" t-esc="item.actor_id ? item.actor_id[1] : '—'"/>
-                                        <span class="rf_log_time" t-esc="item.time"/>
+                                        <span class="rf_log_actor" t-esc="actorLabel(item)"/>
+                                        <span t-esc="item.time"/>
                                     </div>
                                 </div>
-
                                 <t t-set="rows" t-value="eventChanges(item)"/>
-                                <div class="rf_diff_table" t-if="ui.tab === 'change' &amp;&amp; rows.length">
+                                <div class="rf_diff_table" t-if="rows.length">
+                                    <div class="rf_diff_head">
+                                        <span>Trường</span>
+                                        <span>Trước</span>
+                                        <span/>
+                                        <span>Sau</span>
+                                    </div>
                                     <div class="rf_diff_row" t-foreach="rows" t-as="ch" t-key="ch.key">
                                         <span class="rf_diff_field" t-esc="ch.label"/>
-                                        <span class="rf_diff_old" t-esc="ch.old"/>
+                                        <span t-att-class="ch.hasOld ? 'rf_diff_old' : 'rf_diff_empty'" t-esc="ch.oldText"/>
                                         <span class="rf_diff_arrow" aria-hidden="true">→</span>
-                                        <span class="rf_diff_new" t-esc="ch.new"/>
+                                        <span class="rf_diff_new" t-esc="ch.newText"/>
                                     </div>
                                 </div>
-                                <div class="rf_activity_detail" t-elif="rows.length">
-                                    <div class="rf_activity_chip" t-foreach="rows" t-as="ch" t-key="ch.key">
-                                        <span class="text-muted" t-esc="ch.label"/>
-                                        <strong t-esc="ch.old + ' → ' + ch.new"/>
-                                    </div>
-                                </div>
-                                <div class="rf_activity_text" t-elif="item.audit_detail" t-esc="item.audit_detail"/>
-
                                 <div class="rf_log_reason" t-if="item.reason">
-                                    <span>Lý do</span>
-                                    <div t-esc="item.reason"/>
+                                    <span t-esc="isReasonEvent(item) ? 'Lý do' : 'Chi tiết'"/>
+                                    <div t-esc="eventNote(item)"/>
                                 </div>
                             </article>
+                        </div>
+
+                        <div class="rf_timeline" t-else="">
+                            <div t-foreach="section.items" t-as="item" t-key="item.id" class="rf_timeline_row">
+                                <span t-att-class="'rf_timeline_dot dot_' + eventTone(item)" aria-hidden="true"/>
+                                <div class="rf_timeline_main">
+                                    <div class="rf_timeline_line">
+                                        <strong t-esc="item.audit_title"/>
+                                        <t t-set="rows" t-value="eventChanges(item)"/>
+                                        <span class="rf_timeline_inline" t-if="rows.length">
+                                            <t t-foreach="rows" t-as="ch" t-key="ch.key">
+                                                <t t-esc="(ch_index ? ' · ' : '') + (ch.hasOld ? (ch.oldText + ' → ' + ch.newText) : (ch.label + ': ' + ch.newText))"/>
+                                            </t>
+                                        </span>
+                                        <span class="rf_timeline_inline" t-elif="item.reason">
+                                            <t t-if="isReasonEvent(item)">Lý do: </t>
+                                            <t t-esc="eventNote(item)"/>
+                                        </span>
+                                        <span class="rf_timeline_inline" t-elif="item.audit_detail" t-esc="formatDetail(item.audit_detail)"/>
+                                    </div>
+                                    <div class="rf_timeline_sub" t-if="rows.length &amp;&amp; item.reason">
+                                        <t t-if="isReasonEvent(item)">Lý do: </t>
+                                        <t t-esc="eventNote(item)"/>
+                                    </div>
+                                </div>
+                                <div class="rf_timeline_meta">
+                                    <span class="rf_log_actor" t-esc="actorLabel(item)"/>
+                                    <span t-esc="item.time"/>
+                                    <span class="rf_log_meta_inline"
+                                          t-att-title="item.rule_code ? 'Quy tắc ' + item.rule_code : ''"
+                                          t-esc="'v' + item.version"/>
+                                </div>
+                            </div>
                         </div>
                     </section>
                 </div>
             </div>
             <t t-set-slot="footer">
-                <button type="button" class="btn btn-primary" t-on-click="props.close">Đóng</button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Đóng</button>
             </t>
         </Dialog>`;
 }
@@ -480,6 +616,7 @@ class ConclusionField extends Component {
 fields.add("refund_conclusion", { component: ConclusionField, supportedTypes: ["char"] });
 
 class ReturnProgress extends Component {
+    static components = { RefundAgent };
     get confirmAgain() { return this.props.record.data.review_summary?.confirm; }
     get errors() { return this.props.record.data.review_summary?.errors || 0; }
     get canEditCase() {
@@ -516,7 +653,7 @@ class ReturnProgress extends Component {
     async history() {
         const id = this.props.record.resId;
         const events = await this.orm.searchRead("refund.event", [["case_id", "=", id]],
-            ["occurred_at", "actor_id", "event_type", "version", "rule_code",
+            ["occurred_at", "actor_id", "actor_role", "event_type", "version", "rule_code",
              "audit_title", "audit_detail", "audit_changes", "audit_stage", "log_category", "reason"],
             { order: "occurred_at, id" });
         if (id !== this.props.record.resId) return;
@@ -563,10 +700,11 @@ class ReturnProgress extends Component {
                 <strong t-esc="label"/>
                 <span class="text-muted" t-if="props.record.resId" t-esc="position"/>
                 <div class="ms-auto d-flex align-items-center gap-2" t-if="props.record.resId">
-                    <button t-if="canEditCase" type="button" class="btn btn-sm btn-outline-secondary"
+                    <button t-if="canEditCase &amp;&amp; selected === phase" type="button" class="btn btn-sm btn-outline-secondary"
                             t-on-click="editCase">Chỉnh sửa thông tin</button>
                     <button type="button" class="btn btn-sm btn-link px-1"
                             t-on-click="() => this.history()">Nhật ký thao tác</button>
+                    <RefundAgent record="props.record"/>
                 </div>
             </div>
             <ol t-if="phase !== undefined">

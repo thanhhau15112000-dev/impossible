@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="mcp_consent" name="Đồng ý kết nối MCP">
+        <t t-call="web.login_layout">
+            <t t-if="problem">
+                <div class="alert alert-danger" role="alert" t-out="problem"/>
+            </t>
+            <form t-else="" method="post" action="/web/refund_agent/authorize" class="oe_reset_password_form p-4">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input t-foreach="hidden.items()" t-as="item" type="hidden"
+                       t-att-name="item[0]" t-att-value="item[1]"/>
+                <h5 class="mb-3">Cho phép kết nối?</h5>
+                <p><strong t-out="client_name"/> (tên do ứng dụng tự khai) muốn đọc dữ liệu hoàn tiền bằng
+                    tài khoản <strong t-out="account.name"/> (<t t-out="account.login"/>).</p>
+                <ul>
+                    <li>Đọc đơn, Ticket, chính sách và số tiền đã tính theo quyền của bạn.</li>
+                    <li>Không sửa, không duyệt, không chi tiền.</li>
+                    <li>Dữ liệu đọc được sẽ đi tới nhà cung cấp AI của ứng dụng.</li>
+                    <li>Hết hạn sau <t t-out="days"/> ngày.</li>
+                </ul>
+                <p class="text-muted">Chỉ đồng ý nếu bạn vừa tự bấm kết nối.</p>
+                <div class="alert alert-danger" role="alert" t-if="wrong_password">Sai mật khẩu.</div>
+                <label class="form-label" for="password">Nhập lại mật khẩu để xác thực</label>
+                <input type="password" name="password" id="password" class="form-control mb-3"
+                       autocomplete="current-password"/>
+                <div class="d-flex gap-2">
+                    <button type="submit" name="decision" value="allow" class="btn btn-primary">Cho phép</button>
+                    <button type="submit" name="decision" value="deny" class="btn btn-secondary">Từ chối</button>
+                </div>
+            </form>
+        </t>
+    </template>
+</odoo>

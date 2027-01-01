@@ -1,3 +1,3 @@
-from . import address
+from . import address, sepay
 
-__all__ = ["address"]
+__all__ = ["address", "sepay"]

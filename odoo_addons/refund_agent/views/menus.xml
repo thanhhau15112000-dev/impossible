@@ -1,10 +1,55 @@
 <odoo>
+    <record id="action_refund_home" model="ir.actions.server">
+        <field name="name">Việc của tôi</field>
+        <field name="model_id" ref="model_refund_case"/>
+        <field name="group_ids" eval="[(6, 0, [ref('group_refund_intake'), ref('group_refund_inspection'), ref('group_refund_manager'), ref('group_refund_payout'), ref('group_refund_admin'), ref('group_refund_report')])]"/>
+        <field name="state">code</field>
+        <field name="code">action = env['refund.case'].action_open_role_home()</field>
+    </record>
+
+    <record id="action_refund_done" model="ir.actions.act_window">
+        <field name="name">Refund đã xong</field>
+        <field name="res_model">refund.case</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state', 'in', ('paid', 'closed'))]</field>
+        <field name="context">{'search_default_task_done_refund': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">Chưa có Ticket hoàn tiền nào hoàn tất</p>
+            <p>Các Ticket đã hoàn tiền hoặc đã đóng sẽ lưu tại đây cùng đầy đủ nhật ký thao tác.</p>
+        </field>
+    </record>
+
     <menuitem id="menu_refund_root" name="Trả hàng và hoàn tiền"
+              action="action_refund_home"
               groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout,group_refund_admin,group_refund_report"/>
-    <menuitem id="menu_refund_case" name="Ticket hoàn tiền"
+    <record id="menu_refund_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[(6, 0, [ref('group_refund_intake'), ref('group_refund_inspection'), ref('group_refund_manager'), ref('group_refund_payout'), ref('group_refund_admin'), ref('group_refund_report')])]"/>
+    </record>
+    <menuitem id="menu_refund_tickets" name="Ticket"
               parent="menu_refund_root"
+              sequence="10"
+              groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout,group_refund_admin,group_refund_report"/>
+    <menuitem id="menu_refund_my_tasks" name="Việc của tôi"
+              parent="menu_refund_tickets"
+              action="action_refund_home"
+              sequence="5"
+              groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout"/>
+    <menuitem id="menu_refund_case" name="Tất cả Ticket"
+              parent="menu_refund_tickets"
               action="action_refund_case"
               sequence="10"
               groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout,group_refund_admin,group_refund_report"/>
-    <menuitem id="menu_refund_config" name="Cấu hình" parent="menu_refund_root" sequence="90"/>
+    <menuitem id="menu_refund_done" name="Refund đã xong"
+              parent="menu_refund_tickets"
+              action="action_refund_done"
+              sequence="20"
+              groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout,group_refund_admin,group_refund_report"/>
+    <menuitem id="menu_refund_history" name="Hồ sơ &amp; Lịch sử"
+              parent="menu_refund_root"
+              sequence="30"
+              groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout,group_refund_admin,group_refund_report"/>
+    <menuitem id="menu_refund_config" name="Cấu hình"
+              parent="menu_refund_root"
+              sequence="90"
+              groups="group_refund_admin"/>
 </odoo>

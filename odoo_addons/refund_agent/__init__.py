@@ -7,3 +7,4 @@ import importlib.util
 if importlib.util.find_spec("odoo") is not None:
     models = importlib.import_module(".models", __name__)
     wizard = importlib.import_module(".wizard", __name__)
+    controllers = importlib.import_module(".controllers", __name__)

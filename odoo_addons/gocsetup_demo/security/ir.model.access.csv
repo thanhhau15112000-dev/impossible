@@ -3,3 +3,6 @@ access_gocsetup_vn_ward_public,gocsetup.vn.ward public read,model_gocsetup_vn_wa
 access_gocsetup_vn_ward_portal,gocsetup.vn.ward portal read,model_gocsetup_vn_ward,base.group_portal,1,0,0,0
 access_gocsetup_vn_ward_user,gocsetup.vn.ward user read,model_gocsetup_vn_ward,base.group_user,1,0,0,0
 access_gocsetup_vn_ward_system,gocsetup.vn.ward system all,model_gocsetup_vn_ward,base.group_system,1,1,1,1
+access_gocsetup_sepay_tx_manager,gocsetup.sepay.transaction sale manager read,model_gocsetup_sepay_transaction,sales_team.group_sale_manager,1,0,0,0
+access_gocsetup_sepay_tx_system,gocsetup.sepay.transaction system read,model_gocsetup_sepay_transaction,base.group_system,1,0,0,0
+access_gocsetup_sepay_settings_system,gocsetup.sepay.settings system all,model_gocsetup_sepay_settings,base.group_system,1,1,1,1

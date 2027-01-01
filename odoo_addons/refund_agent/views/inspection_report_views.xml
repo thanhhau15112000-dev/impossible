@@ -1,0 +1,125 @@
+<odoo>
+    <record id="view_inspection_report_list" model="ir.ui.view">
+        <field name="name">refund.inspection.report.list</field>
+        <field name="model">refund.inspection.report</field>
+        <field name="arch" type="xml">
+            <list string="Biên bản kiểm hàng" create="0" edit="0" delete="0">
+                <field name="name" width="155px"/>
+                <field name="case_id"/>
+                <field name="round_no" width="75px"/>
+                <field name="product_name"/>
+                <field name="received_qty"/>
+                <field name="condition_code" widget="badge"
+                       decoration-danger="condition_code == 'loi_nsx'"
+                       decoration-warning="condition_code == 'giao_sai'"
+                       decoration-info="condition_code == 'khong_loi'"/>
+                <field name="disposition"/>
+                <field name="policy_label" optional="show"/>
+                <field name="inspected_by_id"/>
+                <field name="inspected_at"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_inspection_report_form" model="ir.ui.view">
+        <field name="name">refund.inspection.report.form</field>
+        <field name="model">refund.inspection.report</field>
+        <field name="arch" type="xml">
+            <form string="Biên bản kiểm hàng" create="0" edit="0" delete="0">
+                <sheet>
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <h2 class="mb-0"><field name="name" readonly="1" class="oe_inline"/></h2>
+                        <span class="badge rounded-pill text-bg-secondary">Lần kiểm <field name="round_no" readonly="1" class="oe_inline mb-0"/></span>
+                        <field name="company_id" readonly="1" class="ms-auto text-muted oe_inline mb-0" options="{'no_open': True}"/>
+                    </div>
+                    <div class="rp_policy rp_ghn_settings">
+                        <div class="rp_heading">
+                            <span>01</span>
+                            <h4>Thông tin phiếu &amp; Chính sách áp dụng</h4>
+                            <small>Bản ghi bất biến theo đúng thời điểm kho kiểm</small>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="case_id" string="Ticket"/></div>
+                            <div class="rp_value"><field name="case_id" readonly="1"/></div>
+                            <div class="rp_hint">Sản phẩm: <field name="product_name" readonly="1" class="oe_inline fw-semibold"/></div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="policy_label" string="Chính sách lúc mua"/></div>
+                            <div class="rp_value"><field name="policy_label" readonly="1"/></div>
+                            <div class="rp_hint">Kho chỉ tick các mục khớp với phiên bản chính sách này.</div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="inspected_by_id" string="Người kiểm"/></div>
+                            <div class="rp_value"><field name="inspected_by_id" readonly="1" options="{'no_open': True}"/></div>
+                            <div class="rp_hint">Thời điểm: <field name="inspected_at" readonly="1" class="oe_inline"/></div>
+                        </div>
+                        <div class="rp_heading">
+                            <span>02</span>
+                            <h4>Kết quả kiểm định thực tế</h4>
+                            <small>Chuyển về CSKH để tính toán và trình xác nhận</small>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="reason_code" string="Lý do khách khai"/></div>
+                            <div class="rp_value"><field name="reason_code" readonly="1"/></div>
+                            <div class="rp_hint">Số lượng thực nhận: <field name="received_qty" readonly="1" class="oe_inline fw-semibold"/> / <field name="requested_qty" readonly="1" class="oe_inline"/></div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="condition_code" string="Kết luận kho"/></div>
+                            <div class="rp_value"><field name="condition_code" readonly="1" widget="badge"/></div>
+                            <div class="rp_hint">Kho đề xuất nhập: <field name="disposition" readonly="1" class="oe_inline fw-semibold"/></div>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="return_seal" string="Niêm phong"/></div>
+                            <div class="rp_value"><field name="return_seal" readonly="1"/></div>
+                            <div class="rp_hint">Thiếu hộp: <field name="box_missing" readonly="1" class="oe_inline"/> · Phụ kiện thiếu: <field name="missing_accessory_count" readonly="1" class="oe_inline"/></div>
+                        </div>
+                        <div class="rp_row" invisible="not missing_accessories">
+                            <div><label for="missing_accessories" string="Tên phụ kiện thiếu"/></div>
+                            <div class="rp_value"><field name="missing_accessories" readonly="1"/></div>
+                            <div class="rp_hint"/>
+                        </div>
+                        <div class="rp_row">
+                            <div><label for="checked_rules_text" string="Mục chính sách đã tick"/></div>
+                            <div class="rp_value" style="grid-column: 2 / -1;">
+                                <field name="checked_rules_text" readonly="1" style="white-space: pre-line;"/>
+                            </div>
+                        </div>
+                        <div class="rp_row" invisible="not preview_refund_display">
+                            <div><label for="preview_refund_display" string="Dự kiến hoàn lúc kiểm"/></div>
+                            <div class="rp_value"><field name="preview_refund_display" readonly="1" class="fw-bold text-success"/></div>
+                            <div class="rp_hint">Con số chốt do CSKH tính lại trên toàn Ticket trước khi gửi khách xác nhận.</div>
+                        </div>
+                        <div class="rp_row" invisible="not inspection_note">
+                            <div><label for="inspection_note" string="Ghi chú kiểm hàng"/></div>
+                            <div class="rp_value" style="grid-column: 2 / -1;"><field name="inspection_note" readonly="1"/></div>
+                        </div>
+                        <div class="rp_row" invisible="not inspection_photo">
+                            <div><label for="inspection_photo" string="Ảnh bằng chứng"/></div>
+                            <div class="rp_value" style="grid-column: 2 / -1;">
+                                <field name="inspection_photo" widget="image" readonly="1" options="{'size': [280, 280]}"/>
+                            </div>
+                        </div>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_inspection_report" model="ir.actions.act_window">
+        <field name="name">Biên bản kiểm hàng</field>
+        <field name="res_model">refund.inspection.report</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'create': False, 'edit': False, 'delete': False}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_empty_folder">Chưa có biên bản kiểm hàng nào</p>
+            <p>Biên bản bất biến được tự động lập mỗi khi nhân viên kho hoàn tất bước kiểm hàng trên Ticket.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_inspection_report" name="Biên bản kiểm hàng"
+              parent="menu_refund_history"
+              action="action_inspection_report"
+              sequence="10"
+              groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout,group_refund_admin,group_refund_report"/>
+</odoo>

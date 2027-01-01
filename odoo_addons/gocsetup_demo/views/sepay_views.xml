@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Form cấu hình SePay (write-only webhook secret) -->
+    <record id="view_gocsetup_sepay_settings_form" model="ir.ui.view">
+        <field name="name">gocsetup.sepay.settings.form</field>
+        <field name="model">gocsetup.sepay.settings</field>
+        <field name="arch" type="xml">
+            <form string="Cấu hình SePay (Test Mode)">
+                <sheet>
+                    <group string="Tài khoản nhận thanh toán">
+                        <field name="bank_code" placeholder="VD: MBBank, VCB, TCB, ACB"/>
+                        <field name="account_number" placeholder="Số tài khoản hoặc VA Test Mode"/>
+                        <field name="account_name" placeholder="Tên chủ tài khoản hiển thị trên VietQR"/>
+                        <field name="journal_id" options="{'no_create': True, 'no_open': True}"/>
+                    </group>
+                    <group string="Bảo mật Webhook">
+                        <field name="is_ready" readonly="1"/>
+                        <field name="webhook_url_hint" readonly="1" widget="CopyClipboardChar"/>
+                        <field name="secret_status" readonly="1"/>
+                        <field name="update_secret" groups="base.group_system"/>
+                        <field name="new_webhook_secret"
+                               password="True"
+                               groups="base.group_system"
+                               invisible="not update_secret"
+                               placeholder="Dán whsec_... mới (chỉ ghi, không trả lại trình duyệt)"/>
+                    </group>
+                    <div class="text-muted small">
+                        Webhook xác thực chữ ký HMAC-SHA256 từ header
+                        <code>X-SePay-Timestamp</code> và <code>X-SePay-Signature</code>.
+                        Khóa bí mật chỉ lưu ở máy chủ và không hiển thị lại sau khi lưu.
+                    </div>
+                </sheet>
+                <footer>
+                    <button name="action_save" type="object" string="Lưu cấu hình" class="btn-primary"/>
+                    <button string="Đóng" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_gocsetup_sepay_settings" model="ir.actions.act_window">
+        <field name="name">Cấu hình SePay (Test Mode)</field>
+        <field name="res_model">gocsetup.sepay.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="group_ids" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+
+    <!-- Nhật ký giao dịch SePay (chỉ đọc) -->
+    <record id="view_gocsetup_sepay_transaction_list" model="ir.ui.view">
+        <field name="name">gocsetup.sepay.transaction.list</field>
+        <field name="model">gocsetup.sepay.transaction</field>
+        <field name="arch" type="xml">
+            <list string="Giao dịch SePay" create="0" edit="0" delete="0"
+                  decoration-success="status == 'matched'"
+                  decoration-warning="status == 'review'"
+                  decoration-muted="status == 'ignored'">
+                <field name="received_at"/>
+                <field name="sepay_id"/>
+                <field name="account_number"/>
+                <field name="description"/>
+                <field name="amount" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="order_id"/>
+                <field name="invoice_id"/>
+                <field name="payment_id"/>
+                <field name="status" widget="badge"
+                       decoration-success="status == 'matched'"
+                       decoration-warning="status == 'review'"
+                       decoration-info="status == 'ignored'"/>
+                <field name="review_reason"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_gocsetup_sepay_transaction_form" model="ir.ui.view">
+        <field name="name">gocsetup.sepay.transaction.form</field>
+        <field name="model">gocsetup.sepay.transaction</field>
+        <field name="arch" type="xml">
+            <form string="Chi tiết giao dịch SePay" create="0" edit="0" delete="0">
+                <header>
+                    <field name="status" widget="statusbar" statusbar_visible="review,matched,ignored"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Thông tin ngân hàng">
+                            <field name="sepay_id"/>
+                            <field name="received_at"/>
+                            <field name="gateway"/>
+                            <field name="account_number"/>
+                            <field name="reference_code"/>
+                            <field name="description"/>
+                            <field name="amount" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="Đối soát Odoo">
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="order_id"/>
+                            <field name="invoice_id"/>
+                            <field name="payment_id"/>
+                            <field name="review_reason"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_gocsetup_sepay_transaction_search" model="ir.ui.view">
+        <field name="name">gocsetup.sepay.transaction.search</field>
+        <field name="model">gocsetup.sepay.transaction</field>
+        <field name="arch" type="xml">
+            <search string="Tìm giao dịch SePay">
+                <field name="sepay_id"/>
+                <field name="description"/>
+                <field name="order_id"/>
+                <field name="reference_code"/>
+                <filter name="filter_matched" string="Đã khớp" domain="[('status', '=', 'matched')]"/>
+                <filter name="filter_review" string="Chờ rà soát" domain="[('status', '=', 'review')]"/>
+                <filter name="filter_ignored" string="Bỏ qua" domain="[('status', '=', 'ignored')]"/>
+                <group>
+                    <filter name="group_status" string="Trạng thái" context="{'group_by': 'status'}"/>
+                    <filter name="group_order" string="Đơn hàng" context="{'group_by': 'order_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_gocsetup_sepay_transactions" model="ir.actions.act_window">
+        <field name="name">Giao dịch SePay</field>
+        <field name="res_model">gocsetup.sepay.transaction</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_gocsetup_sepay_transaction_search"/>
+    </record>
+
+    <menuitem id="menu_gocsetup_sepay_settings"
+              name="Cấu hình SePay (Test Mode)"
+              parent="sale.menu_sale_config"
+              action="action_gocsetup_sepay_settings"
+              sequence="95"
+              groups="base.group_system"/>
+
+    <menuitem id="menu_gocsetup_sepay_transactions"
+              name="Giao dịch SePay"
+              parent="sale.menu_sale_config"
+              action="action_gocsetup_sepay_transactions"
+              sequence="96"
+              groups="sales_team.group_sale_manager,base.group_system"/>
+
+    <!-- Component thẻ VietQR dùng chung cho Portal (/my/orders/<id>) và /shop/confirmation -->
+    <template id="gocsetup_sepay_qr_card" name="GocSetUp SePay VietQR Card">
+        <t t-set="gs_qr" t-value="gs_order._gocsetup_get_sepay_qr_data() if gs_order else None"/>
+        <div t-if="gs_qr"
+             class="gs-sepay-card my-4"
+             t-att-data-status-url="gs_qr['status_url']"
+             t-att-data-order-code="gs_qr['transfer_content']">
+            <div class="gs-sepay-qr-wrap">
+                <div class="gs-sepay-qr-frame">
+                    <img t-att-src="gs_qr['qr_url']"
+                         t-attf-alt="Mã VietQR thanh toán đơn #{gs_qr['transfer_content']}"
+                         loading="lazy"/>
+                </div>
+            </div>
+            <div class="gs-sepay-body">
+                <div class="gs-sepay-head">
+                    <h5 class="gs-sepay-title mb-0">Thanh toán chuyển khoản VietQR</h5>
+                    <span class="gs-sepay-badge" data-sepay-badge="1">Chờ thanh toán</span>
+                </div>
+                <p class="gs-sepay-desc">
+                    Quét mã bằng ứng dụng ngân hàng hoặc chuyển khoản đúng số tiền và nội dung bên dưới để hệ thống tự xác nhận đơn hàng.
+                </p>
+                <dl class="gs-sepay-details">
+                    <div>
+                        <dt>Ngân hàng</dt>
+                        <dd t-esc="gs_qr['bank_code']"/>
+                    </div>
+                    <div>
+                        <dt>Số tài khoản</dt>
+                        <dd class="gs-sepay-copy-row">
+                            <span t-esc="gs_qr['account_number']"/>
+                            <button type="button"
+                                    class="gs-sepay-copy-btn"
+                                    t-att-data-copy="gs_qr['account_number']">Sao chép</button>
+                        </dd>
+                    </div>
+                    <div t-if="gs_qr['account_name']">
+                        <dt>Chủ tài khoản</dt>
+                        <dd t-esc="gs_qr['account_name']"/>
+                    </div>
+                    <div>
+                        <dt>Số tiền</dt>
+                        <dd class="gs-sepay-amount" t-esc="gs_qr['amount_formatted']"/>
+                    </div>
+                    <div>
+                        <dt>Nội dung chuyển khoản</dt>
+                        <dd class="gs-sepay-copy-row">
+                            <code class="gs-sepay-code" t-esc="gs_qr['transfer_content']"/>
+                            <button type="button"
+                                    class="gs-sepay-copy-btn"
+                                    t-att-data-copy="gs_qr['transfer_content']">Sao chép</button>
+                        </dd>
+                    </div>
+                </dl>
+                <div class="gs-sepay-actions">
+                    <button type="button"
+                            class="gs-pill gs-pill-primary gs-sepay-check-btn"
+                            data-sepay-check="1">Tôi đã chuyển khoản</button>
+                    <span class="gs-sepay-status" data-sepay-status="1">
+                        Tự kiểm tra trạng thái mỗi 5 giây.
+                    </span>
+                </div>
+            </div>
+            <div class="gs-sepay-paid d-none" data-sepay-paid="1">
+                <strong>Đã nhận thanh toán</strong>
+                <span>Đơn hàng <t t-esc="gs_qr['transfer_content']"/> đã được xác nhận thanh toán thành công.</span>
+            </div>
+        </div>
+    </template>
+
+    <!-- Thẻ thanh toán VietQR trên trang chi tiết đơn hàng Portal (/my/orders/<id>) -->
+    <template id="gocsetup_sale_order_portal_sepay_qr"
+              inherit_id="sale.sale_order_portal_content"
+              name="GocSetUp SePay VietQR"
+              priority="25">
+        <xpath expr="//div[@id='informations']" position="before">
+            <t t-call="gocsetup_demo.gocsetup_sepay_qr_card">
+                <t t-set="gs_order" t-value="sale_order"/>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- Thẻ thanh toán VietQR ngay trên trang xác nhận đặt hàng (/shop/confirmation) -->
+    <template id="gocsetup_shop_confirmation_sepay_qr"
+              inherit_id="website_sale.confirmation"
+              name="GocSetUp Checkout Confirmation VietQR"
+              priority="25">
+        <xpath expr="//t[@t-call='website_sale.payment_confirmation_status']" position="after">
+            <t t-set="gs_is_cod" t-value="bool(tx_sudo and tx_sudo.provider_id.custom_mode == 'cash_on_delivery')"/>
+            <t t-if="not gs_is_cod" t-call="gocsetup_demo.gocsetup_sepay_qr_card">
+                <t t-set="gs_order" t-value="order"/>
+            </t>
+        </xpath>
+    </template>
+</odoo>

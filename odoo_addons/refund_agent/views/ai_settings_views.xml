@@ -1,0 +1,39 @@
+<odoo>
+    <record id="view_ai_settings_form" model="ir.ui.view">
+        <field name="name">refund.ai.settings.form</field>
+        <field name="model">refund.ai.settings</field>
+        <field name="arch" type="xml">
+            <form string="Trợ lý AI">
+                <div class="alert alert-info ra_notice" role="status" invisible="has_key">
+                    Trợ lý đang tắt. Chọn nhà cung cấp và nhập API key để bật.
+                </div>
+                <group>
+                    <field name="company_id" options="{'no_open': True}"/>
+                    <field name="provider" widget="radio"/>
+                    <field name="has_key" invisible="not has_key"/>
+                    <field name="api_key" password="True" invisible="provider == 'off'"
+                           placeholder="Dán API key; để trống nếu giữ key đã lưu"/>
+                    <field name="model" invisible="provider == 'off'" required="provider == 'openai'"
+                           placeholder="Để trống dùng model mặc định (Claude, Groq)"/>
+                </group>
+                <p class="text-muted" invisible="provider == 'off'">Key này dùng cho trợ lý trên Ticket và ô chat của khách trên web, chung một hạn mức.</p>
+                <footer>
+                    <button name="action_check" type="object" string="Lưu và kiểm tra kết nối"
+                            class="btn-primary" invisible="provider == 'off'"/>
+                    <button name="action_save" type="object" string="Lưu" class="btn-secondary"/>
+                    <button special="cancel" string="Hủy" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ai_settings" model="ir.actions.act_window">
+        <field name="name">Trợ lý AI</field>
+        <field name="res_model">refund.ai.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_ai_settings" parent="menu_refund_config" name="Trợ lý AI"
+              groups="group_refund_admin" action="action_ai_settings" sequence="30"/>
+</odoo>
