@@ -12,7 +12,7 @@ Tài liệu này là đầu ra của **Q04 (`ITCP-152`)**, cung cấp **hai bộ
 
 ---
 
-> Nhóm đã chốt ngày 30/12/2026: bỏ Trưởng ca, Quản lý duyệt mọi khoản. Chỗ ghi "Trưởng ca" trong các bảng dưới đây khớp với code và test hiện tại, sẽ đổi cùng code ở ITCP-212.
+> Quản lý duyệt mọi khoản hoàn (nhóm chốt ngày 30/12/2026). Cột cấp duyệt trong các bảng dưới đây đổi cùng code ở PR #61.
 
 ## 1. So sánh hai bộ chính sách mẫu
 

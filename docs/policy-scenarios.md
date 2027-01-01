@@ -16,11 +16,11 @@ Các ca K01–K28 là kịch bản kiểm tra bổ sung. Kết quả đã chạy
 
 ### Kết quả đối chiếu ba quyết định
 
-Đã chạy trên Odoo 19 cục bộ với hai công ty và đơn thử riêng cho mỗi công ty. Dùng ngày nhận hàng làm ngày 0, giả định hàng lỗi nhà sản xuất và còn bảo hành trừ khi ghi khác. Các mốc tiền được thử bằng cách thay đổi giá trị đầu vào cho bước xét cấp duyệt. Hai dòng #21 ghi kết quả trước ngày 30/12/2026, khi còn cấp Trưởng ca. Nay Quản lý duyệt mọi khoản.
+Đã chạy trên Odoo 19 cục bộ với hai công ty và đơn thử riêng cho mỗi công ty. Dùng ngày nhận hàng làm ngày 0, giả định hàng lỗi nhà sản xuất và còn bảo hành trừ khi ghi khác. Các mốc tiền được thử bằng cách thay đổi giá trị đầu vào cho bước xét cấp duyệt. Quản lý duyệt mọi khoản (nhóm chốt ngày 30/12/2026).
 
 | Kiểm tra | GocSetUp | TechMart |
 |---|---|---|
-| #21 · Hồ sơ thường 400.000đ và dưới ngưỡng 1đ | Trưởng ca đến 4.999.999đ | Trưởng ca đến 1.999.999đ |
+| #21 · Hồ sơ thường 400.000đ | Quản lý | Quản lý |
 | #21 · Đúng ngưỡng hoặc cộng 1đ bồi thường vào 400.000đ | Quản lý ở cả hai ca | Quản lý ở cả hai ca |
 | #22 · Ngày cuối và ngày kế tiếp | Ngày 7 hoàn, 8 và 30 đổi, 31 bảo hành | Ngày 15 hoàn, 16 và 45 đổi, 46 bảo hành |
 | #22 · Ngày 10 và 40 | Đổi rồi bảo hành. Ngày 40 hết bảo hành thì báo giá sửa, chưa rõ hạn thì chờ xác minh | Hoàn rồi đổi |
