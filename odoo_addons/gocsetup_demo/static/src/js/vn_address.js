@@ -7,8 +7,8 @@ function isVietnamCode(code) {
 }
 
 patch(CustomerAddress.prototype, {
-    setup() {
-        super.setup();
+    start() {
+        super.start();
         this.addListener(this.addressForm, 'change', (ev) => {
             if (ev.target && ev.target.name === 'city') {
                 this.onChangeVnWard();

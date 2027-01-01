@@ -64,3 +64,14 @@ Khi khách báo hàng lỗi nhưng kho thấy giao sai hoặc ngược lại, da
 Kho chỉ thấy các dòng đang bật, khớp lý do khách khai và thuộc phiên bản áp dụng cho đơn lúc mua. Đánh dấu khi thực sự phát hiện. Nhật ký giữ lựa chọn của kho. Sau khi kiểm lại, kho ghi nhận kết quả mới. Không dùng tên khác để tạo lại cùng khoản trừ đã có trong phần hộp hoặc phụ kiện.
 
 Bản thử cộng các khoản trừ trên cùng dòng, phí cố định tính một lần cho cả dòng. Vượt giá trị được hoàn thì dừng tính. Chưa hỗ trợ công thức tùy ý hay tự nhận diện hai tên khác nhau mô tả cùng một lỗi.
+
+## ITCP-247 · Khách xác nhận hoàn tiền trên Portal
+
+Đăng nhập bằng khách sở hữu đơn, mở **Yêu cầu trả hàng** tại `/my/returns`, ghi lại số tiền rồi bấm **Đồng ý**. Kiểm tra Ticket chuyển sang **Chờ phê duyệt** và giữ nguyên số tiền. Khi thử trả nốt, hoàn tất chi lần đầu trước khi tạo Ticket mới.
+
+| Dữ liệu voucher trong TestCompensation | Lần đầu | Trả nốt |
+|---|---:|---:|
+| Sales SO091 | GS-09 · 816.000đ | GS-01 · 784.000đ |
+| POS028 | GS-20 · 383.500đ | GS-05 · 499.000đ |
+
+Thử thêm trả trọn nhóm SO091 trong một Ticket (1.600.000đ) và đơn không có voucher. Nếu ưu đãi thay đổi sau khi lập phương án, giữ Ticket ở bước chờ khách xác nhận để nhân viên tính lại. Khách khác không được xác nhận thay.

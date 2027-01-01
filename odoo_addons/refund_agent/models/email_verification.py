@@ -147,16 +147,11 @@ class RefundEmailVerification(models.Model):
                         and other.cancel_hold == "none" and other._otp_order() == order
                         and other.company_id == self.company_id and other.intake_channel == "counter"):
                     other._otp_context(other.version)
-                    if other._hold_problem():
-                        continue
                     other._mark_order_verified(order, self.verified_at)
             request.session[session_key] = {"proof": self.id}
         return {"verified": True}
 
     def _mark_order_verified(self, order, timestamp, method="OTP qua email", reason=None):
-        problem = self._hold_problem()
-        if problem:
-            raise UserError(problem)
         self.write({"verification_method": method, "verification_ref": order.name,
                     "verified_at": timestamp, "verified_by_id": self.env.uid,
                     "partner_id": order.partner_id.id})

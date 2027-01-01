@@ -254,3 +254,136 @@ class TestTicketViews(TransactionCase):
         for domain in ([("order_name", "ilike", "so001")], [("product_ids", "ilike", "laptop t01")]):
             with self.subTest(domain=domain):
                 self.assertIn(case, self.env["refund.case"].search(domain))
+
+
+@tagged("post_install", "-at_install")
+class TestTicketEditAndLog(TransactionCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.customer = cls.env["res.partner"].create({"name": "Khách Edit Log"})
+        cls.product = cls.env["product.product"].create({"name": "Bàn phím Edit Log", "type": "consu"})
+        cls.sale = cls.env["sale.order"].create({
+            "name": "EDIT-SO001",
+            "partner_id": cls.customer.id,
+            "order_line": [fields.Command.create({"product_id": cls.product.id, "product_uom_qty": 1})],
+        })
+        cls.intake = new_test_user(
+            cls.env, login="edit_intake", groups="base.group_user,refund_agent.group_refund_intake"
+        )
+        cls.inspection = new_test_user(
+            cls.env, login="edit_inspection", groups="base.group_user,refund_agent.group_refund_inspection"
+        )
+
+    def _create_case(self) -> Any:
+        return self.env["refund.case"].with_user(self.intake).create({
+            "refund_method": False,
+            "partner_id": self.customer.id,
+            "intake_channel": "counter",
+            "verification_method": "invoice",
+            "verification_ref": "EDIT-SO001",
+            "verified_by_id": self.intake.id,
+            "verified_at": fields.Datetime.now(),
+            "line_vals": {
+                "sale_line_id": self.sale.order_line.id,
+                "requested_qty": 1,
+                "reason_code": "damaged",
+            },
+        })
+
+    def test_log_category_and_structured_changes(self) -> None:
+        case = self._create_case()
+        case.with_user(self.intake).apply_case_correction(
+            case.version,
+            {"intake_channel": "counter"},
+            {"intake_channel": "portal"},
+            "Tạo nhầm kênh tiếp nhận",
+        )
+        self.assertEqual(case.version, 1)
+        ch_event = case.event_ids.sorted("id")[-1]
+        self.assertEqual(ch_event.log_category, "change")
+        self.assertEqual(ch_event.audit_changes[0]["old"], "Tại quầy")
+        self.assertEqual(ch_event.audit_changes[0]["new"], "Portal")
+        created_event = case.event_ids.filtered(lambda e: e.event_type == "created")
+        self.assertEqual(created_event.log_category, "activity")
+
+    def test_case_edit_permissions_and_version_bump(self) -> None:
+        from odoo.exceptions import UserError
+
+        case = self._create_case()
+        with self.assertRaises(AccessError):
+            case.with_user(self.inspection).apply_case_correction(
+                case.version, {"refund_method": ""}, {"refund_method": "cash"}, "Sai vai trò"
+            )
+        with self.assertRaises(UserError):
+            case.with_user(self.intake).apply_case_correction(
+                case.version, {"refund_method": ""}, {"refund_method": "cash"}, "  "
+            )
+        case.with_user(self.intake).apply_case_correction(
+            case.version, {"refund_method": ""}, {"refund_method": "bank_transfer"}, "Khách đổi phương thức"
+        )
+        self.assertEqual(case.version, 2)
+        self.assertEqual(case.refund_method, "bank_transfer")
+        with self.assertRaises(UserError):
+            case.with_user(self.intake).apply_case_correction(
+                1, {"refund_method": "bank_transfer"}, {"refund_method": "cash"}, "Phiên bản cũ"
+            )
+
+    def test_reset_return_method_counter_to_verified(self) -> None:
+        case = self._create_case()
+        case.with_user(self.intake)._transition_state("draft", "verified")
+        case.with_user(self.intake)._transition_state("verified", "waiting_return")
+        case.sudo().write({"return_method": "counter"})
+        case.invalidate_recordset()
+        self.assertTrue(case.with_user(self.intake).can_change_return_method)
+        self.assertFalse(case.with_user(self.inspection).can_change_return_method)
+        case.with_user(self.intake).action_reset_return_method(
+            case.version, "Khách đổi sang GHN đến lấy"
+        )
+        self.assertEqual(case.state, "verified")
+        self.assertFalse(case.return_method)
+
+    def test_inspection_can_edit_box_missing_note_and_photo(self) -> None:
+        import base64
+
+        case = self._create_case()
+        case.with_user(self.intake)._transition_state("draft", "verified")
+        case.with_user(self.intake)._transition_state("verified", "waiting_return")
+        case.with_user(self.inspection)._transition_state("waiting_return", "received")
+        line = case.line_id.with_user(self.inspection)
+        line.write({
+            "received_qty": 1,
+            "eligible_qty": 1,
+            "inspection_state": "inspected",
+            "condition_code": "loi_nsx",
+            "return_seal": "broken",
+            "disposition": "fault",
+            "inspected_by_id": self.inspection.id,
+            "inspected_at": fields.Datetime.now(),
+        })
+        case.with_user(self.inspection)._transition_state("received", "inspected")
+        info = line.edit_info
+        self.assertIn("box_missing", info)
+        self.assertIn("inspection_note", info)
+        self.assertIn("inspection_photo", info)
+        tiny_png = base64.b64encode(
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0"
+            b"\x00\x00\x03\x01\x01\x00\x18\xdd\x8d\xb0\x00\x00\x00\x00IEND\xaeB`\x82"
+        ).decode()
+        line.apply_correction(
+            case.version,
+            {"box_missing": False, "inspection_note": "", "inspection_photo": ""},
+            {"box_missing": True, "inspection_note": "Móp góc hộp", "inspection_photo": tiny_png},
+            "Bổ sung thiếu hộp và ảnh sau kiểm",
+        )
+        self.assertTrue(line.box_missing)
+        self.assertEqual(line.inspection_note, "Móp góc hộp")
+        self.assertTrue(line.inspection_photo)
+        ev_photo = case.event_ids.filtered(lambda e: e.event_type == "evidence_updated")
+        self.assertEqual(len(ev_photo), 1)
+        self.assertEqual(ev_photo.log_category, "change")
+        self.assertNotIn("iVBOR", ev_photo.changes or "")
+        ev_line = case.event_ids.filtered(lambda e: e.event_type == "line_updated").sorted("id")[-1]
+        self.assertEqual(ev_line.log_category, "change")
+        self.assertIn({"key": "box_missing", "label": "Thiếu hộp", "old": "Không", "new": "Có"}, ev_line.audit_changes)

@@ -323,7 +323,7 @@ class TestOrderSource(TransactionCase):
                 "requested_qty": 1, "reason_code": "other",
             },
         })
-        for state, held in [("draft", 0), ("verified", 1), ("waiting_return", 1),
+        for state, held in [("draft", 0), ("verified", 0), ("waiting_return", 1),
                             ("cancelled", 0)]:
             if state != "draft":
                 case._transition_state(case.state, state, reason="H05 test")
@@ -433,7 +433,7 @@ class TestOrderSource(TransactionCase):
                 case.action_send_otp(rev)
         self.assertEqual(case.state, "draft")
 
-    def test_verified_ticket_holds_quantity(self) -> None:
+    def test_verified_tickets_do_not_hold_quantity(self) -> None:
         def draft(qty):
             return self.env["refund.case"].create({"line_vals": {
                 "sale_line_id": self.order.order_line[1].id,
@@ -448,17 +448,12 @@ class TestOrderSource(TransactionCase):
 
         self.order.order_line[1].product_id.is_storable = False
         deliver()
-        first, second, third = draft(1), draft(2), draft(1)
-        first._mark_order_verified(self.order, fields.Datetime.now())
+        first, second = draft(1), draft(2)
+        for case in (first, second):
+            case._mark_order_verified(self.order, fields.Datetime.now())
+            self.assertEqual(case.state, "verified")
         item = read_order_lines(self.session, "sales", self.order.id)[0]
-        self.assertEqual(item.held_qty, 1)
-        with self.assertRaisesRegex(UserError, "yêu cầu trả khác"):
-            second._mark_order_verified(self.order, fields.Datetime.now())
-        third._mark_order_verified(self.order, fields.Datetime.now())
-        self.assertEqual(third.state, "verified")
-        # Ticket đang giữ không tự chặn mình.
-        line = first.line_id
-        self.assertEqual(line._own_hold(line.sale_line_id.id), 1)
+        self.assertEqual(item.held_qty, 0)
 
     def test_staff_cancel_releases_quantity(self) -> None:
         self.env.user.write({"group_ids": [Command.link(self.env.ref("refund_agent.group_refund_intake").id)]})
