@@ -438,6 +438,14 @@ class TestPortalCustomer(HttpCase):
         self.assertEqual(case.state, "cancelled")
         self.assertIn("Hàng đã được bàn giao lại cho bạn", self.url_open("/my/returns").text)
 
+    def test_customer_pickup_address_is_prefilled_for_booking(self):
+        case, _page = self._send(return_method="ghn", pickup_name="An", pickup_phone="0901234567",
+                                 pickup_address="1 Lê Lợi", pickup_ward="Bến Thành", pickup_province="hồ chí minh")
+        context = case.with_user(self.staff).action_flow()["context"]
+        state = self.env["res.country.state"].browse(context["default_pickup_province_id"])
+        self.assertEqual((state.country_id.code, state.name, context["default_pickup_ward"]),
+                         ("VN", "TP Hồ Chí Minh", "Bến Thành"))
+
     def test_cancel_with_booked_shipment(self):
         """GHN đã đặt đơn thì chưa hủy ngay; hủy vận đơn xong Quản lý mới quyết định được."""
         for key, value in {"mode": "mock", "to_name": "Kho", "to_phone": "0900000000", "to_address": "1 Kho",

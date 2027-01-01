@@ -1,6 +1,7 @@
 """Việc khách tự làm trên trang trả hàng, và phần Quản lý xử lý yêu cầu hủy."""
 import logging
 import re
+import unicodedata
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -84,7 +85,16 @@ class CustomerRequest(models.Model):
         """Điền sẵn cách trả khách đã chọn, tiếp nhận kiểm lại rồi mới đặt GHN."""
         if self.customer_return_method != "ghn":
             return {"default_method": "counter"}
-        return {"default_method": "ghn", **{"default_" + name: self[name] for name in PICKUP_FIELDS}}
+        # Form đặt vận đơn chọn tỉnh từ danh sách, tên khách gõ khớp thì chọn sẵn.
+        def plain(name):  # "TP Hồ Chí Minh", "Thành phố Hồ Chí Minh" và "Hồ Chí Minh" là một
+            return re.sub(r"^(tp\.?|thành phố|tỉnh)\s*", "", unicodedata.normalize("NFC", name or "").strip().casefold())
+
+        states = self.env["res.country.state"].search([("country_id.code", "=", "VN")])
+        state = states.filtered(lambda s: plain(s.name) == plain(self.pickup_province))[:1]
+        values = {"default_" + name: self[name] for name in PICKUP_FIELDS}
+        if state:
+            values.update(default_pickup_province_id=state.id, default_pickup_province=state.name)
+        return {"default_method": "ghn", **values}
 
     def _evidence_open(self) -> bool:
         return self.state in ("verified", "waiting_return", "received", *HELD_STATES) and not (
