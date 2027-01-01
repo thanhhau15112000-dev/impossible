@@ -706,6 +706,8 @@ class TestCompensation(TransactionCase):
             self.assertTrue(portal.CustomerReturns()._card(case)["can_complain"])
         case._customer_reply(case.current_assessment_id.id, "review", "Tôi sẽ mang món còn lại tới")
         self._flow(case, warehouse)
+        # Ngoài đời mỗi vai là một yêu cầu riêng, không dùng chung bộ nhớ đệm quyền đọc hóa đơn.
+        self.env.invalidate_all()
         case.with_user(self.staff).action_flow()
         self.assertTrue(case.with_user(self.staff).can_add_missing)
         self._add_receive_inspect(case, warehouse)
@@ -728,7 +730,7 @@ class TestCompensation(TransactionCase):
         self._pay(again, again.approved_assessment_id.evidence["settlement"]["total"], 0)
 
     def test_missing_item_mismatch_and_correction(self):
-        """Món bổ sung kho kết luận khác lời khai, và kho sửa lại sau khi đã tính."""
+        """Món bổ sung kho kết luận khác lời khai, và đã có biên bản thì không sửa tại chỗ."""
         self._sales_voucher(combo=True)
         case = self._ticket("SO091", "GS-09", 0, True, approve=False)
         case.line_id.disposition = "stock"
@@ -749,8 +751,10 @@ class TestCompensation(TransactionCase):
         self.assertEqual(case.state, "waiting_confirm")
         before = case.current_assessment_id
         line = added.with_user(warehouse)
-        line.apply_correction(case.version, {"return_seal": "broken"}, {"return_seal": "intact"}, "Ghi nhầm")
-        self.assertNotEqual(case.current_assessment_id, before)
+        # Đã có biên bản kiểm hàng bất biến thì kho không sửa tại chỗ được nữa.
+        with self.assertRaises(UserError):
+            line.apply_correction(case.version, {"return_seal": "broken"}, {"return_seal": "intact"}, "Ghi nhầm")
+        self.assertEqual(case.current_assessment_id, before)
         self.assertFalse(case.with_user(self.staff).can_add_missing)
 
     # ITCP-212: Quản lý duyệt, từ chối.

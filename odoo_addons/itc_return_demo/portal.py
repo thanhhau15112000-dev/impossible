@@ -303,7 +303,7 @@ class CustomerReturns(http.Controller):
                         again: bool = False, done: str = ""):
         partner = self._owner()
         cases, items, blocked = self._returns_data()
-        if open_order and not error and open_order not in {f"{channel}-{order.id}" for channel, order, _lines, _key in items}:
+        if open_order and not error and open_order not in {f"{channel}-{order.id}" for channel, order, *_rest in items}:
             error = "Đơn bạn vừa chọn không còn sản phẩm nào trả được."
         return request.render("itc_return_demo.my_returns", {
             "items": items, "blocked": blocked, "cards": [self._card(c) for c in cases],

@@ -119,6 +119,12 @@ class TestPortalCustomer(HttpCase):
 
     # --- phía cửa hàng ---------------------------------------------------------------
 
+    def _cancel_shipping(self, case):
+        # Hủy vận đơn đi qua hộp thoại và bắt buộc ghi lý do.
+        action = case.with_user(self.staff).action_shipping_cancel()
+        self.env["refund.flow"].with_user(self.staff).with_context(**action["context"]).create(
+            {"decision_note": "Khách đổi cách gửi"}).action_apply()
+
     def _step(self, case, user, **values):
         action = case.with_user(user).action_flow()
         if action.get("res_model") == "refund.flow":
@@ -446,7 +452,7 @@ class TestPortalCustomer(HttpCase):
         self._cancel(case)
         self.assertEqual((case.state, case.cancel_hold), ("waiting_return", "requested"))
         self.assertFalse(case.with_user(self.manager).can_decide_cancel)
-        case.with_user(self.staff).action_shipping_cancel()
+        self._cancel_shipping(case)
         self.env.invalidate_all()
         self.assertEqual(case.state, "verified")
         self.assertTrue(case.with_user(self.manager).can_decide_cancel)
@@ -462,7 +468,7 @@ class TestPortalCustomer(HttpCase):
         case, _page = self._send(return_method="ghn", pickup_name="An", pickup_phone="0901234567",
                                  pickup_address="1 Lê Lợi", pickup_ward="Bến Thành", pickup_province="Hồ Chí Minh")
         self._step(case, self.staff, confirm_pickup=True, grams=500, length=20, width=20, height=20)
-        case.with_user(self.staff).action_shipping_cancel()
+        self._cancel_shipping(case)
         self.env.invalidate_all()
         self._step(case, self.staff, method="counter")
         self.assertEqual((case.state, case.return_method), ("waiting_return", "counter"))

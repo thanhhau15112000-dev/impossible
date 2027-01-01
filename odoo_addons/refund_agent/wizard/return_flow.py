@@ -775,7 +775,7 @@ class ReturnCase(models.Model):
 
     def _cancel_blocks(self, step: str) -> bool:
         """K05: đang xin hủy thì chỉ nhận và kiểm hàng để trả lại khách, không tính tiền tiếp."""
-        return self.cancel_hold == "requested" and step not in ("shipping", "receive", "serial", "inspect")
+        return self.cancel_hold == "requested" and step not in ("shipping", "cancel_shipping", "receive", "serial", "inspect")
 
     def action_cancel_request(self) -> dict:
         self.ensure_one()
