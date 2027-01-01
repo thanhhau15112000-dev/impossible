@@ -1137,7 +1137,10 @@ class ReturnFlow(models.TransientModel):
         self.check_access("read")
         case = self.case_id
         case.check_access("read")
-        if not self.env.user.has_group("refund_agent.group_refund_" + STEPS[self.step][1]):
+        # Từ chối khi khách và Kho ghi khác nhau là quyết định của Quản lý, không cần quyền Tiếp nhận.
+        rejecting = self.step == "resolve" and self.resolution == "reject"
+        role = "manager" if rejecting else STEPS[self.step][1]
+        if not self.env.user.has_group("refund_agent.group_refund_" + role):
             raise AccessError("Thiếu quyền thực hiện bước này.")
         self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [case.id])
         case.invalidate_recordset()
@@ -1151,6 +1154,8 @@ class ReturnFlow(models.TransientModel):
             return self._cancel_shipping(case)
         if self.step == "serial":
             return self._decide_serial(case)
+        if rejecting:
+            return self._resolve(case)
         line = self.inspection_line
         line.check_access("read")
         source = line.sale_line_id or line.pos_line_id
@@ -1384,15 +1389,16 @@ class ReturnFlow(models.TransientModel):
         return {"type": "ir.actions.client", "tag": "reload"}
 
     def _resolve(self, case):
-        case.check_access("write")
+        rejected = self.resolution == "reject"
+        if not rejected:
+            case.check_access("write")
         row = case.current_assessment_id
         if row.id != self.assessment or case.state != "inspected" or row.case_version != case.version:
             raise UserError("Kết quả đã thay đổi. Mở lại Ticket.")
         if self.resolution == "accept" and case._needs_rule_review():
             raise UserError("Cần kiểm lại điều khoản đã đánh dấu trước khi tính tiền.")
-        rejected = self.resolution == "reject"
         if rejected and not self.env.user.has_group("refund_agent.group_refund_manager"):
-            raise AccessError("Cần quyền duyệt để từ chối yêu cầu.")
+            raise AccessError("Chỉ Quản lý được từ chối yêu cầu.")
         note = (self.decision_note or "").strip()
         if not self.resolution or (rejected and not note):
             raise UserError("Cần ghi lý do từ chối.")
@@ -1415,7 +1421,8 @@ class ReturnFlow(models.TransientModel):
                 "evidence": {"previous": row.id, "collected": row.sudo().evidence.get("collected"),
                              "settlement": {"total": 0, "methods": [], "approver": None}},
             })
-            result.with_env(self.env)._attach_to_case(case)
+            # Giữ quyền nội bộ: Quản lý không có quyền sửa Ticket nhưng được ghi quyết định này.
+            result._attach_to_case(case)
         else:
             rows = []
             for line in case.line_ids.sorted(lambda x: (x.sale_line_id or x.pos_line_id).id):

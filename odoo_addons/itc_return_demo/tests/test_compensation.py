@@ -752,3 +752,147 @@ class TestCompensation(TransactionCase):
         line.apply_correction(case.version, {"return_seal": "broken"}, {"return_seal": "intact"}, "Ghi nhầm")
         self.assertNotEqual(case.current_assessment_id, before)
         self.assertFalse(case.with_user(self.staff).can_add_missing)
+
+    # ITCP-212: Quản lý duyệt, từ chối.
+
+    def _waiting_approval(self, name="SO001", product="GS-09"):
+        case = self._ticket(name, product, 0, approve=False)
+        case.with_user(self.staff).action_flow()
+        case._confirm_customer(case.current_assessment_id.id)
+        self.assertEqual(case.state, "waiting_approval")
+        return case
+
+    def _reject_wizard(self, case, reason, user=None):
+        action = case.with_user(user or self.manager).action_open_reject()
+        return self.env[action["res_model"]].with_user(user or self.manager).with_context(
+            **action["context"]).create({"reason": reason})
+
+    def _reject_then_close(self, name):
+        case = self._waiting_approval(name)
+        offered = case.current_assessment_id
+        self._reject_wizard(case, "Ảnh bằng chứng không khớp hàng").action_apply()
+        self.assertEqual((case.state, case.current_assessment_id.route), ("inspected", "reject"))
+        self.assertIn("Ảnh bằng chứng không khớp hàng", case.current_assessment_id.explanation)
+        self.assertNotEqual(case.current_assessment_id, offered)
+        self.assertFalse(case.approved_assessment_id or case.demo_confirmed_id or case.customer_choice)
+        # Đã từ chối thì không chi được, và chưa đóng khi còn giữ hàng.
+        with self.assertRaises(UserError):
+            case.with_user(self.cashier).action_demo_pay()
+        with self.assertRaises(UserError):
+            case.with_user(self.manager).action_demo_close()
+        self._return_and_close(case)
+        return case
+
+    def test_manager_rejects_sales(self):
+        case = self._reject_then_close("SO001")
+        source = case.line_id.sale_line_id
+        snapshot = read_order_snapshot(
+            self.env["refund.order.source"]._session(), "sales", source.order_id.id)
+        # Đã trả lại khách nên món lại được gửi yêu cầu nếu còn hạn.
+        line = next(x for x in snapshot.lines if x.line_ref.line_id == source.id)
+        self.assertEqual(available_quantity(line), 1)
+
+    def test_manager_rejects_pos(self):
+        case = self._waiting_approval("POS001", "GS-07")
+        self._reject_wizard(case, "Không đủ căn cứ").action_apply()
+        self._return_and_close(case)
+        self.assertFalse(case.pos_refund_id)
+
+    def test_reject_needs_reason_and_manager(self):
+        case = self._waiting_approval()
+        for user in (self.staff, self.cashier):
+            with self.assertRaises(AccessError):
+                case.with_user(user)._reject_approval(case.current_assessment_id, case.version, "x")
+            with self.assertRaises(AccessError):
+                case.with_user(user).action_demo_approve()
+        for reason in ("   ", "x" * 501):
+            with self.assertRaises(UserError):
+                self._reject_wizard(case, reason).action_apply()
+        self.assertEqual(case.state, "waiting_approval")
+        self.assertFalse(case.approved_assessment_id)
+
+    def test_reject_stale_double_or_wrong_state(self):
+        case = self._waiting_approval()
+        first, second = self._reject_wizard(case, "Lần một"), self._reject_wizard(case, "Lần hai")
+        first.action_apply()
+        with self.assertRaises(UserError):
+            second.action_apply()
+        with self.assertRaises(UserError):
+            case.with_user(self.manager).action_demo_approve()
+
+    def test_reject_after_approve_is_blocked(self):
+        case = self._waiting_approval()
+        wizard = self._reject_wizard(case, "Muộn")
+        case.with_user(self.manager).action_demo_approve()
+        with self.assertRaises(UserError):
+            wizard.action_apply()
+        self.assertEqual(case.state, "approved")
+
+    def test_reject_blocked_while_cancel_requested(self):
+        case = self._waiting_approval()
+        case.sudo().write({"cancel_hold": "requested", "cancel_version": case.version})
+        with self.assertRaises(UserError):
+            self._reject_wizard(case, "Đang xin hủy").action_apply()
+        self.assertEqual(case.state, "waiting_approval")
+
+    def test_old_offer_needs_manager(self):
+        """Phương án lập trước đây ghi cấp duyệt khác thì vẫn do Quản lý duyệt."""
+        case = self._waiting_approval()
+        self.assertEqual(case.approval_level, "Quản lý")
+        row = case.current_assessment_id.sudo()
+        self.assertEqual(row.evidence["settlement"]["approver"], "manager")
+        self.env.cr.execute("""UPDATE refund_assessment SET evidence = jsonb_set(
+            evidence::jsonb, '{settlement,approver}', '"cap_cu"') WHERE id = %s""", [row.id])
+        row.invalidate_recordset()
+        with self.assertRaises(AccessError):
+            case.with_user(self.staff).action_demo_approve()
+        case.with_user(self.manager).action_demo_approve()
+        self.assertEqual(case.state, "approved")
+
+    def test_inspection_change_after_approve_needs_new_approval(self):
+        case = self._ticket("SO001", "GS-09", 0)
+        warehouse = self._warehouse("c212_sua")
+        case.line_id.with_user(warehouse).apply_correction(
+            case.version, {"return_seal": "intact"}, {"return_seal": "broken"}, "Ghi nhầm niêm phong")
+        self.assertNotEqual(case.state, "approved")
+        self.assertFalse(case.approved_assessment_id)
+        with self.assertRaises(UserError):
+            case.with_user(self.cashier).action_demo_pay()
+
+    def test_manager_alone_rejects_mismatch(self):
+        case = self._ticket("SO001", "GS-09", 0, approve=False)
+        case.line_id.write({"condition_code": "giao_sai", "disposition": "fault"})
+        case.with_user(self.staff).action_flow()
+        self.assertEqual(case._next_step(), "resolve", case.assessment_details)
+        for user, choice in ((self.staff, "reject"), (self.manager, "accept"), (self.manager, "recheck")):
+            with self.assertRaises(AccessError):
+                wizard = self.env["refund.flow"].with_user(user).create({
+                    "case_id": case.id, "step": "resolve", "revision": case.version,
+                    "assessment": case.current_assessment_id.id, "resolution": choice, "decision_note": "x",
+                })
+                wizard.action_apply()
+        action = case.with_user(self.manager).with_context(resolution="reject").action_flow()
+        model = self.env["refund.flow"].with_user(self.manager).with_context(**action["context"])
+        with self.assertRaises(UserError):
+            model.create({"decision_note": " "}).action_apply()
+        model.create({"decision_note": "Hàng nhận không đúng như khai"}).action_apply()
+        self.assertEqual(case.current_assessment_id.route, "reject")
+        self._return_and_close(case)
+
+    def test_complaint_after_manager_reject_needs_approval_again(self):
+        case = self._waiting_approval()
+        self._reject_wizard(case, "Chưa đủ bằng chứng").action_apply()
+        case._customer_reply(case.current_assessment_id.id, "review", "Tôi gửi thêm ảnh")
+        self.assertEqual(case.state, "received")
+        case.line_id.write({"inspection_state": "inspected", "inspected_at": case.requested_at})
+        case._transition_state("received", "inspected")
+        self._approve(case)
+        self.assertEqual(case.state, "approved")
+        self.assertEqual(case.complaint_count, 1)
+
+    def test_reject_after_withdrawn_cancel_then_close(self):
+        case = self._waiting_approval()
+        case.sudo().write({"cancel_hold": "withdrawn_hold", "cancel_version": case.version - 1})
+        self._reject_wizard(case, "Không đủ căn cứ").action_apply()
+        self._return_and_close(case)
+        self.assertEqual(case.cancel_hold, "none")

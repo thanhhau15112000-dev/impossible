@@ -245,9 +245,9 @@
                                 </span>
                                 <button name="action_shipping_cancel" string="Hủy vận đơn" type="object" class="btn-outline-danger" invisible="shipping_status not in ('ready','failed')"/>
                             </div>
-                        <div invisible="flow_step != 'resolve'" class="d-flex flex-wrap gap-2" groups="refund_agent.group_refund_intake">
-                            <button name="action_flow" type="object" context="{'resolution': 'accept'}" string="Xác nhận theo kết quả kho" invisible="rule_review" class="btn-primary"/>
-                            <button name="action_flow" type="object" context="{'resolution': 'recheck'}" string="Yêu cầu kiểm tra lại" class="btn-secondary"/>
+                        <div invisible="flow_step != 'resolve'" class="d-flex flex-wrap gap-2" groups="refund_agent.group_refund_intake,refund_agent.group_refund_manager">
+                            <button name="action_flow" type="object" context="{'resolution': 'accept'}" string="Xác nhận theo kết quả kho" invisible="rule_review" class="btn-primary" groups="refund_agent.group_refund_intake"/>
+                            <button name="action_flow" type="object" context="{'resolution': 'recheck'}" string="Yêu cầu kiểm tra lại" class="btn-secondary" groups="refund_agent.group_refund_intake"/>
                             <button name="action_flow" type="object" context="{'resolution': 'reject'}" string="Từ chối yêu cầu" class="btn-outline-danger" groups="refund_agent.group_refund_manager"/>
                         </div>
                         <div invisible="flow_step != 'serial'" class="d-flex flex-wrap gap-2" groups="refund_agent.group_refund_manager">

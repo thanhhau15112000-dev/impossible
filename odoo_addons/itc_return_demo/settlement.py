@@ -40,6 +40,22 @@ class CompensationEdit(models.TransientModel):
         return {"type": "ir.actions.client", "tag": "reload"}
 
 
+class ApprovalReject(models.TransientModel):
+    _name = "refund.approval.reject"
+    _description = "Từ chối phương án ở bước duyệt"
+
+    case_id = fields.Many2one("refund.case", string="Ticket", required=True, readonly=True)
+    revision = fields.Integer(required=True, readonly=True)
+    assessment_id = fields.Many2one("refund.assessment", required=True, readonly=True)
+    reason = fields.Text(string="Lý do từ chối", required=True)
+
+    def action_apply(self) -> dict:
+        self.ensure_one()
+        self.check_access("read")
+        self.case_id._reject_approval(self.assessment_id, self.revision, self.reason)
+        return {"type": "ir.actions.client", "tag": "reload"}
+
+
 class Settlement(models.Model):
     _inherit = "refund.case"
 
@@ -288,6 +304,35 @@ class Settlement(models.Model):
         self.sudo().write({"demo_approver_id": self.env.uid})
         self.sudo()._transition_state("waiting_approval", "approved", rule_code="D28")
         return {"type": "ir.actions.client", "tag": "reload"}
+
+    def action_open_reject(self) -> dict:
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window", "name": "Từ chối phương án",
+            "res_model": "refund.approval.reject", "view_mode": "form", "target": "new",
+            "context": {"default_case_id": self.id, "default_revision": self.version,
+                        "default_assessment_id": self.current_assessment_id.id, "dialog_size": "medium"},
+        }
+
+    def _reject_approval(self, assessment, revision, reason):
+        """Quản lý từ chối ở bước duyệt: không chi, hàng đã nhận phải trả lại rồi mới đóng."""
+        row = self._demo_lock("waiting_approval", "manager")
+        if row != assessment or revision != self.version:
+            raise UserError("Phương án đã thay đổi. Mở lại Ticket.")
+        reason = (reason or "").strip()
+        if not reason or len(reason) > 500:
+            raise UserError("Cần ghi lý do từ chối trong 500 ký tự.")
+        result = self.env["refund.assessment"].sudo().create({
+            "company_id": self.company_id.id, "case_id": self.id, "case_name": self.name,
+            "case_version": self.version, "evaluated_at": fields.Datetime.now(),
+            "route": "reject", "amount_status": "not_applicable",
+            "explanation": "Từ chối duyệt · " + reason,
+            "evidence": {"previous": row.id, "collected": row.evidence.get("collected"),
+                         "settlement": {"total": 0, "methods": [], "approver": None}},
+        })
+        self._transition_state("waiting_approval", "inspected", reason=reason, rule_code="D28")
+        self.sudo().write({"customer_choice": False, "customer_feedback": False, "demo_confirmed_id": False})
+        result._attach_to_case(self)
 
     def _allocations(self, amount):
         parts = self.current_assessment_id.sudo().evidence.get("parts", [])

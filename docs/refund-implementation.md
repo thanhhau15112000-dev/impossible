@@ -110,3 +110,9 @@ Khi bản tính báo phải trả cả nhóm, Ticket có hai nút cho Tiếp nh�
 - **Khách không trả đủ**: ghi lý do, không hoàn tiền. Người duyệt trả hàng đang giữ và đóng Ticket, giống Ticket bị từ chối.
 
 Chưa làm: món đã có trong Ticket nhưng thiếu số lượng (ví dụ mua 2, mới trả 1) thì không tăng số lượng được, chọn **Khách không trả đủ** rồi tạo Ticket mới đủ số lượng. Món bổ sung sai sê-ri thì Kho không nhận.
+
+## Quản lý duyệt và từ chối (ITCP-212)
+
+- Quản lý duyệt mọi khoản hoàn.
+- Ở bước **Chờ phê duyệt**, Quản lý có nút **Từ chối**, bắt buộc ghi lý do. Ticket về **Đã kiểm hàng**, không chi; Tiếp nhận chọn cách trả hàng rồi Quản lý đóng Ticket.
+- Khi khách và Kho ghi khác nhau, Quản lý tự từ chối được, không cần quyền Tiếp nhận.
