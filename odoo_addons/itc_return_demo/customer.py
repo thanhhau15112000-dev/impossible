@@ -111,7 +111,10 @@ class CustomerRequest(models.Model):
             if source.product_id.tracking != "serial":
                 continue
             spare = case._available_lots(line).mapped("name")
-            names = typed.get(source.id) or []
+            # Khách hay gõ chữ thường, nên đưa về đúng cách viết của mã trong kho trước khi đối chiếu.
+            exact = {name.casefold(): name for name in spare}
+            names = [name if name in spare else exact.get(name.casefold(), name)
+                     for name in typed.get(source.id) or []]
             if names:
                 if len(names) != line.requested_qty or len(set(names)) != len(names) or set(names) - set(spare):
                     raise UserError(f"{line.return_product}: sê-ri không đúng với đơn này. "
