@@ -269,7 +269,7 @@
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                             <input type="file" name="evidence" multiple="multiple" required="required" class="form-control mb-2"
                                    accept=".jpg,.jpeg,.png,.webp,.mp4,.mov" aria-label="Ảnh hoặc video"/>
-                            <span class="rf_label mb-2">Cả yêu cầu tối đa 6 ảnh và 1 video</span>
+                            <span class="rf_label mb-2">Cả yêu cầu tối đa 6 ảnh và 1 video. Có video thì cần ít nhất 1 ảnh</span>
                             <button class="btn rf_secondary">Gửi</button>
                         </form>
                     </details>
@@ -320,6 +320,8 @@
                                 <input type="number" t-att-name="'qty_%s' % lid" value="1" min="1" t-att-max="entry[1]" class="form-control"/>
                             </label>
                             <input t-else="" type="hidden" t-att-name="'qty_%s' % lid" value="1"/>
+                            <input t-if="lid in it[4]" type="text" t-att-name="'serial_%s' % lid" maxlength="500" class="form-control rf_note"
+                                   aria-label="Số sê-ri" placeholder="Số sê-ri trên máy, nhiều chiếc thì cách nhau dấu phẩy (không bắt buộc)"/>
                             <input type="text" t-att-name="'note_%s' % lid" maxlength="500" class="form-control rf_note"
                                    aria-label="Mô tả tình trạng" placeholder="Mô tả tình trạng (không bắt buộc)"/>
                         </div>
@@ -341,7 +343,7 @@
                             <label class="rf_files">Ảnh hoặc video (không bắt buộc)
                                 <input type="file" name="evidence" multiple="multiple" class="form-control"
                                        accept=".jpg,.jpeg,.png,.webp,.mp4,.mov"/>
-                                <span class="rf_label">Tối đa 6 ảnh (mỗi ảnh 5 MB) và 1 video 50 MB</span>
+                                <span class="rf_label">Tối đa 6 ảnh (mỗi ảnh 5 MB) và 1 video 50 MB, có video thì cần ít nhất 1 ảnh</span>
                             </label>
                             <button class="btn rf_secondary">Gửi yêu cầu</button>
                         </div>

@@ -1,10 +1,13 @@
 """Việc khách tự làm trên trang trả hàng, và phần Quản lý xử lý yêu cầu hủy."""
+import logging
 import re
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.addons.refund_agent.services.settlement import SettlementState
 from odoo.addons.refund_agent.wizard.return_shipping import METHODS
+
+_logger = logging.getLogger(__name__)
 
 MAX_COMPLAINTS = 3
 PICKUP_FIELDS = ("pickup_name", "pickup_phone", "pickup_address", "pickup_ward", "pickup_province")
@@ -86,6 +89,43 @@ class CustomerRequest(models.Model):
     def _evidence_open(self) -> bool:
         return self.state in ("verified", "waiting_return", "received", *HELD_STATES) and not (
             self.checking_payment or self.customer_choice == "decline")
+
+    def _hold_from_portal(self, typed: dict[int, list[str]]) -> None:
+        """FR17: khách gửi hợp lệ thì giữ hàng ngay. Người gọi đã kiểm đúng chủ đơn và số còn trả được.
+
+        ``typed`` là sê-ri khách nhập theo id dòng bán, để trống được.
+        """
+        case = self.sudo()
+        for line in case.line_ids:
+            source = line.sale_line_id or line.pos_line_id
+            if source.product_id.tracking != "serial":
+                continue
+            spare = case._available_lots(line).mapped("name")
+            names = typed.get(source.id) or []
+            if names:
+                if len(names) != line.requested_qty or len(set(names)) != len(names) or set(names) - set(spare):
+                    raise UserError(f"{line.return_product}: sê-ri không đúng với đơn này. "
+                                    f"Nhập đủ {line.requested_qty} mã hoặc để trống.")
+            elif len(spare) == line.requested_qty:
+                names = spare
+            if names:
+                line.write({"reserved_serials": "\n".join(names)})
+        try:
+            with self.env.cr.savepoint():
+                case._prepare_receipt()
+                if case.customer_return_method == "counter":
+                    case.write({"return_method": "counter"})
+                case._transition_state("verified", "waiting_return", rule_code="D31",
+                                       reason="Khách gửi trên trang trả hàng")
+        except UserError as error:
+            # Ví dụ hàng giao nhiều đợt: giữ ở Đã xác minh để Tiếp nhận xử lý, không chặn khách gửi.
+            _logger.info("Ticket %s chưa tự giữ hàng được: %s", case.name, error)
+
+    def _needs_pickup_booking(self) -> bool:
+        """Khách chọn GHN và hàng đã giữ, còn chờ Tiếp nhận đặt vận đơn."""
+        return (self.state == "waiting_return" and self.customer_return_method == "ghn"
+                and not self.return_method and not any(self.line_ids.mapped("received_qty"))
+                and not self._serial_pending())
 
     def _fault_not_found(self) -> bool:
         return self.state == "inspected" and any(
@@ -195,7 +235,7 @@ class CustomerRequest(models.Model):
         return {"type": "ir.actions.client", "tag": "reload"}
 
     def _next_step(self):
-        step = super()._next_step()
+        step = "reserve" if self._needs_pickup_booking() else super()._next_step()
         return False if step and self._cancel_blocks(step) else step
 
     def _turn_role(self):

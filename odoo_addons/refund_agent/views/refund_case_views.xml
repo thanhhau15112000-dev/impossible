@@ -541,6 +541,11 @@
                         <field name="serial_decision" readonly="1" force_save="1"/>
                         <field name="decision_note" string="Căn cứ" required="step == 'serial'" placeholder="Ghi căn cứ quyết định"/>
                     </group>
+                    <field name="needs_serial" invisible="1"/>
+                    <group invisible="not needs_serial or serial_decision != 'accept'">
+                        <field name="decided_serials" required="needs_serial and serial_decision == 'accept'"
+                               placeholder="Khách chưa cho biết, nhập mã của chiếc đang giữ"/>
+                    </group>
                     <div invisible="serial_decision != 'accept'">Nhập kho đúng sê-ri đã giữ rồi chuyển sang kiểm hàng.</div>
                     <div invisible="serial_decision != 'reject'">
                         <p>Yêu cầu bị hủy và sê-ri đã giữ được nhả ra.</p>

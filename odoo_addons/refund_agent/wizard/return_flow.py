@@ -1068,6 +1068,8 @@ class ReturnFlow(models.TransientModel):
     serial_report_note = fields.Text(related="case_id.serial_report_note")
     serial_report_photo = fields.Image(related="case_id.serial_report_photo")
     serial_required = fields.Boolean(compute="_lot_options")
+    needs_serial = fields.Boolean(compute="_lot_options")
+    decided_serials = fields.Char(string="Sê-ri của chiếc đang giữ")
     choose_serial = fields.Boolean(compute="_lot_options")
     taken_note = fields.Text(compute="_compute_taken_note", string="Sê-ri đang ở Ticket khác")
 
@@ -1086,14 +1088,35 @@ class ReturnFlow(models.TransientModel):
         for w in self:
             lots = self.env["stock.lot"]
             for line in w.case_id.line_ids:
-                if w.step == "reserve":
+                # Đã giữ hàng rồi (khách tự gửi) thì chỉ còn đặt vận chuyển, không chọn lại sê-ri.
+                if w.step == "reserve" and w.case_id.state == "verified":
                     options = w.case_id._available_lots(line)
                     if len(options) > line.requested_qty:
                         lots |= options
             # Gán cả tập rỗng cũng đòi quyền đọc lô; người không có quyền kho vẫn phải lưu được các bước khác.
             (w if lots else w.sudo()).available_lots = lots
             w.choose_serial = bool(lots)
-            w.serial_required = w.step == "receive" and any(w.case_id.line_ids.mapped("reserved_serials"))
+            unknown = w._unknown_serial_lines() if w.case_id else w.env["refund.case.line"]
+            w.serial_required = w.step == "receive" and bool(
+                unknown or any(w.case_id.line_ids.mapped("reserved_serials")))
+            w.needs_serial = w.step == "serial" and bool(unknown)
+
+    def _unknown_serial_lines(self):
+        """Dòng có sê-ri mà chưa biết chiếc nào, vì khách không nhập lúc gửi (FR17)."""
+        return self.case_id.sudo()._pending_lines().filtered(
+            lambda x: not x.reserved_serials and (x.sale_line_id or x.pos_line_id).product_id.tracking == "serial")
+
+    def _assign_serials(self, case, codes: list[str]) -> None:
+        """Ghi sê-ri cho dòng chưa biết chiếc nào, chỉ nhận sê-ri của đúng đơn và chưa ai giữ.
+
+        Dòng không khớp đủ thì để trống, phần kiểm chênh lệch sẽ chặn hoặc chuyển Quản lý.
+        """
+        spare = set(codes) - set(self._expected_serials())
+        for line in self._unknown_serial_lines():
+            names = sorted(spare & set(case.sudo()._available_lots(line).mapped("name")))
+            if len(names) == line.requested_qty:
+                line.sudo().write({"reserved_serials": "\n".join(names)})
+                spare -= set(names)
 
     def _entered_serials(self) -> list[str]:
         # Máy quét xuống dòng sau mỗi mã; gõ tay thường cách nhau bằng dấu phẩy.
@@ -1116,7 +1139,7 @@ class ReturnFlow(models.TransientModel):
     @api.depends("case_id", "serials", "serial_escalate")
     def _serial_hint(self):
         for w in self:
-            need = len(w._expected_serials())
+            need = len(w._expected_serials()) + int(sum(w._unknown_serial_lines().mapped("requested_qty")))
             hint = need and (f"Mỗi mã một dòng hoặc cách nhau bằng dấu phẩy. "
                              f"Đã nhập {len(w._entered_serials())}/{need} mã.")
             if need and w.serial_escalate:
@@ -1177,11 +1200,16 @@ class ReturnFlow(models.TransientModel):
             raise UserError("Cần đối chiếu lại đơn gốc và thông tin xác minh.")
         if self.step == "resolve":
             return self._resolve(case)
+        if self.step == "reserve" and case.state == "waiting_return":
+            # Khách tự gửi trên trang: hàng đã giữ, chỉ còn chốt cách trả.
+            case.sudo()._start_return(self)
+            return {"type": "ir.actions.client", "tag": "reload"}
         if self.step == "receive":
             if self.quantity != sum(case._pending_lines().mapped("requested_qty")):
                 raise UserError("Cần nhận đủ số lượng từng sản phẩm.")
             if self.serial_escalate:
                 return self._report_serial(case)
+            self._assign_serials(case, self._entered_serials())
             missing, extra = self._serial_gap()
             if missing or extra:
                 raise UserError("Sê-ri thực nhận chưa khớp với Ticket. " + self._gap_text(missing, extra))
@@ -1300,8 +1328,11 @@ class ReturnFlow(models.TransientModel):
         """Cửa hàng tạm giữ hàng, chưa nhập kho, chờ Quản lý quyết định."""
         if case.added_picking_ids:
             raise UserError("Món bổ sung sai sê-ri thì không nhận. Trả lại khách rồi Tiếp nhận ghi Khách không trả đủ.")
+        self._assign_serials(case, self._entered_serials())
         missing, extra = self._serial_gap()
-        if not missing:
+        unknown = self._unknown_serial_lines()
+        unread = max(0, int(sum(unknown.mapped("requested_qty"))) - sum(extra.values()))
+        if not missing and not unknown:
             raise UserError("Không thiếu sê-ri nào đã giữ. Xóa mã không đọc được khỏi ô sê-ri, "
                             "hoặc bỏ chọn chuyển Quản lý nếu hàng khớp.")
         if set(extra) & set(self._expected_serials()):
@@ -1314,10 +1345,11 @@ class ReturnFlow(models.TransientModel):
         case.sudo().write({"serial_report_read": ", ".join(self._entered_serials()) or False,
                            "serial_report_note": note, "serial_report_photo": self.serial_photo})
         for line in case.line_ids:
-            if Counter((line.reserved_serials or "").splitlines()) & missing:
+            if Counter((line.reserved_serials or "").splitlines()) & missing or line.id in unknown.ids:
                 line.sudo().write({"serial_status": status})
         label = "Sê-ri khác" if extra else "Không đọc được sê-ri"
-        case._log_event("serial_report", reason=f"{label} · {self._gap_text(missing, extra)} {note}",
+        gap = " ".join(filter(None, [self._gap_text(missing, extra), unread and f"Chưa đọc được {unread} mã."]))
+        case._log_event("serial_report", reason=f"{label} · {gap} {note}",
                         rule_code="CS-3.4")
         return {"type": "ir.actions.client", "tag": "reload"}
 
@@ -1329,6 +1361,12 @@ class ReturnFlow(models.TransientModel):
         if self.serial_decision == "accept":
             if case.serial_mismatched:
                 raise UserError("Sê-ri trên hàng khác số đã giữ, không được nhận vào lô này.")
+            unknown = self._unknown_serial_lines()
+            if unknown:
+                codes = [c.strip() for c in re.split(r"[,\n]", self.decided_serials or "") if c.strip()]
+                self._assign_serials(case, codes)
+                if self._unknown_serial_lines() or set(codes) - set(self._expected_serials()):
+                    raise UserError("Nhập đúng sê-ri của đơn này cho chiếc đang giữ.")
             case._log_event("serial_decision", reason=f"{label} · {note}", rule_code="CS-3.4")
             self._receive_goods(case, f"Quản lý xác nhận đúng chiếc · {note}")
         else:
