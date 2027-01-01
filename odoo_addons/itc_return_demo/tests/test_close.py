@@ -19,7 +19,7 @@ class TestCloseTicket(TransactionCase):
         sales = "base.group_user,sales_team.group_sale_salesman_all_leads,"
         cls.intake = new_test_user(cls.env, "close_intake", sales + "refund_agent.group_refund_intake")
         cls.inspector = new_test_user(cls.env, "close_inspector", sales + "refund_agent.group_refund_inspection")
-        cls.approver = new_test_user(cls.env, "close_approver", "base.group_user,refund_agent.group_refund_approval")
+        cls.approver = new_test_user(cls.env, "close_approver", "base.group_user,refund_agent.group_refund_manager")
         cls.product = cls.env["product.product"].create({"name": "Chuột không sê-ri", "is_storable": True})
         cls.partner = cls.env["res.partner"].create({"name": "Khách thử", "email": "khach@localhost.test"})
         currency = cls.env.ref("base.VND")

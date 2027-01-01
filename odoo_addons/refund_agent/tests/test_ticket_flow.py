@@ -88,7 +88,7 @@ class TestTicketFlow(TransactionCase):
             ("inspection", "inspected"),
             ("intake", "waiting_confirm"),
             ("intake", "waiting_approval"),
-            ("approval", "approved"),
+            ("manager", "approved"),
             ("payout", "paid"),
             ("intake", "closed"),
         ):
@@ -105,7 +105,7 @@ class TestTicketFlow(TransactionCase):
         moves = self.case.event_ids.filtered(lambda e: e.event_type == "state_changed")
         self.assertEqual(len(moves), 9)
         approved = moves.filtered(lambda e: '"new": "approved"' in e.changes)
-        self.assertEqual(approved.actor_id, self.users["approval"])
+        self.assertEqual(approved.actor_id, self.users["manager"])
         self.assertEqual(approved.version, self.case.version)
 
     def test_version_goes_up_only_when_data_basis_changes(self) -> None:
@@ -145,10 +145,9 @@ class TestTicketFlow(TransactionCase):
         for role in ("intake", "payout"):
             with self.subTest(role=role), self.assertRaises(AccessError):
                 self._move(role, "approved")
-        self._move("approval", "approved")
-        for role in ("approval", "manager"):
-            with self.subTest(role=role), self.assertRaises(AccessError):
-                self._move(role, "paid")
+        self._move("manager", "approved")
+        with self.assertRaises(AccessError):
+            self._move("manager", "paid")
         with self.assertRaises(AccessError):
             self.case.with_user(self.reporter)._transition_state("approved", "paid")
 
@@ -178,7 +177,7 @@ class TestTicketFlow(TransactionCase):
             self._move("manager", "approved")
         self._move("intake", "waiting_confirm")
         self._move("intake", "waiting_approval")
-        self._move("approval", "approved")
+        self._move("manager", "approved")
         with self.assertRaisesRegex(UserError, "gỡ giữ"):
             self._move("payout", "paid")
         case.cancel_hold = "requested"
@@ -191,7 +190,7 @@ class TestTicketFlow(TransactionCase):
     def test_one_person_can_hold_two_roles(self) -> None:
         """Kiêm nhiệm được khi được cấp cả hai nhóm."""
         self._go_to("waiting_approval")
-        self.users["intake"].group_ids += self.env.ref(ROLE_GROUPS["approval"])
+        self.users["intake"].group_ids += self.env.ref(ROLE_GROUPS["manager"])
         self._move("intake", "approved")
         self.assertEqual(self.case.state, "approved")
 
@@ -232,10 +231,10 @@ class TestTicketFlow(TransactionCase):
         self._go_to("waiting_approval")
         line.requested_qty = 2
         with self.assertRaisesRegex(UserError, "đã thay đổi sau khi khách xác nhận"):
-            self._move("approval", "approved")
+            self._move("manager", "approved")
         self._move("intake", "waiting_confirm")
         self._move("intake", "waiting_approval")
-        self._move("approval", "approved")
+        self._move("manager", "approved")
         self.case.with_user(self.users["intake"]).refund_method = "cash"
         with self.assertRaisesRegex(UserError, "đã thay đổi sau khi khách xác nhận"):
             self._move("payout", "paid")
@@ -243,7 +242,7 @@ class TestTicketFlow(TransactionCase):
         with self.assertRaisesRegex(UserError, "chuyển thẳng"):
             self._move("payout", "paid")
         self._move("intake", "waiting_approval")
-        self._move("approval", "approved")
+        self._move("manager", "approved")
         self._move("payout", "paid")
         self.assertEqual(self.case.state, "paid")
 
@@ -267,7 +266,7 @@ class TestTicketFlow(TransactionCase):
         for state, role, target in (
             ("inspected", "intake", "waiting_confirm"),
             ("waiting_confirm", "intake", "waiting_approval"),
-            ("waiting_approval", "approval", "approved"),
+            ("waiting_approval", "manager", "approved"),
             ("approved", "payout", "paid"),
         ):
             with self.subTest(state=state):
@@ -353,7 +352,7 @@ class TestTicketFlow(TransactionCase):
         """D11c: kho đổi thành chưa phát hiện lỗi thì khách xác nhận, duyệt, chi đều dừng."""
         for state, role, new_state in (
             ("waiting_confirm", "intake", "waiting_approval"),
-            ("waiting_approval", "approval", "approved"),
+            ("waiting_approval", "manager", "approved"),
             ("approved", "payout", "paid"),
         ):
             with self.subTest(state=state):
@@ -419,7 +418,7 @@ class TestTicketFlow(TransactionCase):
         self._move("intake", "waiting_confirm")
         # Kho sửa lại thành không nhận món nào, để không vướng điều kiện trả hàng.
         self._inspect(received_qty=0, eligible_qty=0)
-        for role in ("intake", "approval"):
+        for role in ("intake",):
             with self.subTest(role=role), self.assertRaises(AccessError):
                 self._move(role, "cancelled", "Khách đổi ý")
         self.case.sudo().write({"cancel_hold": "requested", "cancel_version": self.case.version})
@@ -438,8 +437,8 @@ class TestTicketFlow(TransactionCase):
         self._move("intake", "waiting_confirm")
         self._move("intake", "waiting_approval")
         with self.assertRaisesRegex(UserError, "giữ hàng"):
-            self._move("approval", "closed", "Không đủ bằng chứng")
-        self._move("approval", "approved")
+            self._move("manager", "closed", "Không đủ bằng chứng")
+        self._move("manager", "approved")
         with self.assertRaises(AccessError):
             self._move("intake", "cancelled", "Khách đổi ý")
         with self.assertRaisesRegex(UserError, "giữ hàng"):

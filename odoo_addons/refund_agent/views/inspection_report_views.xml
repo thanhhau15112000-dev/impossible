@@ -121,5 +121,5 @@
               parent="menu_refund_history"
               action="action_inspection_report"
               sequence="10"
-              groups="group_refund_intake,group_refund_inspection,group_refund_approval,group_refund_payout,group_refund_admin,group_refund_report"/>
+              groups="group_refund_intake,group_refund_inspection,group_refund_manager,group_refund_payout,group_refund_admin,group_refund_report"/>
 </odoo>

@@ -386,7 +386,7 @@ class TestPolicy(TransactionCase):
         self.assertNotEqual(first.id, second.id)
         approver = new_test_user(
             self.env, login="assessment_approver",
-            groups="base.group_user,refund_agent.group_refund_approval",
+            groups="base.group_user,refund_agent.group_refund_manager",
         )
         with self.assertRaises(UserError):
             first._attach_to_case(case)
@@ -436,8 +436,6 @@ class TestPolicy(TransactionCase):
         with self.assertRaises(UserError):
             case._check_payout_assessment(second.id, 400000)
         self.assertEqual(replacement.sudo().evidence["settlement"]["total"], 600000)
-        with self.assertRaises(AccessError):
-            replacement.with_user(approver)._attach_to_case(case, approved=True)
         replacement.with_user(manager)._attach_to_case(case, approved=True)
 
         def facts(record):
@@ -462,8 +460,6 @@ class TestPolicy(TransactionCase):
         fresh.with_user(approver)._attach_to_case(case, approved=True)
         self.assertEqual(case.cancel_hold, "withdrawn_hold")
         args.update(expected_version=case.version, reason="Kiểm tra lại", confirmed_assessment_id=fresh.id)
-        with self.assertRaises(AccessError):
-            case.with_user(approver)._apply_cancel_decision("release", **args)
         case.with_user(manager)._apply_cancel_decision("release", **args)
         case.invalidate_recordset()
         self.assertEqual(case.cancel_hold, "none")

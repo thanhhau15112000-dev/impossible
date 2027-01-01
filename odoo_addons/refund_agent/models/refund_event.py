@@ -13,7 +13,6 @@ CHANGE_EVENT_TYPES = frozenset(
 ACTOR_ROLE_SELECTION = [
     ("intake", "Tiếp nhận"),
     ("inspection", "Kho"),
-    ("approval", "Người duyệt"),
     ("manager", "Quản lý"),
     ("payout", "Kế toán chi"),
     ("admin", "Quản trị"),
@@ -43,7 +42,7 @@ STATE_TARGET_ROLES = {
     "inspected": "inspection",
     "waiting_confirm": "intake",
     "waiting_approval": "intake",
-    "approved": "approval",
+    "approved": "manager",
     "paid": "payout",
     "closed": "intake",
     "reopened": "manager",
@@ -197,11 +196,9 @@ class RefundEvent(models.Model):
         """Suy luận vai trò nghiệp vụ phía server — không tin giá trị từ client."""
         actor = self.env["res.users"].sudo().browse(vals.get("actor_id") or self.env.uid)
         user_roles = [
-            role for role in ("intake", "inspection", "approval", "manager", "payout")
+            role for role in ("intake", "inspection", "manager", "payout")
             if actor.has_group(f"refund_agent.group_refund_{role}")
         ]
-        if "manager" in user_roles and "approval" in user_roles:
-            user_roles = [r for r in user_roles if r != "approval"]
         if len(user_roles) == 1:
             return user_roles[0]
         event_type = vals.get("event_type") or ""

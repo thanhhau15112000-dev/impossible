@@ -24,7 +24,7 @@ class TestRoleTasksAndReports(TransactionCase):
                 f"rt_{role}",
                 f"base.group_user,refund_agent.group_refund_{role}",
             )
-            for role in ("intake", "inspection", "approval", "manager", "payout", "admin", "report")
+            for role in ("intake", "inspection", "manager", "payout", "admin", "report")
         }
         cls.users["intake"].write({"group_ids": [(4, cls.env.ref("sales_team.group_sale_salesman_all_leads").id)]})
         cls.users["inspection"].write({"group_ids": [(4, cls.env.ref("stock.group_stock_user").id)]})
@@ -79,7 +79,6 @@ class TestRoleTasksAndReports(TransactionCase):
         cases = (
             ("intake", "Việc tiếp nhận", "search_default_task_todo_intake"),
             ("inspection", "Hàng chờ nhận & kiểm", "search_default_task_todo_inspection"),
-            ("approval", "Chờ phê duyệt", "search_default_task_todo_approval"),
             ("manager", "Cần quyết định & Ngoại lệ", "search_default_task_todo_manager"),
             ("payout", "Chờ hoàn tiền", "search_default_task_todo_payout"),
         )
@@ -105,7 +104,7 @@ class TestRoleTasksAndReports(TransactionCase):
 
         # Chuyển góc nhìn lọc theo vai trò (view-as filter): không đổi quyền thật, chặn vai không hợp lệ.
         admin_views = self.env["refund.case"].with_user(self.users["admin"]).get_available_role_views()
-        self.assertEqual([v["key"] for v in admin_views], ["intake", "inspection", "approval", "manager", "payout"])
+        self.assertEqual([v["key"] for v in admin_views], ["intake", "inspection", "manager", "payout"])
         insp_view = self.env["refund.case"].with_user(self.users["admin"]).action_open_role_home("inspection")
         self.assertEqual(insp_view["name"], "Hàng chờ nhận & kiểm")
         self.assertEqual(insp_view["context"].get("rf_view_role"), "inspection")
@@ -115,9 +114,9 @@ class TestRoleTasksAndReports(TransactionCase):
             self.env["refund.case"].with_user(self.users["inspection"]).action_open_role_home("payout")
 
         # Xác nhận chạy trực tiếp ir.actions.server (action_refund_home) không lỗi AccessError
-        # với cả các role không có quyền write trên refund.case (inspection, approval, manager, payout, report).
+        # với cả các role không có quyền write trên refund.case (inspection, manager, payout, report).
         home_action = self.env.ref("refund_agent.action_refund_home")
-        for role in ("intake", "inspection", "approval", "manager", "payout", "admin", "report"):
+        for role in ("intake", "inspection", "manager", "payout", "admin", "report"):
             with self.subTest(server_action_role=role):
                 res = home_action.with_user(self.users[role]).run()
                 self.assertIsInstance(res, dict)
@@ -154,8 +153,26 @@ class TestRoleTasksAndReports(TransactionCase):
         case.sudo().write({"shipping_status": "delivered"})
         self.assertEqual((case.turn_role, case.task_exception), ("inspection", "none"))
 
-        # Cancel hold escalates to manager
+        # Cancel hold when warehouse still needs to receive/inspect -> stays visible to Kho
+        # and flagged as cancel_hold exception so Manager also sees it (K05).
         case.sudo().write({"cancel_hold": "requested"})
+        self.assertEqual((case.turn_role, case.task_exception), ("inspection", "cancel_hold"))
+
+        # Cancel hold during GHN shipping (before arrival) or after inspection -> Manager.
+        case.sudo().write({"shipping_status": "ready"})
+        self.assertEqual((case.turn_role, case.task_exception), ("manager", "cancel_hold"))
+
+        case.sudo().write({"shipping_status": "delivered"})
+        case.sudo()._transition_state("waiting_return", "received")
+        self.assertEqual((case.turn_role, case.task_exception), ("inspection", "cancel_hold"))
+
+        case.line_id.sudo().write({
+            "received_qty": 1,
+            "condition_code": "loi_nsx",
+            "inspected_at": fields.Datetime.now(),
+            "inspection_state": "inspected",
+        })
+        case.sudo()._transition_state("received", "inspected")
         self.assertEqual((case.turn_role, case.task_exception), ("manager", "cancel_hold"))
 
     def test_immutable_inspection_report_snapshots_and_rounds(self) -> None:

@@ -9,7 +9,6 @@ from odoo.exceptions import AccessError
 TURN_ROLE_SELECTION = [
     ("intake", "Tiếp nhận"),
     ("inspection", "Kho"),
-    ("approval", "Người duyệt"),
     ("manager", "Quản lý"),
     ("payout", "Kế toán chi"),
     ("customer", "Khách hàng"),
@@ -19,7 +18,6 @@ TURN_ROLE_SELECTION = [
 ROLE_VIEW_LABELS = (
     ("intake", "Tiếp nhận"),
     ("inspection", "Kho"),
-    ("approval", "Người duyệt"),
     ("manager", "Quản lý"),
     ("payout", "Kế toán chi"),
 )
@@ -27,7 +25,6 @@ ROLE_VIEW_LABELS = (
 ROLE_VIEW_TITLES = {
     "intake": "Việc tiếp nhận",
     "inspection": "Hàng chờ nhận & kiểm",
-    "approval": "Chờ phê duyệt",
     "manager": "Cần quyết định & Ngoại lệ",
     "payout": "Chờ hoàn tiền",
 }
@@ -107,16 +104,23 @@ class RefundRoleTasks(models.Model):
                 exc = "mismatch"
             case.task_exception = exc
 
-            if case.cancel_hold in ("requested", "withdrawn_hold") or case.state == "reopened":
+            if case.state == "reopened":
                 case.turn_role = "manager"
                 continue
             step = case._next_step() if case.line_ids else False
+            if case.cancel_hold in ("requested", "withdrawn_hold"):
+                # K05: còn bước nhận hoặc kiểm hàng thì giữ cho Kho để nhận/kiểm trả lại khách;
+                # Quản lý vẫn thấy Ticket qua task_exception == 'cancel_hold'.
+                if step in ("receive", "inspect"):
+                    case.turn_role = STEP_ROLES[step]
+                else:
+                    case.turn_role = "manager"
+                continue
             if step:
                 case.turn_role = STEP_ROLES.get(step, "none")
                 continue
             if case.state == "waiting_approval":
-                settlement = (case.current_assessment_id.sudo().evidence or {}).get("settlement", {})
-                case.turn_role = "manager" if settlement.get("approver") == "manager" else "approval"
+                case.turn_role = "manager"
                 continue
             if case.state in ("inspected", "paid"):
                 case.turn_role = "intake"
@@ -142,12 +146,9 @@ class RefundRoleTasks(models.Model):
         """Mở màn hình mặc định phù hợp với nhóm quyền hoặc góc nhìn lọc theo vai trò."""
         user = self.env.user
         roles = [
-            role for role in ("intake", "inspection", "approval", "manager", "payout")
+            role for role in ("intake", "inspection", "manager", "payout")
             if user.has_group(f"refund_agent.group_refund_{role}")
         ]
-        # group_refund_manager kế thừa group_refund_approval nên bỏ trùng để mở đúng màn hình Quản lý.
-        if "manager" in roles and "approval" in roles:
-            roles = [role for role in roles if role != "approval"]
         is_admin = user.has_group("refund_agent.group_refund_admin")
         is_report = user.has_group("refund_agent.group_refund_report")
 
@@ -185,7 +186,7 @@ class RefundRoleTasks(models.Model):
             elif selected_role == "manager":
                 domain = [
                     "|",
-                    ("turn_role", "in", ("manager", "approval")),
+                    ("turn_role", "=", "manager"),
                     ("task_exception", "!=", "none"),
                     ("state", "not in", ("closed", "cancelled")),
                 ]
@@ -217,8 +218,6 @@ class RefundRoleTasks(models.Model):
             ctx["search_default_group_turn_role"] = 1
             ctx["rf_view_role"] = "all"
             allowed_roles = set(roles)
-            if "manager" in allowed_roles:
-                allowed_roles.add("approval")
             domain = [("turn_role", "in", sorted(allowed_roles))]
             if "payout" in allowed_roles:
                 domain = [
