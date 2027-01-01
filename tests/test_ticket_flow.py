@@ -69,12 +69,13 @@ def test_cancel_after_approval_is_for_manager_only() -> None:
 
 
 def test_cancel_reject_and_reopen_need_reason() -> None:
-    """Hủy, từ chối duyệt, mở lại và quay về kiểm hoặc tính lại phải có lý do, chỉ gõ dấu cách thì không tính."""
+    """Hủy, từ chối duyệt, mở lại và quay về kiểm, nhận hàng hoặc tính lại phải có lý do, chỉ gõ dấu cách thì không tính."""
     needing = {pair for pair, step in STEPS.items() if step.needs_reason}
 
     assert needing == {pair for pair in STEPS if pair[1] in ("cancelled", "reopened")} | {
         ("waiting_approval", "closed"), ("inspected", "received"), ("waiting_confirm", "inspected"),
         ("waiting_approval", "inspected"), ("approved", "inspected"),
+        ("inspected", "waiting_return"), ("waiting_return", "inspected"),
     }
     for current, new in needing:
         with pytest.raises(ValidationError, match="lý do"):

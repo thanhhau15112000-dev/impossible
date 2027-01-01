@@ -314,6 +314,45 @@ class TestPortalCustomer(HttpCase):
         self.assertEqual(case.state, "cancelled")
         self.assertIn("Hàng đã được bàn giao lại cho bạn", self.url_open("/my/returns").text)
 
+    def test_cancel_with_booked_shipment(self):
+        """GHN đã đặt đơn thì chưa hủy ngay; hủy vận đơn xong Quản lý mới quyết định được."""
+        for key, value in {"mode": "mock", "to_name": "Kho", "to_phone": "0900000000", "to_address": "1 Kho",
+                           "to_ward_name": "Bến Thành", "to_district_name": "Quận 1",
+                           "to_province_name": "Hồ Chí Minh",
+                           "payment_type_id": "1"}.items():
+            self.env["ir.config_parameter"].sudo().set_param(f"refund.ghn.{self.env.company.id}.{key}", value)
+        case, _page = self._send(return_method="ghn", pickup_name="An", pickup_phone="0901234567",
+                                 pickup_address="1 Lê Lợi", pickup_ward="Bến Thành", pickup_province="Hồ Chí Minh")
+        self._step(case, self.staff, confirm_pickup=True, grams=500, length=20, width=20, height=20)
+        self.assertEqual((case.state, case.shipping_status), ("waiting_return", "ready"), case.tracking_code)
+        self._cancel(case)
+        self.assertEqual((case.state, case.cancel_hold), ("waiting_return", "requested"))
+        self.assertFalse(case.with_user(self.manager).can_decide_cancel)
+        case.with_user(self.staff).action_shipping_cancel()
+        self.env.invalidate_all()
+        self.assertEqual(case.state, "verified")
+        self.assertTrue(case.with_user(self.manager).can_decide_cancel)
+        self._decide(case, decision="accept")
+        self.assertEqual(case.state, "cancelled")
+
+    def test_empty_reasons_change_nothing(self):
+        case, _page = self._send()
+        self._received(case)
+        self._cancel(case, reason="   ")
+        self.assertEqual((case.state, case.cancel_hold), ("received", "none"))
+        self._cancel(case, reason="x" * 501)
+        self.assertEqual(case.cancel_hold, "none")
+        self._cancel(case)
+        self._step(case, self.inspector)
+        with self.assertRaisesRegex(UserError, "lý do không đồng ý"), self.env.cr.savepoint():
+            self._decide(case, decision="refuse")
+        with self.assertRaisesRegex(UserError, "Chọn cách bàn giao"), self.env.cr.savepoint():
+            self._decide(case, decision="accept")
+        with self.assertRaisesRegex(UserError, "Chọn cách bàn giao"), self.env.cr.savepoint():
+            self._decide(case, decision="accept", return_channel="carrier")
+        self.env.invalidate_all()
+        self.assertEqual((case.state, case.cancel_hold), ("inspected", "requested"))
+
     def _order_again(self):
         """Đơn đã có Ticket kết thúc và hàng đã về tay khách: gửi lại được và đi tới lúc chi."""
         case, page = self._send(request_key="e" * 32)

@@ -24,6 +24,7 @@
         "views/ai_settings_views.xml",
         "views/mcp_views.xml",
         "views/mcp_oauth_templates.xml",
+        "views/add_items.xml",
     ],
     "assets": {
         "web.assets_backend": ["refund_agent/static/src/**/*"],

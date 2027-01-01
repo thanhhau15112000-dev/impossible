@@ -16,7 +16,7 @@ _STATE_TRANSITION = object()
 _CASE_CORRECTION = object()
 
 DECISION_FIELDS = frozenset(
-    {"return_picking_id", "credit_id", "payment_id", "pos_refund_id", "return_method",
+    {"return_picking_id", "added_picking_ids", "credit_id", "payment_id", "pos_refund_id", "return_method",
      "shipping_mode", "shipping_client", "tracking_code", "shipping_status",
      "current_assessment_id", "approved_assessment_id", "cancel_hold", "cancel_version",
      "previously_approved", "refund_approver_id",

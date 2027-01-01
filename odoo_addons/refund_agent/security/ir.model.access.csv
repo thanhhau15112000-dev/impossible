@@ -63,3 +63,5 @@ access_mcp_oauth_code_system,refund.mcp.oauth.code system,model_refund_mcp_oauth
 access_pos_order_payout,pos.order payout,point_of_sale.model_pos_order,group_refund_payout,1,0,0,0
 access_pos_order_line_payout,pos.order.line payout,point_of_sale.model_pos_order_line,group_refund_payout,1,0,0,0
 access_pos_payment_payout,pos.payment payout,point_of_sale.model_pos_payment,group_refund_payout,1,0,0,0
+access_add_items_intake,refund.add.items intake,model_refund_add_items,group_refund_intake,1,1,1,0
+access_add_items_line_intake,refund.add.items.line intake,model_refund_add_items_line,group_refund_intake,1,1,1,0

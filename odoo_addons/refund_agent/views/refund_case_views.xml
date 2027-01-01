@@ -255,6 +255,10 @@
                             <button name="action_flow" type="object" context="{'serial_decision': 'accept'}" string="Đúng chiếc đã giữ" class="btn-primary" invisible="serial_mismatched"/>
                             <button name="action_flow" type="object" context="{'serial_decision': 'reject'}" string="Không chấp nhận, trả lại khách" class="btn-outline-danger"/>
                         </div>
+                        <field name="can_add_missing" invisible="1"/>
+                        <field name="can_end_incomplete" invisible="1"/>
+                        <button name="action_add_missing" type="object" string="Thêm món còn thiếu" class="btn-primary" invisible="not can_add_missing" groups="refund_agent.group_refund_intake"/>
+                        <button name="action_end_incomplete" type="object" string="Khách không trả đủ" class="btn-outline-danger" invisible="not can_end_incomplete" groups="refund_agent.group_refund_intake"/>
                         <field name="can_cancel" invisible="1"/>
                         <field name="can_change_return_method" widget="refund_change_method" nolabel="1" class="oe_inline" invisible="not can_change_return_method"/>
                         <button name="action_cancel_request" type="object" string="Hủy yêu cầu" class="btn-link text-danger ms-auto" invisible="not can_cancel" groups="refund_agent.group_refund_intake"/>
@@ -292,6 +296,7 @@
                                     string="Xem biên bản kiểm hàng"/>
                         </div>
                         <field name="return_picking_id" invisible="not return_picking_id"/>
+                        <field name="added_picking_ids" widget="many2many_tags" options="{'no_open': True}" invisible="not added_picking_ids" groups="stock.group_stock_user"/>
                         <field name="credit_id" invisible="not credit_id"/>
                         <field name="payment_id" invisible="not payment_id"/>
                         <field name="pos_refund_id" invisible="not pos_refund_id"/>

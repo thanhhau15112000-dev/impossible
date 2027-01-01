@@ -142,6 +142,8 @@ class CustomerRequest(models.Model):
         if self._goods_with_customer():
             self._transition_state(self.state, "cancelled", reason=f"Khách hủy · {reason}", rule_code="D31")
             return
+        # Đang chờ món bổ sung thì bỏ món đó, để Quản lý quyết định được ngay với hàng đang giữ.
+        self.sudo()._drop_waiting_lines(f"Khách xin hủy · {reason}")
         self._apply_cancel_decision("request", reason=reason, read_state=type(self)._settlement_facts,
                                     expected_version=self.version, owner_verified=True)
 

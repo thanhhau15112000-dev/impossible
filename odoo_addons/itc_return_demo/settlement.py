@@ -235,7 +235,7 @@ class Settlement(models.Model):
                     chosen |= options[:line.requested_qty]
             return {**self._pickup_defaults(), "default_selected_lots": chosen.ids}
         if step == "receive":
-            serials = [code for line in self.line_ids for code in (line.reserved_serials or "").splitlines()]
+            serials = [code for line in self._pending_lines() for code in (line.reserved_serials or "").splitlines()]
             if not serials:
                 return {}
             # Ảnh và ghi chú chỉ dùng khi chọn chuyển Quản lý.
@@ -340,7 +340,7 @@ class Settlement(models.Model):
         remaining = entries
         for x, value in self._allocations(amount):
             chosen = entries.filtered(lambda l: l.sale_line_ids == x.sale_line_id)
-            move = self.return_picking_id.move_ids.filtered(lambda m: m.origin_returned_move_id == self._outgoing(x))
+            move = self._receipt_move(x)
             if len(chosen) != 1 or len(move) != 1:
                 raise UserError("Chưa xác định được dòng hóa đơn gốc.")
             remaining -= chosen
@@ -375,7 +375,7 @@ class Settlement(models.Model):
         refund._compute_prices()
         if refund.amount_total != -amount:
             raise UserError("Số tiền POS không khớp.")
-        self.return_picking_id.write({"pos_order_id": refund.id, "pos_session_id": session.id})
+        self._receipts().write({"pos_order_id": refund.id, "pos_session_id": session.id})
         method = session.config_id.payment_method_ids.filtered(lambda m: m.type == "bank" and not m.use_payment_terminal)[:1]
         if not method:
             raise UserError("Thiếu phương thức chuyển khoản nội bộ.")
@@ -383,7 +383,7 @@ class Settlement(models.Model):
                             "payment_date": fields.Datetime.now()})
         refund.action_pos_order_paid()
         refund._create_order_picking()
-        if refund.picking_ids != self.return_picking_id or refund.state not in ("paid", "done"):
+        if refund.picking_ids != self._receipts() or refund.state not in ("paid", "done"):
             raise UserError("Cần kiểm tra lại phiếu hoàn POS.")
         self.pos_refund_id = refund
 
@@ -538,31 +538,33 @@ class Settlement(models.Model):
             return
         if not self.return_channel or (self.return_channel == "carrier" and not (self.outbound_tracking or "").strip()):
             raise UserError("Chọn cách bàn giao và nhập mã vận đơn nếu gửi hàng.")
-        receipt = self.return_picking_id
-        moves = receipt.move_ids.filtered(lambda m: m.origin_returned_move_id in
-                                          [self._outgoing(x) for x in rejected])
-        if len(moves) != len(rejected) or moves.returned_move_ids.filtered(lambda m: m.state != "cancel"):
+        returned = self._receipts().move_ids.filtered(lambda m: m.origin_returned_move_id in
+                                                      [self._outgoing(x) for x in rejected])
+        if len(returned) != len(rejected) or returned.returned_move_ids.filtered(lambda m: m.state != "cancel"):
             raise UserError("Cần đối chiếu hàng bàn giao lại cho khách.")
-        wizard = self.env["stock.return.picking"].with_context(
-            active_model="stock.picking", active_id=receipt.id, active_ids=receipt.ids,
-        ).create({})
-        for entry in wizard.product_return_moves:
-            entry.quantity = entry.move_id.quantity if entry.move_id in moves else 0
-        delivery = wizard._create_return()
-        if delivery.move_ids.origin_returned_move_id != moves or delivery.location_dest_id.usage != "customer":
-            raise UserError("Phiếu bàn giao hàng từ chối chưa khớp.")
-        for move in delivery.move_ids:
-            original = move.origin_returned_move_id
-            move.quantity = original.quantity
-            if move.move_line_ids.lot_id != original.move_line_ids.lot_id:
-                raise UserError("Cần đối chiếu sê-ri khi bàn giao hàng từ chối.")
-            move.picked = True
-        delivery.with_context(skip_sms=True, skip_backorder=True).button_validate()
-        if delivery.state != "done":
-            raise UserError("Chưa hoàn tất bàn giao lại hàng.")
         ref = self.outbound_tracking if self.return_channel == "carrier" else "Tại quầy"
-        delivery.origin = f"{self.name} · {ref}"
-        self._log_event("return_handoff", reason=f"{delivery.name} · {ref}", rule_code="D33")
+        # Món bổ sung nằm ở phiếu nhập riêng nên mỗi phiếu nhập có một phiếu xuất trả.
+        for receipt in returned.picking_id:
+            moves = returned.filtered(lambda m: m.picking_id == receipt)
+            wizard = self.env["stock.return.picking"].with_context(
+                active_model="stock.picking", active_id=receipt.id, active_ids=receipt.ids,
+            ).create({})
+            for entry in wizard.product_return_moves:
+                entry.quantity = entry.move_id.quantity if entry.move_id in moves else 0
+            delivery = wizard._create_return()
+            if delivery.move_ids.origin_returned_move_id != moves or delivery.location_dest_id.usage != "customer":
+                raise UserError("Phiếu bàn giao hàng từ chối chưa khớp.")
+            for move in delivery.move_ids:
+                original = move.origin_returned_move_id
+                move.quantity = original.quantity
+                if move.move_line_ids.lot_id != original.move_line_ids.lot_id:
+                    raise UserError("Cần đối chiếu sê-ri khi bàn giao hàng từ chối.")
+                move.picked = True
+            delivery.with_context(skip_sms=True, skip_backorder=True).button_validate()
+            if delivery.state != "done":
+                raise UserError("Chưa hoàn tất bàn giao lại hàng.")
+            delivery.origin = f"{self.name} · {ref}"
+            self._log_event("return_handoff", reason=f"{delivery.name} · {ref}", rule_code="D33")
 
     def action_demo_close(self):
         unpaid = self.state == "inspected"
@@ -609,7 +611,7 @@ class Settlement(models.Model):
                     dest = locations.create({"location_id": warehouse.view_location_id.id,
                                              "usage": "internal", "company_id": self.company_id.id,
                                              "name": label})
-            origin = receipt.move_ids.filtered(lambda m: m.origin_returned_move_id == self._outgoing(line))
+            origin = self._receipt_move(line)
             origin.ensure_one()
             for item in origin.move_line_ids:
                 available = self.env["stock.quant"]._get_available_quantity(

@@ -41,6 +41,9 @@ STEPS: dict[tuple[str, str], Step] = {
     ("waiting_return", "verified"): _step("intake", bump=True),
     ("waiting_return", "cancelled"): _step("intake", reason=True),
     ("received", "inspected"): _step("inspection", bump=True),
+    # Thêm món còn thiếu của nhóm ưu đãi; khách không mang tới thì quay lại (D21a).
+    ("inspected", "waiting_return"): _step("intake", reason=True, bump=True),
+    ("waiting_return", "inspected"): _step("intake", reason=True, bump=True),
     # Kết quả kiểm chưa rõ, trả về kho kiểm lại.
     ("inspected", "received"): _step("intake", "inspection", reason=True, bump=True),
     ("inspected", "waiting_confirm"): _step("intake"),

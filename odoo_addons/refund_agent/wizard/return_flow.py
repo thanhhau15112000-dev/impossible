@@ -628,7 +628,7 @@ class ReturnCase(models.Model):
         if self.state == "waiting_return":
             if self._serial_pending():
                 return "serial"
-            if self.line_id.received_qty:
+            if self.line_ids and all(self.line_ids.mapped("received_qty")):
                 return "inspect"
             if self.return_method == "ghn" and self.shipping_status != "delivered":
                 return "shipping"
@@ -649,8 +649,13 @@ class ReturnCase(models.Model):
                             " Chỉ tính lại khi có thông tin mới.")
                 if any(f.get("calculation", {}).get("blocked_reason") == "full_group"
                        for f in self._assessment_facts().values()):
-                    return "Đối chiếu các món còn thiếu. Chưa được hoàn riêng."
-        if step in ("shipping", "receive") and self.return_picking_id.sudo().state == "done":
+                    if set(self._missing_ids()) - set(self._source_lines().ids):
+                        return ("Chưa được hoàn riêng. Khách mang thêm món thì bấm Thêm món còn thiếu, "
+                                "không trả đủ thì bấm Khách không trả đủ.")
+                    # Thiếu số lượng của món đã có trong Ticket thì chưa thêm được.
+                    return ("Chưa được hoàn riêng. Chưa thêm được số lượng vào món đã có, "
+                            "bấm Khách không trả đủ rồi lập Ticket mới đủ số lượng.")
+        if step in ("shipping", "receive") and self.sudo()._pending_receipt().state == "done":
             prefix = "Cập nhật vận đơn đến khi giao xong, rồi bấm" if step == "shipping" else "Bấm"
             return f"{prefix} Xác nhận nhận hàng để đối chiếu sê-ri. Phiếu kho đã Done nhưng Ticket chưa ghi nhận."
         if step:
@@ -794,7 +799,8 @@ class ReturnCase(models.Model):
             # Không có gì để nhập: tính ngay, action_apply vẫn kiểm quyền và khóa hồ sơ.
             return self.env["refund.flow"].create(
                 {"case_id": self.id, "step": step, "revision": self.version}).action_apply()
-        defaults = {"default_quantity": self.requested_qty} if step == "receive" else {}
+        defaults = ({"default_quantity": sum(self._pending_lines().mapped("requested_qty"))}
+                    if step == "receive" else {})
         if step == "serial":
             defaults = {"default_serial_decision": self.env.context.get("serial_decision")}
         if step == "resolve":
@@ -855,11 +861,15 @@ class ReturnFlow(models.TransientModel):
             lines = w.case_id.line_ids
             line = lines.filtered(lambda x: not x.inspected_at)[:1] if w.step == "inspect" else lines[:1]
             w.inspection_line = line
+            w.requested = sum((w.case_id._pending_lines() if w.step == "receive" else lines).mapped("requested_qty"))
+            pending = w.case_id._pending_lines() if w.step == "receive" else lines
             w.product = (f"{line.return_product} × {line.requested_qty}" if w.step == "inspect" and line
+                         # Nhận món bổ sung thì chỉ ghi món đang chờ, không kể món đã nhận.
+                         else ", ".join(pending.mapped("return_product")) if len(pending) < len(lines)
                          else w.case_id.flow_product)
 
     order_code = fields.Char(related="case_id.flow_order")
-    requested = fields.Integer(related="case_id.requested_qty")
+    requested = fields.Integer(compute="_show_products")
     reason = fields.Selection(related="inspection_line.reason_code")
     serials = fields.Text(string="Sê-ri trả hàng",
         help='Số sê-ri in trên sản phẩm, dùng để đối chiếu đúng chiếc đã bán.')
@@ -1090,7 +1100,7 @@ class ReturnFlow(models.TransientModel):
         return [code.strip() for code in re.split(r"[,\n]", self.serials or "") if code.strip()]
 
     def _expected_serials(self) -> list[str]:
-        return [code for line in self.case_id.line_ids for code in (line.reserved_serials or "").splitlines()]
+        return [code for line in self.case_id._pending_lines() for code in (line.reserved_serials or "").splitlines()]
 
     def _serial_gap(self) -> tuple[Counter, Counter]:
         """Sê-ri còn thiếu và sê-ri lạ so với số đã giữ."""
@@ -1163,7 +1173,7 @@ class ReturnFlow(models.TransientModel):
         if self.step == "resolve":
             return self._resolve(case)
         if self.step == "receive":
-            if self.quantity != case.requested_qty:
+            if self.quantity != sum(case._pending_lines().mapped("requested_qty")):
                 raise UserError("Cần nhận đủ số lượng từng sản phẩm.")
             if self.serial_escalate:
                 return self._report_serial(case)
@@ -1270,8 +1280,9 @@ class ReturnFlow(models.TransientModel):
     def _receive_goods(self, case, reason: str | None) -> None:
         """Nhập đúng lô đã giữ rồi ghi nhận hàng. Người gọi đã kiểm quyền và khóa Ticket."""
         case = case.sudo()
+        lines = case._pending_lines()
         case._validate_receipt()
-        for x in case.line_ids:
+        for x in lines:
             values = {"received_qty": x.requested_qty}
             if x.sale_line_id:
                 values["return_move_id"] = case._receipt_move(x).id
@@ -1282,6 +1293,8 @@ class ReturnFlow(models.TransientModel):
 
     def _report_serial(self, case) -> dict:
         """Cửa hàng tạm giữ hàng, chưa nhập kho, chờ Quản lý quyết định."""
+        if case.added_picking_ids:
+            raise UserError("Món bổ sung sai sê-ri thì không nhận. Trả lại khách rồi Tiếp nhận ghi Khách không trả đủ.")
         missing, extra = self._serial_gap()
         if not missing:
             raise UserError("Không thiếu sê-ri nào đã giữ. Xóa mã không đọc được khỏi ô sê-ri, "

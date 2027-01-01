@@ -298,8 +298,12 @@ class TestTicketFlow(TransactionCase):
     def test_receiving_is_not_inspecting(self) -> None:
         """D17, D18: kho mới nhận hàng thì chưa kiểm xong, chưa tính tiền được."""
         self._go_to("waiting_return")
-        with self.assertRaisesRegex(UserError, "chuyển thẳng"):
+        # Bước quay về Đã kiểm hàng chỉ dành cho Tiếp nhận bỏ món bổ sung (D21a), Kho không đi tắt được,
+        # và dòng chưa kiểm thì Tiếp nhận cũng không.
+        with self.assertRaisesRegex(UserError, "không có quyền"):
             self._move("inspection", "inspected")
+        with self.assertRaisesRegex(UserError, "kết quả và tình trạng"):
+            self._move("intake", "inspected", reason="Bỏ qua kiểm")
         self._move("inspection", "received")
         self.case.line_id.with_user(self.users["inspection"]).received_qty = 1
         with self.assertRaisesRegex(UserError, "kết quả và tình trạng"):
