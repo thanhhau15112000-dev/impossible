@@ -267,7 +267,7 @@ class RefundCase(models.Model):
         store=True,
     )
     # Thông tin đơn gốc để xem, lọc và gom nhóm (T01). Đọc bằng quyền nội bộ vì nhóm
-    # Phê duyệt, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
+    # Quản lý, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
     order_name = fields.Char(
         string="Mã đơn", compute="_compute_order_info", store=True, index=True
     )
@@ -724,7 +724,7 @@ class RefundCase(models.Model):
         if new_state in ("cancelled", "verified") and expected_state == "waiting_return":
             self._cancel_return_picking()
 
-        # Nhóm Kiểm định, Phê duyệt, Xác nhận chi chỉ có quyền đọc Ticket, nên ghi bằng
+        # Nhóm Kiểm định, Quản lý, Xác nhận chi chỉ có quyền đọc Ticket, nên ghi bằng
         # quyền nội bộ sau khi đã kiểm đủ. Lịch sử vẫn ghi đúng người thao tác.
         self.sudo().with_context(refund_allow_state_write=_STATE_TRANSITION).write({"state": new_state})
         self.invalidate_recordset(["state"])

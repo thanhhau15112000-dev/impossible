@@ -133,7 +133,7 @@ class ReturnLine(models.Model):
     def _product_name(self):
         for line in self:
             line.conclusion = FINDINGS.get(line.condition_code, "Chưa kiểm")
-            # Nhóm Phê duyệt, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
+            # Nhóm Quản lý, Xác nhận chi, Báo cáo không có quyền mở đơn bán.
             source = line.sudo().sale_line_id or line.sudo().pos_line_id
             line.return_product = source.product_id.display_name
 
