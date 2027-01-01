@@ -793,6 +793,12 @@ class TicketProducts extends X2ManyField {
                 <p t-if="['receipt','inspect','live'].includes(props.stage) &amp;&amp; d.reserved_serials"><span>Số sê-ri khách đăng ký trả<sup class="text-info px-1" data-tooltip="Kho đối chiếu số này với số in trên hàng nhận lại" data-tooltip-touch-tap-to-show="true">?</sup></span><t t-esc="d.reserved_serials"/></p>
                 <p t-if="['intake','live'].includes(props.stage) &amp;&amp; d.customer_note"><span>Khách mô tả</span><t t-esc="d.customer_note"/></p>
                 <p t-if="['inspect','live'].includes(props.stage) &amp;&amp; d.inspection_note"><span>Ghi chú của kho</span><t t-esc="d.inspection_note"/></p>
+                <p t-if="props.stage === 'live' &amp;&amp; d.assessed_policy">
+                    <span>Chính sách đã áp dụng</span>
+                    <a t-att-href="d.assessed_policy.url" target="_blank" rel="noopener" class="text-decoration-underline">
+                        <t t-esc="d.assessed_policy.label"/> <i class="fa fa-external-link" title="Mở chính sách trong tab mới"/>
+                    </a>
+                </p>
                 <a t-if="props.stage === 'live' &amp;&amp; d.inspection_photo" target="_blank" rel="noopener"
                    t-att-href="'/web/image/refund.case.line/' + row.resId + '/inspection_photo'">Xem ảnh kiểm hàng</a>
             </article>
