@@ -2,6 +2,7 @@ import json
 from unittest.mock import patch
 
 from odoo import Command, fields
+from odoo.exceptions import UserError
 from odoo.tests import HttpCase, tagged
 from odoo.tools import mute_logger
 
@@ -59,6 +60,7 @@ class TestCustomerAssistant(HttpCase):
         return user, order
 
     def test_policy_page_is_public_and_follows_the_record(self):
+        self.assertIn("đang cập nhật chính sách", self.url_open("/chinh-sach-doi-tra").text)
         if self.policy.state != "approved":
             self.policy.action_approve()
         html = self.url_open("/chinh-sach-doi-tra").text
@@ -67,8 +69,9 @@ class TestCustomerAssistant(HttpCase):
         # Điều khoản không có trong chính sách thì không được nói.
         self.assertNotIn("quà tặng kèm", html)
         self.assertNotIn("Đơn hàng của bạn còn", html)
-        self.policy.action_stop()
-        self.assertIn("đang cập nhật chính sách", self.url_open("/chinh-sach-doi-tra").text)
+        with self.assertRaises(UserError):
+            self.policy.action_stop()
+        self.assertIn("trong 9 ngày", self.url_open("/chinh-sach-doi-tra").text)
 
     def test_assistant_shows_only_own_orders(self):
         self.policy.action_approve()

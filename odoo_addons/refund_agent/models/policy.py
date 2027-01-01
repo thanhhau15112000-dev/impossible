@@ -407,7 +407,38 @@ class RefundPolicy(models.Model):
         self.check_access("write")
         if self.state != "approved":
             raise UserError("Chỉ ngừng bản đang được duyệt.")
-        return super().write({"state": "stopped", "stopped_at": fields.Datetime.now()})
+        now = fields.Datetime.now()
+        if not self.effective_to or self.effective_to > now:
+            raise UserError(
+                "Không thể ngừng vì chưa có chính sách thay thế liên tục cho cùng phạm vi. "
+                "Hãy tạo phiên bản kế tiếp rồi chọn Duyệt và thay thế ngay, "
+                "hoặc để bản hiện tại chạy đến hết hạn nếu đã có bản kế tiếp được duyệt."
+            )
+        return super().write({"state": "stopped", "stopped_at": now})
+
+    def action_replace_now(self):
+        """Cut over a live policy and its successor in one transaction."""
+        self.ensure_one()
+        self._lock_draft()
+        old = self.previous_policy_id
+        if not old:
+            raise UserError("Cần chọn phiên bản trước để thay thế.")
+        old.check_access("write")
+        self.env.cr.execute("SELECT id FROM refund_policy WHERE id = %s FOR UPDATE", [old.id])
+        old.invalidate_recordset()
+        now = fields.Datetime.now()
+        if (old.state != "approved" or old.effective_from >= now
+                or (old.effective_to and old.effective_to <= now)):
+            raise UserError("Chỉ có thể thay thế ngay phiên bản đang có hiệu lực.")
+        if any(self[key] != old[key] for key in ("company_id", "channel", "product_id", "category_id")):
+            raise UserError("Bản thay thế phải cùng công ty, kênh bán, sản phẩm và danh mục với bản trước.")
+        if self.effective_to and (not old.effective_to or self.effective_to < old.effective_to):
+            raise UserError("Bản thay thế phải bảo đảm toàn bộ thời gian còn lại của bản trước.")
+        with self.env.cr.savepoint():
+            self.write({"effective_from": now})
+            super(RefundPolicy, old).write({"state": "stopped", "stopped_at": now})
+            self.action_approve()
+        return True
 
     def _snapshot(self):
         self.ensure_one()

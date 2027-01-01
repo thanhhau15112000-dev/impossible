@@ -512,6 +512,9 @@ class TestSerialCheck(TransactionCase):
         case.with_user(self.intake).action_flow()
         evidence = case.current_assessment_id.sudo().evidence
         self.assertEqual(evidence["settlement"]["total"], PRICE * 97 // 100 - 20000)
+        link = case.line_id.with_user(self.intake).assessed_policy
+        self.assertTrue(link["url"].endswith(f"/{policy.id}"))
+        self.assertIn(policy.code, link["label"])
         self.assertEqual(evidence["inspection_rule_ids"], [rule.id, bag.id])
 
     def test_paid_order_gets_a_proposal(self) -> None:

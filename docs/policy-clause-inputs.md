@@ -75,3 +75,13 @@ Bản thử cộng các khoản trừ trên cùng dòng, phí cố định tính
 | POS028 | GS-20 · 383.500đ | GS-05 · 499.000đ |
 
 Thử thêm trả trọn nhóm SO091 trong một Ticket (1.600.000đ) và đơn không có voucher. Nếu ưu đãi thay đổi sau khi lập phương án, giữ Ticket ở bước chờ khách xác nhận để nhân viên tính lại. Khách khác không được xác nhận thay.
+
+Trên Ticket đã tính tiền, bấm **Chính sách đã áp dụng** dưới thông tin từng sản phẩm để mở đúng phiên bản của lần đánh giá hiện tại trong tab mới. Nếu chưa có bản đánh giá hoặc không có quyền đọc chính sách, liên kết sẽ không hiện.
+
+## Ngừng và thay thế chính sách
+
+Odoo chặn **Ngừng áp dụng** với bản còn hiệu lực hoặc chưa đến ngày bắt đầu. Bản nháp, bản khác phạm vi hay bản bắt đầu trong tương lai không thể lấp khoảng trống ngay lúc ngừng. Bản đã hết hạn có thể đánh dấu ngừng để lưu lịch sử.
+
+- Đổi ngay: chọn **Tạo phiên bản kế tiếp**, chỉnh điều khoản, giữ nguyên công ty, kênh, sản phẩm và danh mục. Chọn **Duyệt và thay thế ngay**. Hệ thống lấy giờ xác nhận làm ngày bắt đầu. Nếu có bản đã lên lịch tiếp theo, đặt ngày kết thúc trùng mốc bắt đầu của bản đó. Nếu bản cũ không giới hạn thời gian, để trống ngày kết thúc.
+- Đổi theo lịch: đặt ngày bắt đầu bằng mốc kết thúc bản cũ và chọn **Duyệt**. Để bản cũ tự hết hạn. Hệ thống không tự gia hạn khi thiếu bản kế tiếp.
+- Nếu duyệt thay thế thất bại, bản cũ vẫn giữ hiệu lực. Đơn mua trước thời điểm đổi vẫn dùng bản cũ.
