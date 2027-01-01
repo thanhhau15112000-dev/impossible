@@ -116,3 +116,14 @@ Chưa làm: món đã có trong Ticket nhưng thiếu số lượng (ví dụ mu
 - Quản lý duyệt mọi khoản hoàn.
 - Ở bước **Chờ phê duyệt**, Quản lý có nút **Từ chối**, bắt buộc ghi lý do. Ticket về **Đã kiểm hàng**, không chi; Tiếp nhận chọn cách trả hàng rồi Quản lý đóng Ticket.
 - Khi khách và Kho ghi khác nhau, Quản lý tự từ chối được, không cần quyền Tiếp nhận.
+
+## Việc cần làm theo vai (Hoạt động của Odoo)
+
+Ticket đến lượt vai nào thì mỗi người thuộc vai đó (cùng công ty) có một "Xử lý Ticket hoàn tiền" ở biểu tượng hoạt động trên thanh trên cùng. Xong bước thì việc tự gỡ, không gửi email.
+
+| Quy tắc | Cách làm |
+| --- | --- |
+| Ai được giao | Cùng nguồn với dòng "Đến lượt bạn / Đang chờ" trên màn hình Ticket |
+| Lượt của khách, Ticket đóng hoặc hủy | Không giao ai |
+| Chi hoàn | Bỏ người đã duyệt khoản đó |
+| Nâng cấp | `-u refund_agent` (19.0.1.7.0 giao việc cho Ticket đang mở), addon cần thêm `mail` |

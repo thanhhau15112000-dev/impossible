@@ -460,12 +460,24 @@ class TestPortalCustomer(HttpCase):
         self._cancel(case)
         self.assertEqual((case.state, case.cancel_hold), ("waiting_return", "requested"))
         self.assertFalse(case.with_user(self.manager).can_decide_cancel)
+
+        def todo():
+            self.env.flush_all()
+            case.invalidate_recordset(["activity_ids"])
+            return case.sudo().activity_ids.user_id
+
+        # Còn vận đơn thì chỉ Tiếp nhận làm được; hủy xong việc mới sang Quản lý.
+        self.assertIn(self.staff, todo())
+        self.assertNotIn(self.manager, todo())
         self._cancel_shipping(case)
         self.env.invalidate_all()
         self.assertEqual(case.state, "verified")
         self.assertTrue(case.with_user(self.manager).can_decide_cancel)
+        self.assertIn(self.manager, todo())
+        self.assertNotIn(self.staff, todo())
         self._decide(case, decision="accept")
         self.assertEqual(case.state, "cancelled")
+        self.assertFalse(todo())
 
     def test_counter_after_shipment_is_cancelled(self):
         """Hủy vận đơn xong khách mang đến quầy thì vẫn nhận được hàng."""

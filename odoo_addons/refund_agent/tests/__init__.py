@@ -6,3 +6,4 @@ from . import test_role_tasks_and_reports
 from . import test_serial_check
 from . import test_ticket_views
 from . import test_agent
+from . import test_role_activity

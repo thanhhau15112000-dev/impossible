@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Bấm biểu tượng hoạt động thì chỉ hiện Ticket đang giao cho mình. -->
+    <record id="view_refund_case_search_activity" model="ir.ui.view">
+        <field name="name">refund.case.search.activity</field>
+        <field name="model">refund.case</field>
+        <field name="inherit_id" ref="view_refund_case_search"/>
+        <field name="arch" type="xml">
+            <filter name="open" position="before">
+                <filter name="filter_activities_my" string="Việc giao cho tôi"
+                        domain="[('activity_ids.user_id', '=', uid)]"/>
+                <filter name="activities_overdue" string="Việc trễ"
+                        domain="[('my_activity_date_deadline', '&lt;', 'today')]"/>
+                <filter name="activities_today" string="Việc hôm nay"
+                        domain="[('my_activity_date_deadline', '=', 'today')]"/>
+                <filter name="activities_upcoming_all" string="Việc sắp tới"
+                        domain="[('my_activity_date_deadline', '&gt;', 'today')]"/>
+                <separator/>
+            </filter>
+        </field>
+    </record>
+</odoo>
