@@ -150,7 +150,20 @@ class Settlement(models.Model):
             case.approval_level = "Quản lý" if evidence.get("settlement", {}).get("approver") else False
             case.demo_unpaid = case.customer_choice == "decline" or row.route in ("unpaid", "reject")
 
+    def _unproven_held(self) -> bool:
+        """Đã tính mà chưa đủ căn cứ vì Kho không thấy lỗi: đến lượt Quản lý kết luận."""
+        row = self.current_assessment_id.sudo()
+        return (self.cancel_hold == "none" and row.route == "review" and row.case_version == self.version
+                and self._fault_not_found())
+
+    def _compute_task_routing(self):
+        super()._compute_task_routing()
+        for case in self.filtered(lambda case: case._unproven_held()):
+            case.turn_role = "manager"
+
     def _turn_role(self):
+        if self._unproven_held():
+            return "manager"
         if not self._next_step() and (self.state == "paid" or (self.state == "inspected" and self.demo_unpaid)):
             return "intake" if self._handoff_missing() else self._close_role()
         return super()._turn_role()
@@ -304,6 +317,8 @@ class Settlement(models.Model):
         return {}
 
     def _next_hint(self):
+        if self._unproven_held():
+            return "Kho không thấy lỗi. Quản lý từ chối, hoặc Kho sửa kết quả kiểm rồi Tiếp nhận tính lại."
         if self.checking_payment:
             return "Đối soát chứng từ chi trước khi chi lại."
         if self.state == "received" and self.customer_choice == "review":

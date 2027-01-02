@@ -337,6 +337,13 @@ class TestPortalCustomer(HttpCase):
         self.assertFalse(case.with_user(self.staff).can_reject_unproven)
         manager = case.with_user(self.manager)
         self.assertTrue(manager.can_reject_unproven)
+        # Tiếp nhận tính xong mà chưa đủ căn cứ thì Ticket sang Quản lý: đến lượt, có việc cần làm.
+        self._step(case, self.staff)
+        self.env.invalidate_all()
+        self.assertEqual(case.turn_role, "manager")
+        self.assertTrue(manager.turn_mine)
+        self.assertFalse(case.with_user(self.staff).turn_mine)
+        self.assertIn(self.manager, case.activity_ids.user_id)
         context = manager.action_open_reject()["context"]
         model = self.env["refund.approval.reject"].with_context(**context)
         with self.assertRaises(AccessError), self.env.cr.savepoint():
