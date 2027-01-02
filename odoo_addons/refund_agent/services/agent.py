@@ -129,6 +129,20 @@ def detect_injection(text: str) -> list[str]:
     return sorted(tags)
 
 
+def detect_injection_in_data(value: Any) -> list[str]:
+    """Quét trực tiếp từng chuỗi giá trị trong cấu trúc dữ liệu (tránh lỗi escape ``\\n`` của JSON)."""
+    tags: set[str] = set()
+    if isinstance(value, str):
+        tags.update(detect_injection(value))
+    elif isinstance(value, dict):
+        for item in value.values():
+            tags.update(detect_injection_in_data(item))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            tags.update(detect_injection_in_data(item))
+    return sorted(tags)
+
+
 def _extract_figures(text: str) -> set[tuple[str, str]]:
     return {(number.replace(",", "."), unit.lower()) for number, unit in _FIGURE.findall(text)}
 

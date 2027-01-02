@@ -15,6 +15,7 @@ from ..services.agent import (
     ToolCall,
     ToolResult,
     detect_injection,
+    detect_injection_in_data,
     redact,
     run_agent,
 )
@@ -222,7 +223,7 @@ class AgentCase(models.Model):
         else:
             reply.update(status="ok", answer=answer.text)
         for item in results:
-            injection_flags.update(detect_injection(item.as_text()))
+            injection_flags.update(detect_injection_in_data(item.data))
         flags = sorted(injection_flags)
         if flags:
             reply["injection_flags"] = flags
