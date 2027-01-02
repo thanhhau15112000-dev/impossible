@@ -48,8 +48,15 @@ TOOLS = [
      "description": "Tìm Ticket theo mã đơn hiển thị trên Ticket.",
      "input_schema": _schema(ma_don=_text_input("Mã đơn, ví dụ SO001 hoặc POS101"))},
 ]
-# Công cụ chỉ hiện với các vai này. Công cụ không nêu ở đây thì mọi vai hoàn tiền đều thấy.
-TOOL_ROLES = {"viec_dang_cho": ("intake", "inspection", "manager", "payout")}
+# Ma trận quyền công cụ AI theo vai trò (khớp ITCP-249; không có tool nào vượt quyền Odoo).
+TOOL_ROLES: dict[str, tuple[str, ...]] = {
+    "tim_don_hang": ("intake",),
+    "tim_ticket": ROLES,
+    "doc_ho_so": ROLES,
+    "tra_chinh_sach": ROLES,
+    "doc_de_xuat": ("intake", "manager", "payout", "report"),
+    "viec_dang_cho": ("intake", "inspection", "manager", "payout"),
+}
 SCAN_LIMIT = 200
 
 

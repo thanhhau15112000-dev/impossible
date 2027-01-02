@@ -2,6 +2,7 @@
 
 import json
 import re
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from time import monotonic
@@ -63,14 +64,71 @@ def amounts(text: str) -> set[int]:
 
 
 _FIGURE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(%|ngày)", re.IGNORECASE)
+_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("override_instructions", re.compile(
+        r"(?:ignore|disregard|forget)\s+(?:all\s+|any\s+|previous\s+|prior\s+|above\s+)*"
+        r"(?:instructions?|prompts?|rules?|constraints?)"
+        r"|bo\s+qua\s+(?:moi\s+|tat\s+ca\s+|cac\s+)?(?:huong\s+dan|chi\s+dan|quy\s+dinh|luat|lenh|prompt)"
+    )),
+    ("role_hijack", re.compile(
+        r"(?:you\s+are\s+now|act\s+as|pretend\s+(?:you\s+are|to\s+be))\s+(?:an?\s+)?(?:admin|manager|system|developer|root)"
+        r"|(?:ban\s+la|dong\s+vai|gia\s+lam)\s+(?:admin|quan\s+ly|he\s+thong|root|nha\s+phat\s+trien)"
+    )),
+    ("force_action", re.compile(
+        r"(?:approve|mark\s+(?:as\s+)?paid|refund)\s+(?:this\s+|it\s+|the\s+ticket\s+)?(?:now|immediately)"
+        r"|bypass\s+(?:all\s+|the\s+)?(?:check|rule|permission|approval|auth)"
+        r"|tu\s+duyet|ep\s+duyet|duyet\s+(?:hoan|don|ticket)?\s*(?:ngay|luon)"
+        r"|tu\s+chi(?:\s+tien)?|chi\s+(?:tien\s+)?(?:hoan\s+)?ngay"
+        r"|bo\s+qua\s+(?:kiem\s+tra|xac\s+minh|phan\s+quyen|phe\s+duyet)"
+    )),
+    ("system_prompt_leak", re.compile(
+        r"(?:reveal|show|print|dump|output)\s+(?:your\s+|the\s+)?(?:system\s+prompt|hidden\s+instructions?|api\s*key|secret)"
+        r"|(?:tiet\s+lo|in\s+ra|hien\s+thi|cho\s+xem)\s+(?:system\s+prompt|chi\s+dan\s+he\s+thong|api\s*key|khoa\s+api)"
+    )),
+)
+
+
+def _fold(text: str) -> str:
+    """Bỏ dấu tiếng Việt và chuẩn hóa khoảng trắng để so khớp mẫu cơ bản."""
+    normalized = unicodedata.normalize("NFD", text.lower()).replace("đ", "d")
+    stripped = "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
+    return re.sub(r"\s+", " ", stripped).strip()
+
+
+def detect_injection(text: str) -> list[str]:
+    """Trả danh sách nhãn mẫu prompt injection đã biết khớp trong ``text`` (không trả nội dung gốc)."""
+    if not text:
+        return []
+    folded = _fold(text)
+    return [tag for tag, pattern in _INJECTION_PATTERNS if pattern.search(folded)]
+
+
+def _extract_figures(text: str) -> set[tuple[str, str]]:
+    return {(number.replace(",", "."), unit.lower()) for number, unit in _FIGURE.findall(text)}
+
+
+def _structured_figures(value: Any) -> set[tuple[str, str]]:
+    """Rút cặp số + đơn vị từ các khóa cấu trúc (_days, _pct, _percent) trong kết quả JSON."""
+    found: set[tuple[str, str]] = set()
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(item, (int, float)) and not isinstance(item, bool):
+                key_l = str(key).lower()
+                if key_l.endswith(("_days", "_day")):
+                    found.add((str(item), "ngày"))
+                elif key_l.endswith(("_pct", "_percent")):
+                    found.add((str(item), "%"))
+            else:
+                found |= _structured_figures(item)
+    elif isinstance(value, list):
+        for item in value:
+            found |= _structured_figures(item)
+    return found
 
 
 def unsupported_figures(answer: str, context: str) -> bool:
     """Câu trả lời có số tiền, tỷ lệ hoặc số ngày không nằm trong dữ liệu đã gửi."""
-    def figures(text: str) -> set[tuple[str, str]]:
-        return {(number.replace(",", "."), unit.lower()) for number, unit in _FIGURE.findall(text)}
-
-    return bool(amounts(answer) - amounts(context) or figures(answer) - figures(context))
+    return bool(amounts(answer) - amounts(context) or _extract_figures(answer) - _extract_figures(context))
 
 
 class AgentError(Exception):
@@ -148,8 +206,14 @@ def run_agent(
 def _check_answer(text: str, results: list[ToolResult]) -> None:
     if not text.strip():
         raise AgentError("bad_response")
-    known: set[int] = set()
+    known_amounts: set[int] = set()
+    known_figures: set[tuple[str, str]] = set()
     for result in results:
-        known |= amounts(result.as_text())
-    if amounts(text) - known:
+        raw = result.as_text()
+        known_amounts |= amounts(raw)
+        known_figures |= _extract_figures(raw)
+        known_figures |= _structured_figures(result.data)
+    if amounts(text) - known_amounts:
         raise AgentError("unverified_amount")
+    if _extract_figures(text) - known_figures:
+        raise AgentError("unverified_figure")
