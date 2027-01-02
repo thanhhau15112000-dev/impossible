@@ -131,6 +131,8 @@ class ReturnStock(models.Model):
 
     def _validate_receipt(self):
         self.ensure_one()
+        if self.late_handover:
+            raise UserError("Khách gửi hàng trễ. Cần Quản lý gia hạn trước khi nhập kho.")
         picking = self.return_picking_id
         if not picking:
             self._prepare_receipt()

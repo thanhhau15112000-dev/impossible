@@ -4,12 +4,25 @@
             <div id="wrap">
                 <div class="container py-4 rf_policy">
                     <h1>Chính sách đổi trả</h1>
+                    <form method="get" action="/chinh-sach-doi-tra" class="input-group my-3">
+                        <input name="question" maxlength="100" required="required" class="form-control"
+                               aria-label="Hỏi về chính sách" placeholder="Ví dụ: Thiếu phụ kiện bị trừ bao nhiêu?"/>
+                        <button type="submit" class="btn btn-primary">Tra chính sách</button>
+                    </form>
+                    <div t-if="answer" class="alert alert-info" role="status">
+                        <span t-if="answer.get('message')" t-out="answer['message']"/>
+                        <t t-else="">
+                            <strong t-out="answer['ma_chinh_sach']"/> · Bản <t t-out="answer['phien_ban']"/>
+                            <div t-foreach="answer['dieu_khoan']" t-as="item">
+                                <b t-out="item['ma']"/> · <t t-out="item['noi_dung']"/>
+                            </div>
+                        </t>
+                    </div>
                     <t t-if="policy">
                         <p class="rf_sub">Phiên bản <t t-out="policy['version']"/>, áp dụng từ <t t-out="policy['since']"/>. Đơn hàng được xét theo chính sách có hiệu lực vào ngày mua.</p>
                         <p t-if="policy['has_special']" class="rf_sub">Một số sản phẩm có điều kiện riêng. Cửa hàng báo cho bạn khi xét yêu cầu.</p>
                         <div class="rf_actions">
                             <a class="btn btn-primary" href="/my/returns">Gửi yêu cầu trả hàng</a>
-                            <button type="button" class="btn btn-outline-secondary rf_open">Hỏi trợ lý</button>
                         </div>
                         <section t-foreach="policy['sections'].values()" t-as="section">
                             <h2 t-out="section[0]"/>
@@ -27,7 +40,7 @@
         <!-- Phải nằm trong #wrapwrap, Odoo chỉ gắn JavaScript cho phần tử bên trong. -->
         <xpath expr="//div[@id='wrapwrap']" position="inside">
             <t t-set="rf_path" t-value="request.httprequest.path if request else '/web/'"/>
-            <div t-if="not rf_path.startswith(('/web/', '/shop/checkout', '/shop/address', '/shop/payment', '/shop/extra_info'))"
+            <div t-if="rf_path.rstrip('/') != '/chinh-sach-doi-tra' and not rf_path.startswith(('/web/', '/shop/checkout', '/shop/address', '/shop/payment', '/shop/extra_info'))"
                  class="rf_bot" data-limit="300">
                 <button type="button" class="btn btn-primary rf_launch rf_open"
                         aria-haspopup="dialog" aria-label="Hỏi trợ lý" title="Hỏi trợ lý">

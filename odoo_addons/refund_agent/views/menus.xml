@@ -51,5 +51,5 @@
     <menuitem id="menu_refund_config" name="Cấu hình"
               parent="menu_refund_root"
               sequence="90"
-              groups="group_refund_admin"/>
+              groups="group_refund_admin,group_refund_manager"/>
 </odoo>

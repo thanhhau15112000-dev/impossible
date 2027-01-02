@@ -16,6 +16,8 @@
                        decoration-warning="state in ('waiting_return', 'received', 'inspected', 'waiting_confirm', 'waiting_approval')"
                        decoration-success="state in ('approved', 'paid')"
                        decoration-muted="state in ('closed', 'cancelled')"/>
+                <field name="step_deadline" decoration-danger="is_overdue" optional="show"/>
+                <field name="is_overdue" optional="show"/>
                 <field name="turn_role" optional="show"/>
                 <field name="task_exception" widget="badge" optional="show"
                        invisible="task_exception == 'none'"
@@ -37,6 +39,20 @@
         <field name="arch" type="xml">
             <form string="Ticket hoàn tiền" create="0" duplicate="0">
                 <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="not frequency_warning">
+                        <field name="frequency_warning" invisible="1"/>Cảnh báo tần suất hoàn tiền. Quản lý cần kiểm tra lịch sử của khách.
+                    </div>
+                    <div class="d-flex gap-2 align-items-center mb-2" invisible="not step_deadline">
+                        <strong>Hạn xử lý</strong><field name="step_deadline" class="oe_inline mb-0"/>
+                        <field name="is_overdue" invisible="1"/><field name="late_handover" invisible="1"/>
+                        <span invisible="not is_overdue" class="badge text-bg-danger">Quá hạn</span>
+                        <span invisible="not is_overdue or state != 'waiting_return' or late_handover">
+                            Cần đối chiếu vận đơn trước khi xử lý. Không tự quy lỗi khách.
+                        </span>
+                        <span invisible="not late_handover">Chờ Quản lý gia hạn hoặc hủy trước khi nhận hàng.</span>
+                        <button type="object" name="action_late_return" groups="refund_agent.group_refund_manager"
+                                invisible="not late_handover" class="btn-primary" string="Gia hạn hoặc hủy"/>
+                    </div>
                     <field name="name" invisible="1"/>
                     <field name="case_edit_info" invisible="1"/>
                     <field name="can_change_return_method" invisible="1"/>
@@ -195,11 +211,11 @@
                         </div>
                     </div>
                     <field name="turn_mine" invisible="1"/>
-                    <div class="d-flex flex-wrap mb-2" invisible="not turn_hint">
+                    <div class="d-flex flex-wrap mb-2" invisible="not turn_hint or late_handover">
                         <field name="turn_hint" class="oe_inline badge rounded-pill text-bg-primary fs-6 mb-0" invisible="not turn_mine"/>
                         <field name="turn_hint" class="oe_inline badge rounded-pill text-bg-secondary fs-6 mb-0" invisible="turn_mine"/>
                     </div>
-                    <div class="fs-5 mb-2" invisible="not next_hint">Tiếp theo: <field name="next_hint" class="oe_inline fw-bold"/></div>
+                    <div class="fs-5 mb-2" invisible="not next_hint or late_handover">Tiếp theo: <field name="next_hint" class="oe_inline fw-bold"/></div>
                     <field name="no_collection" invisible="not no_collection" class="fw-bold text-primary w-100 mb-2"/>
                     <field name="masked_email" widget="refund_email_code" class="w-100" invisible="flow_step != 'verify'" groups="refund_agent.group_refund_intake"/>
                     <div invisible="flow_step != 'serial'" class="mb-2">
@@ -227,7 +243,7 @@
                     </details>
                     <div name="step_actions" class="d-flex flex-wrap align-items-center gap-2">
                             <button name="action_flow" type="object" string="Chọn phương thức trả hàng" class="btn-primary" invisible="flow_step != 'reserve'" groups="refund_agent.group_refund_intake"/>
-                            <button name="action_flow" type="object" string="Xác nhận nhận hàng" class="btn-primary" invisible="flow_step != 'receive'" groups="refund_agent.group_refund_inspection"/>
+                            <button name="action_flow" type="object" string="Xác nhận nhận hàng" class="btn-primary" invisible="flow_step != 'receive' or late_handover" groups="refund_agent.group_refund_inspection"/>
                             <button name="action_flow" type="object" string="Ghi nhận kết quả kiểm hàng" class="btn-primary" invisible="flow_step != 'inspect'" groups="refund_agent.group_refund_inspection"/>
                             <button name="action_flow" type="object" string="Tính tiền hoàn" class="btn-primary" invisible="flow_step != 'calculate' or flow_message" groups="refund_agent.group_refund_intake"/>
                             <button name="action_flow" type="object" string="Tính lại" class="btn-secondary" invisible="flow_step != 'calculate' or not flow_message" groups="refund_agent.group_refund_intake"/>
@@ -256,8 +272,8 @@
                             <button name="action_flow" type="object" context="{'serial_decision': 'reject'}" string="Không chấp nhận, trả lại khách" class="btn-outline-danger"/>
                         </div>
                         <field name="can_cancel" invisible="1"/>
-                        <field name="can_change_return_method" widget="refund_change_method" nolabel="1" class="oe_inline" invisible="not can_change_return_method"/>
-                        <button name="action_cancel_request" type="object" string="Hủy yêu cầu" class="btn-link text-danger ms-auto" invisible="not can_cancel" groups="refund_agent.group_refund_intake"/>
+                        <field name="can_change_return_method" widget="refund_change_method" nolabel="1" class="oe_inline" invisible="not can_change_return_method or late_handover"/>
+                        <button name="action_cancel_request" type="object" string="Hủy yêu cầu" class="btn-link text-danger ms-auto" invisible="not can_cancel or late_handover" groups="refund_agent.group_refund_intake"/>
                     </div>
                     </div>
                     <div class="border rounded p-3 mb-3">
@@ -315,6 +331,8 @@
                 <!-- D05: tìm theo tên khách chỉ ra Ticket đã xác minh, giống ô Khách và lịch sử -->
                 <field name="partner_id" string="Khách đã xác minh"
                        filter_domain="[('partner_id', 'ilike', self), ('verified_at', '!=', False), ('verified_by_id', '!=', False), ('verification_method', 'not in', (False, ''))]"/>
+                <filter name="overdue" string="Quá hạn" domain="[('is_overdue', '=', True)]"/>
+                <separator/>
                 <filter name="task_todo_intake" string="Cần làm · Tiếp nhận"
                         groups="refund_agent.group_refund_intake"
                         domain="[('turn_role', '=', 'intake'), ('state', 'not in', ('closed', 'cancelled'))]"/>
@@ -323,7 +341,7 @@
                         domain="[('turn_role', '=', 'inspection'), ('state', 'not in', ('closed', 'cancelled'))]"/>
                 <filter name="task_todo_manager" string="Cần làm · Quản lý"
                         groups="refund_agent.group_refund_manager"
-                        domain="['|', ('turn_role', '=', 'manager'), ('task_exception', '!=', 'none'), ('state', 'not in', ('closed', 'cancelled'))]"/>
+                        domain="['|', ('late_handover', '=', True), '|', ('turn_role', '=', 'manager'), ('task_exception', '!=', 'none'), ('state', 'not in', ('closed', 'cancelled'))]"/>
                 <filter name="task_todo_payout" string="Cần làm · Chi hoàn"
                         groups="refund_agent.group_refund_payout"
                         domain="[('turn_role', '=', 'payout'), ('cancel_hold', '=', 'none'), ('refund_approver_id', '!=', uid)]"/>
@@ -696,6 +714,24 @@
                     </div>
                 </div>
             </xpath>
+        </field>
+    </record>
+    <record id="view_late_return" model="ir.ui.view">
+        <field name="name">refund.late.return.form</field>
+        <field name="model">refund.late.return</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="case_id" readonly="1" force_save="1"/>
+                    <field name="decision"/>
+                    <field name="days" invisible="decision != 'extend'"/>
+                    <field name="reason"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Xác nhận" class="btn-primary"/>
+                    <button special="cancel" string="Quay lại"/>
+                </footer>
+            </form>
         </field>
     </record>
 </odoo>

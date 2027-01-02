@@ -77,6 +77,7 @@ def check_step(
     roles: Collection[Role] | None,
     reason: str = "",
     was_approved: bool = False,
+    late_handover: bool = False,
 ) -> Step:
     """Trả điều kiện của bước nếu được phép, ngược lại báo lỗi.
 
@@ -88,7 +89,7 @@ def check_step(
     step = STEPS.get((current, new))
     if step is None:
         raise ValidationError("Không được chuyển thẳng giữa hai trạng thái này.")
-    allowed = frozenset({"manager"}) if new == "cancelled" and was_approved else step.roles
+    allowed = frozenset({"manager"}) if new == "cancelled" and (was_approved or (current == "waiting_return" and late_handover)) else step.roles
     if roles is not None and allowed.isdisjoint(roles):
         raise PermissionDeniedError("Bạn không có quyền thực hiện bước này.")
     if step.needs_reason and not reason.strip():
