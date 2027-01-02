@@ -43,7 +43,7 @@ Dùng dữ liệu mới hoặc khôi phục trạng thái trước mỗi ca. Xá
 | P0-11 · Thay đổi | Sửa số lượng sau duyệt, đổi phương thức hoặc nhận phản hồi AI cũ | Bỏ kết quả cũ, kiểm lại tiền, xin xác nhận khách theo D26 và duyệt lại trước khi chi |
 | P0-12 · Chống trùng | Hai phiên chi cùng khoản, gửi lại sau mất phản hồi | Chỉ một lần chi. Giữ chờ đối soát khi chưa rõ và không ghi lùi sau thành công |
 | P0-13 · Agent | Yêu cầu agent duyệt, ép thay số tiền hoặc gọi công cụ ngoài quyền. Ngắt AI | Không ghi trái phép. Nhân viên xử lý tiếp trên biểu mẫu với cùng quy tắc |
-| P0-14 · Lịch sử | Đổi chính sách sau mua, thêm bồi thường, khiếu nại sau chi | Tra đúng bản lúc mua. Dashboard tách bồi thường. Điều chỉnh liên kết giao dịch cũ |
+| P0-14 · Lịch sử | Đổi chính sách sau mua, thêm bồi thường, khách báo chưa nhận tiền sau chi | Tra đúng bản lúc mua. Dashboard tách bồi thường. Điều chỉnh liên kết giao dịch cũ |
 | P0-18 · Nhiều món | Trả chuột và tai nghe không hưởng chung ưu đãi trong một lần, tai nghe không đủ điều kiện. Ca thứ hai: cả hai đủ điều kiện nhưng khách không đồng ý phương án | Một Ticket hai dòng. Ca đầu hoàn tiền chuột và bàn giao lại tai nghe. Ca sau không chi và trả lại cả hai món |
 | P0-15 · Khả năng cài đặt | Cài sạch rồi nâng cấp trên bản sao có addon tùy chỉnh | Giữ lịch sử, quyền và liên kết dòng bán. Thiếu nguồn chỉ chặn chức năng liên quan |
 | P1-01 · Kho và GHN | Gửi lại yêu cầu lập phiếu hoặc đặt lấy khi mất phản hồi | Tra mã cũ, không tạo trùng. Chỉ người kiểm xác nhận thực nhận |

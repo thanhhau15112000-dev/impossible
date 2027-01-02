@@ -105,7 +105,7 @@ Các dòng cùng nhóm ưu đãi nằm trên một Ticket được tính chung m
   - Ghi lựa chọn của khách và bên tiếp nhận trên Ticket. Nếu khách phản đối kết luận, chuyển nhân viên xem xét theo D19.
 - **D24 · Khoản bồi thường thêm.** Ticket ghi riêng khoản bồi thường trong trường “Bồi thường thêm” (extra_refund). Khoản này không làm tăng hạn mức hoàn theo giá thực trả và được theo dõi tách khỏi tiền hoàn hàng.
 - **D26 · Thay đổi phương án đã đồng ý.** Khi đổi số tiền hoặc phương thức hoàn, thông báo cho khách qua email hoặc SMS, nêu phương án cũ và mới. Chờ khách xác nhận lại trước khi áp dụng. Lưu nội dung và thời điểm xác nhận. Gửi thông báo thành công chưa có nghĩa là khách đã đồng ý.
-- **D34 · Khiếu nại.** Trước khi chi, xem xét lại phương án. Nếu đã chi, tạo yêu cầu điều chỉnh liên kết với Ticket gốc và giữ nguyên lịch sử.
+- **D34 · Khiếu nại.** Trước khi chi, xem xét lại phương án. Nếu đã chi, tạo yêu cầu điều chỉnh liên kết với Ticket gốc và giữ nguyên lịch sử. Từ ngày 29/12/2026 đã bỏ: sau khi chi không nhận khiếu nại về kết quả.
 - **D36 · Quyền của agent.** Agent được tra cứu, phân tích, đề xuất và điền biểu mẫu theo quyền người dùng. Agent chỉ tạo nháp sau khi người có quyền xác nhận nội dung. Nháp chưa giữ số lượng. Người dùng gửi yêu cầu hoàn qua biểu mẫu sau xác minh. Agent chỉ được lập phiếu nhận trả theo D17 với xác nhận của người có quyền. Agent không xác nhận nhập kho, duyệt hoàn hoặc chi tiền.
 
 ### Người duyệt và theo dõi kết quả

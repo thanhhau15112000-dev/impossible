@@ -12,7 +12,7 @@ Khách có thể mua hàng qua website bán hàng của cửa hàng hoặc tại
 
 **Mô hình AI (OpenAI hoặc Claude)** là dịch vụ bên ngoài và được coi là không tin cậy. Mô hình chỉ làm ba việc: hiểu ý định của người dùng, chọn công cụ cần gọi, và soạn câu trả lời. Mô hình không đọc database trực tiếp, không duyệt hồ sơ và không chi tiền.
 
-**Nhân viên** xác nhận trường bắt buộc và chỉ sửa dữ liệu trong quyền hạn. Agent chỉ gọi công cụ ghi khi nhận yêu cầu tạo từ nhân viên sau khi dữ liệu được xác nhận. **Trưởng ca hoặc quản lý** duyệt hồ sơ cần xử lý tay. **Kế toán** chịu trách nhiệm xác nhận chứng từ chi.
+**Nhân viên** xác nhận trường bắt buộc và chỉ sửa dữ liệu trong quyền hạn. Agent chỉ gọi công cụ ghi khi nhận yêu cầu tạo từ nhân viên sau khi dữ liệu được xác nhận. **Quản lý** duyệt hồ sơ cần xử lý tay. **Kế toán** chịu trách nhiệm xác nhận chứng từ chi.
 
 ## 2. Các công cụ agent được gọi
 

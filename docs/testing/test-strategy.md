@@ -15,14 +15,14 @@ Không dùng `data/mau/refund_cases_expected.csv` làm kết quả chuẩn. File
 1. **Tiếp nhận.** Tìm đơn, xác minh khách, chọn đúng dòng chuột và lập Ticket.
 2. **Kiểm hàng.** Kho xác nhận đã nhận một chuột và ghi kết quả kiểm lỗi.
 3. **Tính tiền.** Odoo tính 400.000đ. Agent giải thích từng khoản và dẫn nguồn.
-4. **Xác nhận và duyệt.** Khách xác nhận số tiền và phương thức. Trưởng ca duyệt đúng phương án đó, vì 400.000đ dưới ngưỡng 5.000.000đ của GocSetUp.
+4. **Xác nhận và duyệt.** Khách xác nhận số tiền và phương thức. Quản lý duyệt đúng phương án đó.
 5. **Chi mô phỏng.** Người xác nhận chi ghi nhận kết quả. Kiểm tra chỉ có một chứng từ 400.000đ, dòng laptop không đổi và chuột không còn số lượng để trả.
 
 Bản demo cuối còn cho agent chuẩn bị Ticket nháp ở bước 1 và lập phiếu nhận trả ở bước 2, sau khi người có quyền xác nhận. Hai thao tác này làm ở Sprint 3.
 
 ### Khách xin hủy lúc kế toán sắp chi
 
-Vẫn là đơn trên, trưởng ca đã duyệt 400.000đ và chưa chi. Mở hai phiên riêng cho khách và kế toán. Phần này làm ở Sprint 3.
+Vẫn là đơn trên, quản lý đã duyệt 400.000đ và chưa chi. Mở hai phiên riêng cho khách và kế toán. Phần này làm ở Sprint 3.
 
 1. **Kế toán** mở màn hình chi, chưa xác nhận.
 2. **Khách** xin hủy vì muốn lấy lại chuột. Khách thấy "Đã nhận yêu cầu hủy", chưa báo hủy xong.
@@ -55,7 +55,7 @@ Pytest trên `staging` đã mô tả các ca P0-01 đến P0-14 và P1-01 đến
 
 | Ca | Kiểm gì |
 |---|---|
-| K05, K06 | Khách xin hủy thì màn hình cũ của trưởng ca và kế toán không duyệt, không chi được |
+| K05, K06 | Khách xin hủy thì màn hình cũ của quản lý và kế toán không duyệt, không chi được |
 | K07 | Khách hủy và kế toán chi gần cùng lúc, thử cả hai thứ tự |
 | K09, K10 | Mất phản hồi khi chi rồi khách xin hủy, không có lần chi thứ hai |
 | K11 | Khách rút yêu cầu hủy, vẫn chặn chi tới khi quản lý gỡ giữ |
@@ -71,7 +71,7 @@ Các ca còn lại:
 | K12 đến K14 | Hủy một trong hai chiếc, hàng hỏng hoặc mất lúc chờ giao lại |
 | K15 đến K17 | Chính sách lúc mua, ngày cuối của hạn, kho kiểm lại lỗi |
 | K18 đến K20 | COD chưa thu, vượt thực thu 1đ, đồng lẻ, hai người xử lý cùng nhóm ưu đãi |
-| K22, K23 | Đổi tài khoản sau khi duyệt, bồi thường và khiếu nại sau khi chi |
+| K22, K23 | Đổi tài khoản sau khi duyệt, bồi thường và chặn khiếu nại sau khi chi |
 | K24 | Đổi thời hạn lưu bằng chứng, mở lại Ticket |
 | K25, K28 | Agent xin gỡ chặn, người duyệt bị thu quyền khi đang mở hồ sơ |
 | K26, K27 | Bảo hành có phí, cảnh báo số lần hoàn |

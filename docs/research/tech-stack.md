@@ -32,7 +32,7 @@ Nếu thử nghiệm tách công cụ sang MCP, phương án gọi từng công 
 | --- | --- |
 | Giá thực trả theo dòng | Odoo lưu `price_unit`, `discount` theo dòng; mã giảm giá cả đơn (`sale_loyalty`) tạo dòng giảm riêng → cần phân bổ về từng món (BR2). Dữ liệu mẫu đã lưu sẵn `giam_dong` theo dòng |
 | Serial | Bật theo dõi serial (`tracking`) trong Inventory hay chỉ lưu ở mô tả dòng (dữ liệu mẫu đang lưu ở mô tả) |
-| Phân quyền | Nhóm quyền: nhân viên, trưởng ca, quản lý, kế toán; record rule cho khách trên portal |
+| Phân quyền | Nhóm quyền: nhân viên, quản lý, kế toán; record rule cho khách trên portal |
 | Chi hoàn trong demo | Credit note (`account.move.reversal`) + payment cho online; đơn POS refund cho tại quầy; hiển thị rõ nhãn "giả lập" |
 | Lưu trữ hồ sơ | Model `refund.case` + chatter (`mail.thread`) lưu lịch sử sửa và version |
 | Thông số triển khai | Model LLM, phiên bản SDK và danh sách công cụ trong module được chốt sau POC ([feasibility-poc.md](feasibility-poc.md)) |

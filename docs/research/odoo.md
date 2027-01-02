@@ -34,7 +34,7 @@ Tài liệu này ghi lại dữ liệu nào của Odoo được dùng cho nghi�
 |---|---|
 | Khách hàng | Người dùng portal. Odoo đã có record rule để khách chỉ thấy đơn của mình; module thêm record rule tương tự cho `refund.case` |
 | Nhân viên quầy, chăm sóc khách hàng | Nhóm mới trong module, được tra đơn, tạo và sửa các trường hồ sơ trong quyền hạn. Chịu trách nhiệm xác nhận thông tin và không tự duyệt hồ sơ |
-| Trưởng ca, quản lý | Hai nhóm mới, được duyệt theo ngưỡng tiền ở Điều 10 của chính sách |
+| Quản lý | Một nhóm mới, duyệt mọi khoản hoàn |
 | Kế toán | Dùng nhóm kế toán có sẵn của Odoo để xác nhận chứng từ chi |
 
 Quyền theo model khai báo trong `security/ir.model.access.csv`, quyền theo bản ghi khai báo bằng `ir.rule`, nhóm khai báo bằng `res.groups`.
