@@ -144,6 +144,7 @@ class RefundRoleTasks(models.Model):
     @api.model
     def action_open_role_home(self, view_role: str | bool = False) -> dict:
         """Mở màn hình mặc định phù hợp với nhóm quyền hoặc góc nhìn lọc theo vai trò."""
+        self.check_access("read")
         user = self.env.user
         roles = [
             role for role in ("intake", "inspection", "manager", "payout")
