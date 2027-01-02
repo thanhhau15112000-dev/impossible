@@ -3,6 +3,7 @@
 import json
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 from .agent import AgentError, Step, ToolCall, ToolResult
 
@@ -17,6 +18,29 @@ DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 GROQ_MAX_TOKENS = 1500
 # Các model nhận output_config.effort và fallbacks="default".
 _TUNABLE = ("claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2")
+
+
+def normalize_base_url(base_url: str) -> str:
+    """Chuẩn hóa base URL tùy chỉnh. Chỉ cho phép https:// không kèm query/fragment/mật khẩu."""
+    cleaned = (base_url or "").strip().rstrip("/")
+    if not cleaned:
+        return ""
+    parsed = urlsplit(cleaned)
+    if (any(ch.isspace() for ch in cleaned) or parsed.scheme != "https" or not parsed.hostname
+            or parsed.query or parsed.fragment or parsed.username or parsed.password):
+        raise AgentError("not_configured", "Base URL không hợp lệ (chỉ nhận https:// không kèm tham số).")
+    return cleaned
+
+
+def _endpoint(base_url: str, default_url: str, path: str) -> str:
+    cleaned = normalize_base_url(base_url)
+    if not cleaned:
+        return default_url
+    if cleaned.endswith(path):
+        return cleaned
+    if cleaned.endswith("/v1") and path.startswith("/v1/"):
+        return cleaned + path[3:]
+    return cleaned + path
 
 
 def _request(post: Post, url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> dict[str, Any]:
@@ -35,13 +59,15 @@ class AnthropicConversation:
     URL = "https://api.anthropic.com/v1/messages"
 
     def __init__(self, post: Post, api_key: str, model: str, system: str,
-                 tools: list[dict[str, Any]], question: str) -> None:
+                 tools: list[dict[str, Any]], question: str, base_url: str = "") -> None:
         self._post = post
+        self._url = _endpoint(base_url, self.URL, "/v1/messages")
         self._headers = {"x-api-key": api_key, "anthropic-version": "2026-10-21"}
         self._body: dict[str, Any] = {
             "model": model, "max_tokens": MAX_TOKENS, "system": system, "tools": tools,
         }
-        if model in _TUNABLE:
+        # Chỉ gửi header/field riêng của Anthropic khi gọi trực tiếp endpoint chính hãng.
+        if not normalize_base_url(base_url) and model in _TUNABLE:
             self._headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
             self._body.update(fallbacks="default", output_config={"effort": "low"})
         self._messages: list[dict[str, Any]] = [{"role": "user", "content": question}]
@@ -53,7 +79,7 @@ class AnthropicConversation:
                  "content": item.as_text(), "is_error": item.failed}
                 for item in results
             ]})
-        data = _request(self._post, self.URL, self._headers,
+        data = _request(self._post, self._url, self._headers,
                         {**self._body, "messages": self._messages}, timeout)
         content = data.get("content")
         stop = data.get("stop_reason")
@@ -75,8 +101,10 @@ class OpenAIConversation:
     URL = "https://api.openai.com/v1/chat/completions"
 
     def __init__(self, post: Post, api_key: str, model: str, system: str,
-                 tools: list[dict[str, Any]], question: str, max_tokens: int = MAX_TOKENS) -> None:
+                 tools: list[dict[str, Any]], question: str, max_tokens: int = MAX_TOKENS,
+                 base_url: str = "") -> None:
         self._post = post
+        self._url = _endpoint(base_url, self.URL, "/v1/chat/completions")
         self._headers = {"Authorization": f"Bearer {api_key}"}
         self._body: dict[str, Any] = {"model": model, "max_completion_tokens": max_tokens}
         if tools:
@@ -93,7 +121,7 @@ class OpenAIConversation:
             {"role": "tool", "tool_call_id": item.call.id, "content": item.as_text()}
             for item in results
         )
-        data = _request(self._post, self.URL, self._headers,
+        data = _request(self._post, self._url, self._headers,
                         {**self._body, "messages": self._messages}, timeout)
         try:
             choice = data["choices"][0]
@@ -116,8 +144,10 @@ class GroqConversation(OpenAIConversation):
     URL = "https://api.groq.com/openai/v1/chat/completions"
 
     def __init__(self, post: Post, api_key: str, model: str, system: str,
-                 tools: list[dict[str, Any]], question: str, max_tokens: int = GROQ_MAX_TOKENS) -> None:
-        super().__init__(post, api_key, model, system, tools, question, min(max_tokens, GROQ_MAX_TOKENS))
+                 tools: list[dict[str, Any]], question: str, max_tokens: int = GROQ_MAX_TOKENS,
+                 base_url: str = "") -> None:
+        super().__init__(post, api_key, model, system, tools, question,
+                         min(max_tokens, GROQ_MAX_TOKENS), base_url=base_url)
         if model.startswith("openai/gpt-oss"):
             # Suy luận ít để đỡ tốn hạn mức; không nhận lại phần suy luận trong câu trả lời.
             self._body.update(reasoning_effort="low", include_reasoning=False)
@@ -131,11 +161,14 @@ def _arguments(raw: str) -> Any:
 
 
 def open_conversation(provider: str, post: Post, api_key: str, model: str, system: str,
-                      tools: list[dict[str, Any]], question: str) -> AnthropicConversation | OpenAIConversation:
+                      tools: list[dict[str, Any]], question: str,
+                      base_url: str = "") -> AnthropicConversation | OpenAIConversation:
     if provider == "anthropic":
-        return AnthropicConversation(post, api_key, model or DEFAULT_ANTHROPIC_MODEL, system, tools, question)
+        return AnthropicConversation(post, api_key, model or DEFAULT_ANTHROPIC_MODEL, system, tools, question,
+                                     base_url=base_url)
     if provider == "openai" and model:
-        return OpenAIConversation(post, api_key, model, system, tools, question)
+        return OpenAIConversation(post, api_key, model, system, tools, question, base_url=base_url)
     if provider == "groq":
-        return GroqConversation(post, api_key, model or DEFAULT_GROQ_MODEL, system, tools, question)
+        return GroqConversation(post, api_key, model or DEFAULT_GROQ_MODEL, system, tools, question,
+                                base_url=base_url)
     raise AgentError("not_configured")

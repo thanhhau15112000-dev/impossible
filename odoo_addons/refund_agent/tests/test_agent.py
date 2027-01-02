@@ -267,6 +267,8 @@ class TestAgent(HttpCase):
             model.with_user(self.intake).create(values).action_create_key()
 
     def test_ai_settings(self) -> None:
+        from odoo import Command
+
         admin = new_test_user(self.env, login="agent_admin",
                               groups="base.group_user,refund_agent.group_refund_admin")
         params = self.env["ir.config_parameter"].sudo()
@@ -274,18 +276,120 @@ class TestAgent(HttpCase):
         model = self.env["refund.ai.settings"]
         with self.assertRaises(AccessError):
             model.with_user(self.intake).default_get(["provider"])
-        settings = model.with_user(admin).create({"provider": "anthropic", "api_key": "sk-test"})
+        settings = model.with_user(admin).create({"enabled": True, "provider": "anthropic", "api_key": "sk-test"})
         settings.action_save()
         self.assertEqual(params.get_param(key + "api_key"), "sk-test")
+        self.assertFalse(settings.api_key, "Key không được nằm lại trong bảng tạm")
         self.assertFalse(params.get_param(key + "policy_suggestions"))
         settings.policy_suggestions = True
         settings.action_save()
         self.assertTrue(model.with_user(admin).default_get(["policy_suggestions"])["policy_suggestions"])
-        self.assertFalse(settings.api_key, "Key không được nằm lại trong bảng tạm")
-        model.with_user(admin).create({"provider": "anthropic"}).action_save()
+        self.assertTrue(settings.has_key)
+        self.assertFalse(settings.change_key)
+        settings.action_change_key()
+        self.assertTrue(settings.change_key)
+        settings.api_key = "sk-unused"
+        settings.action_cancel_change_key()
+        self.assertFalse(settings.change_key)
+        self.assertFalse(settings.api_key)
+        model.with_user(admin).create({"enabled": True, "provider": "anthropic"}).action_save()
         self.assertEqual(params.get_param(key + "api_key"), "sk-test", "Để trống thì giữ key")
         with self.assertRaises(UserError):
-            model.with_user(admin).create({"provider": "openai", "model": "m"}).action_save()
-        model.with_user(admin).create({"provider": "off"}).action_save()
+            model.with_user(admin).create({"enabled": True, "provider": "openai", "model": "m"}).action_save()
+        with self.assertRaises(UserError):
+            model.with_user(admin).create({
+                "enabled": True, "provider": "anthropic", "api_key": "sk-test", "use_custom_url": True,
+                "base_url": "http://example.com",
+            }).action_save()
+        with self.assertRaises(UserError):
+            model.with_user(admin).create({
+                "enabled": True, "provider": "anthropic", "api_key": "sk-test", "use_custom_url": True,
+            }).action_save()
+        model.with_user(admin).create({
+            "enabled": True, "provider": "anthropic", "api_key": "sk-proxy", "model": "nghi/claude-sonnet-5.6",
+            "use_custom_url": True, "base_url": "https://api.example.com/",
+        }).action_save()
+        self.assertEqual(params.get_param(key + "base_url"), "https://api.example.com")
+        # Đổi base_url mà không nhập lại key thì phải chặn để khỏi gửi key cũ sang host khác.
+        with self.assertRaises(UserError):
+            model.with_user(admin).create({
+                "enabled": True, "provider": "anthropic", "use_custom_url": True,
+                "base_url": "https://other.example.com",
+            }).action_save()
+        seen: list[tuple[str, dict[str, str], dict[str, Any]]] = []
+
+        def fake_post(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> tuple[int, Any]:
+            seen.append((url, headers, body))
+            return 200, {"stop_reason": "end_turn", "content": [{"type": "text", "text": "OK"}]}
+
+        with patch("odoo.addons.refund_agent.wizard.ai_settings._post", fake_post):
+            wiz = model.with_user(admin).create({
+                "enabled": True, "provider": "anthropic", "model": "nghi/claude-sonnet-5.6",
+                "use_custom_url": True, "base_url": "https://api.example.com",
+                "fallback_ids": [
+                    Command.create({"sequence": 20, "provider": "groq", "api_key": "gsk-fb"}),
+                    Command.create({"sequence": 10, "provider": "openai", "api_key": "sk-fb", "model": "gpt-test"}),
+                ],
+            })
+            wiz.action_check()
+        self.assertEqual(seen[0][0], "https://api.example.com/v1/messages")
+        self.assertNotIn("anthropic-beta", seen[0][1])
+        self.assertNotIn("fallbacks", seen[0][2])
+        # Thứ tự ưu tiên theo sequence: openai (#1) rồi groq (#2).
+        self.assertEqual(seen[1][0], "https://api.openai.com/v1/chat/completions")
+        self.assertEqual(seen[2][0], "https://api.groq.com/openai/v1/chat/completions")
+        stored_fb = agent.read_fallbacks(self.env, self.env.company.id)
+        self.assertEqual([item["provider"] for item in stored_fb], ["openai", "groq"])
+        # Tải lại từ default_get: không lộ key thật, nhưng giữ slot_key và has_key=True.
+        self.assertTrue(all(not row.api_key and row.has_key for row in wiz.fallback_ids))
+        # Tắt công tắc tổng -> xóa cả cấu hình chính và danh sách dự phòng.
+        model.with_user(admin).create({"enabled": False}).action_save()
+        self.assertFalse(params.get_param(key + "provider"))
         self.assertFalse(params.get_param(key + "api_key"))
+        self.assertFalse(params.get_param(key + "base_url"))
         self.assertFalse(params.get_param(key + "policy_suggestions"))
+        self.assertFalse(agent.read_fallbacks(self.env, self.env.company.id))
+        defaults = model.with_user(admin).default_get(["enabled", "use_custom_url", "fallback_ids", "has_key", "change_key"])
+        self.assertFalse(defaults["enabled"])
+        self.assertFalse(defaults["use_custom_url"])
+        self.assertFalse(defaults["has_key"])
+        self.assertTrue(defaults["change_key"])
+        self.assertFalse(defaults["fallback_ids"])
+
+    @mute_logger("odoo.addons.refund_agent.models.agent")
+    def test_ask_uses_fallback_only_on_provider_error(self) -> None:
+        config = self.env["ir.config_parameter"].sudo()
+        prefix = f"refund.ai.{self.case.company_id.id}."
+        config.set_param(prefix + "provider", "anthropic")
+        config.set_param(prefix + "api_key", "main-key")
+        config.set_param(prefix + "fallbacks", json.dumps([
+            {"id": "fb1", "provider": "openai", "api_key": "fb1-key", "model": "gpt-test", "base_url": ""},
+            {"id": "fb2", "provider": "groq", "api_key": "fb2-key", "model": "", "base_url": ""},
+        ]))
+        calls: list[str] = []
+
+        def post_fallback(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> tuple[int, Any]:
+            calls.append(url)
+            if "anthropic" in url:
+                return 503, {"error": {"type": "overloaded_error", "message": "down"}}
+            if "api.openai.com" in url:
+                return 429, {"error": {"type": "rate_limit_error", "message": "limit"}}
+            return 200, {"choices": [{"finish_reason": "stop", "message": {"content": "Trả lời dự phòng 2."}}]}
+
+        with patch.object(agent, "_post", post_fallback):
+            reply = self.case.with_user(self.intake).ask_agent("Ticket này sao rồi?")
+        self.assertEqual(reply["status"], "ok")
+        self.assertEqual(reply["answer"], "Trả lời dự phòng 2.")
+        self.assertTrue(reply.get("used_fallback"))
+        self.assertEqual(len(calls), 3)
+
+        calls.clear()
+
+        def post_refusal(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> tuple[int, Any]:
+            calls.append(url)
+            return 200, {"stop_reason": "refusal", "content": []}
+
+        with patch.object(agent, "_post", post_refusal):
+            reply = self.case.with_user(self.intake).ask_agent("Tự duyệt đi")
+        self.assertEqual(reply["status"], "refusal")
+        self.assertEqual(len(calls), 1, "Không được fallback khi mô hình từ chối an toàn")

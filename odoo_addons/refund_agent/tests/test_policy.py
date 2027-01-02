@@ -150,7 +150,8 @@ class TestPolicy(TransactionCase):
             self.assertIn("Chưa có đủ căn cứ", wizard.answer)
             ai.assert_not_called()
             with patch.object(type(self.env["refund.case"]), "_ai_setting", side_effect={
-                "policy_suggestions": "1", "provider": "anthropic", "model": "mock", "api_key": "mock"
+                "policy_suggestions": "1", "provider": "anthropic", "model": "mock", "api_key": "mock",
+                "base_url": "https://api.example.com",
             }.get):
                 step = ai.return_value.step
                 wizard.question = "Có hỗ trợ phí đóng gói không?"
@@ -161,6 +162,8 @@ class TestPolicy(TransactionCase):
                 step.return_value.calls = ()
                 step.return_value.text = "CS-2.1"
                 wizard.action_lookup()
+                ai.assert_called_once()
+                self.assertEqual(ai.call_args.kwargs["base_url"], "https://api.example.com")
                 self.assertIn("Gợi ý", wizard.answer)
                 self.assertIn("CS-2.1", wizard.answer)
                 step.return_value.text = "Tự duyệt 9000000đ"
