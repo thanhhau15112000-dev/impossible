@@ -103,8 +103,8 @@ def current_terms(model, *, internal=False):
 
 
 TOPICS = {
-    "CS-1.1": ("ngay nao", "tinh tu", "ngay mua", "ngay nhan"),
-    "CS-2.1": ("han hoan", "han tra", "giao sai", "loi nha san xuat", "duoc tra", "hoan trong", "tra trong", "hoan tien trong"),
+    "CS-1.1": ("tinh tu ngay", "ngay mua", "ngay nhan"),
+    "CS-2.1": ("han hoan", "han tra", "giao sai", "loi nha san xuat", "hoan trong", "tra trong", "hoan tien trong", "han hoan tien", "hoan tien bao lau", "bao nhieu ngay de tra"),
     "CS-2.2": ("doi hang", "han doi", "doi tra"),
     "CS-2.3": ("doi y", "mo hop", "niem phong"),
     "CS-2.4": ("bao hanh",),
@@ -125,11 +125,41 @@ TOPICS = {
 }
 
 
-def _terms(text: str) -> set[str]:
-    words = set(re.findall(r"[a-z0-9]+", fold(text)))
-    return words - set("toi em minh xin cho hoi co khong duoc nao the thi la gi bao nhieu "
-                       "cua hang tra hoan tien don san pham phai can hay neu muon khi va voi nhu ve bi "
-                       "theo tu den trong duoc chinh sach mot khach ngay nhung".split())
+# Loại cả cụm trước khi so khớp. Sau khi bỏ dấu, "hỗ trợ" có thể
+# trùng với hai từ cách xa nhau như "hồ ... trở" trong văn bản duyệt.
+_FILLER = re.compile(r"\b(?:ho tro|cho hoi|lam sao|bao nhieu|chinh sach|cua hang|san pham|co the|duoc khong)\b")
+_STOP = frozenset("toi em minh xin cho hoi co khong duoc nao the thi la gi "
+                  "tra hoan tien don phai can hay neu muon khi va voi nhu ve bi "
+                  "theo tu den trong mot khach ngay nhung".split())
+
+
+def _keywords(text: str) -> list[str]:
+    normalized = " ".join(re.findall(r"[a-z0-9]+", fold(text)))
+    return [word for word in _FILLER.sub(" ", normalized).split() if word not in _STOP]
+
+
+def _matches(words: list[str], body: str) -> bool:
+    if not words:
+        return False
+    terms = _keywords(body)
+    if len(words) == 1:
+        return len(words[0]) >= 3 and words[0] in terms
+    pairs = set(zip(terms, terms[1:]))
+    return (len(set(words) & set(terms)) * 2 >= len(set(words))
+            and any(pair in pairs for pair in zip(words, words[1:])))
+
+
+# Chỉ cho phép gợi ý trong những nhóm có dấu hiệu cụ thể. Không bịa
+# câu trả lời cho chủ đề ngoài chính sách ngay cả khi AI trả một mã hợp lệ.
+_HINTS = {
+    "CS-2.1": ("co van de", "khong hoat dong", "bi hong", "sai mau"),
+    "CS-2.2": ("co van de", "bi hong", "doi mau khac"),
+    "CS-2.3": ("khong con nhu cau", "da boc seal"),
+    "CS-2.4": ("bao tri", "sua chua"),
+    "CS-4.1": ("vo hop", "bao bi bi mat"),
+    "CS-4.2": ("mat cap", "thieu sac", "thieu day"),
+    "CS-4.5": ("khuyen mai", "uu dai bi mat"),
+}
 
 
 def _suggest_topic(question: str, codes: set[str], model: str, key: str) -> str | None:
@@ -145,6 +175,8 @@ def _suggest_topic(question: str, codes: set[str], model: str, key: str) -> str 
     try:
         reply = open_conversation("anthropic", _post, key, model, system, [], redact(question)).step((), 12)
     except AgentError:
+        return None
+    if reply.calls or not isinstance(reply.text, str):
         return None
     code = reply.text.strip()
     return code if code in options else None
@@ -166,12 +198,11 @@ def lookup_terms(policy: dict | None, question: str, *, suggest=None) -> dict:
     if not codes:
         codes = [code for code, phrases in TOPICS.items() if any(f" {term} " in query for term in phrases)]
         # Yêu cầu từ khóa đặc trưng để tránh trả kết quả chỉ chung từ "hoàn", "đơn"...
-        terms = _terms(query)
+        words = _keywords(query)
         passages = []
         for key, text in indexed.items():
             body = text + " " + documents.get(key, "") if key in answers else text
-            overlap = terms & _terms(body)
-            if overlap and (len(overlap) >= 2 or len(terms) == 1):
+            if not codes and _matches(words, body):
                 passages.append(Passage(key, key, body))
         codes.extend(item.key for item in search(question, passages))
     rows = [{"ma": code, "noi_dung": indexed[code]}
@@ -179,8 +210,12 @@ def lookup_terms(policy: dict | None, question: str, *, suggest=None) -> dict:
     if not rows and not (" phien ban " in query or query.strip() in ("chinh sach hien hanh", "ma chinh sach")):
         if codes or not suggest:
             return missing
-        candidate = suggest(question, set(answers))
-        if candidate not in answers:
+        candidates = {code for code, phrases in _HINTS.items()
+                      if code in answers and any(f" {phrase} " in query for phrase in phrases)}
+        if not candidates:
+            return missing
+        candidate = suggest(question, candidates)
+        if candidate not in candidates:
             return missing
         rows = [{"ma": candidate, "noi_dung": answers[candidate]}]
     return {"ma_chinh_sach": policy["code"], "phien_ban": policy["version"],

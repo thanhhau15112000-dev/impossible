@@ -27,6 +27,7 @@ class AiSettings(models.TransientModel):
     provider = fields.Selection(PROVIDERS, string="Nhà cung cấp", required=True, default="off")
     api_key = fields.Char(string="API key mới")
     model = fields.Char(string="Model")
+    policy_suggestions = fields.Boolean(string="Gợi ý điều khoản cho nhân viên", default=False)
     has_key = fields.Boolean(string="Đã lưu API key", readonly=True)
 
     def _compute_display_name(self) -> None:
@@ -50,6 +51,7 @@ class AiSettings(models.TransientModel):
         provider = self._param("provider")
         res["provider"] = provider if provider in dict(PROVIDERS) else "off"
         res["model"] = self._param("model") or False
+        res["policy_suggestions"] = provider == "anthropic" and self._param("policy_suggestions") == "1"
         res["has_key"] = bool(self._param("api_key"))
         return res
 
@@ -80,6 +82,8 @@ class AiSettings(models.TransientModel):
             self._set_param("model", model or False)
             if key:
                 self._set_param("api_key", key)
+        enabled = self.provider == "anthropic" and self.policy_suggestions
+        self._set_param("policy_suggestions", "1" if enabled else False)
         # Không giữ key trong bảng tạm.
         self.write({"api_key": False, "has_key": bool(self._param("api_key"))})
 

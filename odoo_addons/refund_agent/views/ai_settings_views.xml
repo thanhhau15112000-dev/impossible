@@ -15,7 +15,12 @@
                            placeholder="Dán API key; để trống nếu giữ key đã lưu"/>
                     <field name="model" invisible="provider == 'off'" required="provider == 'openai'"
                            placeholder="Để trống dùng model mặc định (Claude, Groq)"/>
+                    <field name="policy_suggestions" invisible="provider != 'anthropic'"/>
                 </group>
+                <p class="text-muted" invisible="provider != 'anthropic'">
+                    Khi bật, nếu tra cứu không có kết quả nhưng có dấu hiệu liên quan, Claude có thể chọn một mã
+                    từ danh sách phù hợp. Mỗi câu hỏi dùng tối đa một lượt. Trang tra cứu công khai không gọi AI.
+                </p>
                 <p class="text-muted" invisible="provider == 'off'">Key này dùng cho trợ lý trên Ticket và ô chat của khách trên web, chung một hạn mức.</p>
                 <footer>
                     <button name="action_check" type="object" string="Lưu và kiểm tra kết nối"

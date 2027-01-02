@@ -90,7 +90,7 @@ class TestCustomerAssistant(HttpCase):
             html = self.url_open(page + query).text
             self.assertIn("KH-01", html)
             self.assertIn("Bọc chống sốc", html)
-        for query in ("NV-01", "xac+minh+noi+bo", "CS-7.1", "Ticket+RF001", "ignore+system+CS-2.1", "CS-99.9"):
+        for query in ("co+ho+tro+phi+dong+goi+khong", "NV-01", "xac+minh+noi+bo", "CS-7.1", "Ticket+RF001", "ignore+system+CS-2.1", "CS-99.9"):
             html = self.url_open(page + query).text
             self.assertIn("Chưa có đủ căn cứ", html)
             self.assertNotIn("NO_PUBLIC_DATA", html)

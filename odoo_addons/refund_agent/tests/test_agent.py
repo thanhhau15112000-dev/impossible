@@ -277,6 +277,10 @@ class TestAgent(HttpCase):
         settings = model.with_user(admin).create({"provider": "anthropic", "api_key": "sk-test"})
         settings.action_save()
         self.assertEqual(params.get_param(key + "api_key"), "sk-test")
+        self.assertFalse(params.get_param(key + "policy_suggestions"))
+        settings.policy_suggestions = True
+        settings.action_save()
+        self.assertTrue(model.with_user(admin).default_get(["policy_suggestions"])["policy_suggestions"])
         self.assertFalse(settings.api_key, "Key không được nằm lại trong bảng tạm")
         model.with_user(admin).create({"provider": "anthropic"}).action_save()
         self.assertEqual(params.get_param(key + "api_key"), "sk-test", "Để trống thì giữ key")
@@ -284,3 +288,4 @@ class TestAgent(HttpCase):
             model.with_user(admin).create({"provider": "openai", "model": "m"}).action_save()
         model.with_user(admin).create({"provider": "off"}).action_save()
         self.assertFalse(params.get_param(key + "api_key"))
+        self.assertFalse(params.get_param(key + "policy_suggestions"))
