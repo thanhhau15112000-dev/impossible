@@ -35,6 +35,9 @@ class ReturnStock(models.Model):
                                  readonly=True, ondelete="restrict", check_company=True)
     pos_refund_id = fields.Many2one("pos.order", string="Đơn POS hoàn", copy=False,
                                     readonly=True, ondelete="restrict", check_company=True)
+    added_picking_ids = fields.Many2many(
+        "stock.picking", "refund_case_added_picking_rel", "case_id", "picking_id",
+        string="Phiếu nhập món bổ sung", copy=False, readonly=True)
     _unique_receipt = models.Constraint("UNIQUE(return_picking_id)", "Phiếu đã thuộc Ticket khác.")
 
     def _outgoing(self, line=None):
@@ -46,10 +49,29 @@ class ReturnStock(models.Model):
                               and m.product_id == source.product_id and not m.origin_returned_move_id
                               and m.location_dest_id.usage == "customer")
 
+    def _receipts(self):
+        """Phiếu nhập trả gốc và phiếu của các món bổ sung."""
+        self.ensure_one()
+        return self.return_picking_id | self._added_receipts()
+
+    def _added_receipts(self):
+        # Vai không có quyền kho vẫn mở được Ticket; quyền trên phiếu giữ như phiếu nhập gốc.
+        return self.sudo().added_picking_ids.sudo(self.env.su)
+
+    def _pending_receipt(self):
+        """Phiếu kho đang phải nhận."""
+        self.ensure_one()
+        return self._added_receipts().filtered(lambda p: p.sudo().state != "done")[:1] or self.return_picking_id
+
+    def _pending_lines(self):
+        """Dòng kho chưa nhận. Đã nhận hết thì là mọi dòng."""
+        self.ensure_one()
+        return self.line_ids.filtered(lambda x: not x.received_qty) or self.line_ids
+
     def _receipt_move(self, line):
         """Dòng nhập trả của một sản phẩm trên phiếu do chính Ticket lập."""
         self.ensure_one()
-        return self.return_picking_id.move_ids.filtered(lambda m: m.origin_returned_move_id == self._outgoing(line))
+        return self._receipts().move_ids.filtered(lambda m: m.origin_returned_move_id == self._outgoing(line))
 
     def _available_lots(self, line=None):
         self.ensure_one()
@@ -91,12 +113,13 @@ class ReturnStock(models.Model):
         return "\n".join(f"Sê-ri {lot.name} đang thuộc Ticket {holders[lot.name].name}."
                          for lot in lots if lot.name in holders)
 
-    def _prepare_receipt(self):
+    def _prepare_receipt(self, added=None):
+        """Lập phiếu nhập trả. ``added`` là các dòng bổ sung sau khi đã có phiếu đầu."""
         self.ensure_one()
-        if self.return_picking_id:
+        if added is None and self.return_picking_id:
             raise UserError("Ticket đã có phiếu nhập trả.")
         quantities = {}
-        for line in self.line_ids:
+        for line in self.line_ids if added is None else added:
             origin = self._outgoing(line)
             if len(origin) != 1 or origin.id in quantities:
                 raise UserError("Cần xác định duy nhất một dòng xuất cho từng sản phẩm.")
@@ -126,18 +149,22 @@ class ReturnStock(models.Model):
             })
         receipt.write({"location_dest_id": location.id, "origin": f"{self.name} / {origin.picking_id.name}"})
         receipt.move_ids.location_dest_id = location
-        self.return_picking_id = receipt
+        if added is None:
+            self.return_picking_id = receipt
+        else:
+            self.added_picking_ids = [fields.Command.link(receipt.id)]
         self._log_event("return_picking", reason=receipt.name, rule_code="D17")
 
     def _validate_receipt(self):
         self.ensure_one()
-        picking = self.return_picking_id
+        lines = self._pending_lines()
+        picking = self._pending_receipt()
         if not picking:
             self._prepare_receipt()
             picking = self.return_picking_id
-        if len(picking.move_ids) != len(self.line_ids) or picking.state == "cancel":
+        if len(picking.move_ids) != len(lines) or picking.state == "cancel":
             raise UserError("Kiểm tra lại phiếu nhập trả.")
-        for line in self.line_ids:
+        for line in lines:
             move = picking.move_ids.filtered(lambda m: m.origin_returned_move_id == self._outgoing(line))
             if len(move) != 1 or move.product_uom_qty != line.requested_qty:
                 raise UserError("Cần đối chiếu phiếu nhập trả gốc.")
@@ -158,7 +185,7 @@ class ReturnStock(models.Model):
             move.picked = True
         if picking.state != "done":
             picking.with_context(skip_sms=True, skip_backorder=True, refund_receipt=_RECEIPT).button_validate()
-        for line in self.line_ids:
+        for line in lines:
             move = picking.move_ids.filtered(lambda m: m.origin_returned_move_id == self._outgoing(line))
             if (picking.state != "done" or move.quantity != line.requested_qty
                     or sorted(move.move_line_ids.lot_id.mapped("name")) != sorted((line.reserved_serials or "").splitlines())):
@@ -180,7 +207,7 @@ class ReturnReceipt(models.Model):
     def _action_done(self):
         # Nhận thẳng trên phiếu sẽ bỏ qua đối chiếu sê-ri và làm Ticket lệch với kho.
         if self.env.context.get("refund_receipt") is not _RECEIPT and self.env["refund.case"].sudo().search_count(
-                [("return_picking_id", "in", self.ids)], limit=1):
+                ["|", ("return_picking_id", "in", self.ids), ("added_picking_ids", "in", self.ids)], limit=1):
             raise UserError("Phiếu này thuộc Ticket hoàn tiền. Cần nhận hàng trên Ticket để đối chiếu sê-ri.")
         return super()._action_done()
 
@@ -190,7 +217,8 @@ class ReturnReceipt(models.Model):
         cases = self.env["refund.case"]
         for picking in self:
             # Nhân viên kho không có quyền Ticket vẫn mở được phiếu như bình thường.
-            case = cases.has_access("read") and cases.search([("return_picking_id", "=", picking.id)], limit=1)
+            case = cases.has_access("read") and cases.search(
+                ["|", ("return_picking_id", "=", picking.id), ("added_picking_ids", "=", picking.id)], limit=1)
             picking.refund_case_id = case or False
             picking.refund_guide = picking.refund_next_step = False
             picking.refund_ship_mode = picking.refund_ship_status = picking.refund_ship_ghn_status = False
@@ -209,8 +237,10 @@ class ReturnReceipt(models.Model):
         group, waiting = _WAITING.get(step, (None, None))
         if not group or self.env.user.has_group(group):
             waiting = None
-        if any(case.line_ids.mapped("received_qty")):
-            count = sum(case.line_ids.mapped("received_qty"))
+        returned = self.sudo().move_ids.origin_returned_move_id
+        got = case.sudo().line_ids.filtered(lambda x: x.received_qty and case.sudo()._outgoing(x) in returned)
+        if got:
+            count = sum(got.mapped("received_qty"))
             hint = case.sudo()._next_hint()
             todo = Markup(" Tiếp theo: %s") % (hint[0].lower() + hint[1:]) if hint else ""
             if waiting:

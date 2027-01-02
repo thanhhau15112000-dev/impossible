@@ -101,3 +101,31 @@ docker compose run --rm odoo odoo -d refund_test -u refund_agent --test-tags /re
 - [40 ca gốc và chênh lệch](q05-comparison.md) dùng bảng tính tay Q04. TM-01–07 nằm trong bài đối chứng, TM-08 kiểm voucher, TM-09 kiểm tần suất và TM-10 kiểm phiên bản. [Các phép thử tiền](../tests/test_refund_money.py) bao phủ quy tắc AC-01–11 ở mức tính toán. Chưa thử đồng thời trên hai phiên hoặc kiểm ô chọn ngoài giao diện.
 - [Kiểm tra quyết toán](../tests/test_settlement.py) và [điều kiện biên](../tests/test_policy_boundaries.py) thử các quyết định hủy, giữ chi, duyệt lại và tách vai trò. Các ca K01–K28 trong PR #15 còn cần chạy tích hợp. Chưa có lưu lệnh chi, đặt GHN, gửi thư, xóa tệp hay tạo yêu cầu điều chỉnh thật trong phần này.
 - Bộ nghiệm thu chung vẫn chờ P03 nối `refund_driver.py`. Không suy ra số ca nghiệm thu đạt từ số bài pytest. Dùng bằng chứng từng ca khi bàn giao cho Phong.
+
+## Thiếu món trong nhóm ưu đãi (ITCP-244)
+
+Khi bản tính báo phải trả cả nhóm, Ticket có hai nút cho Tiếp nhận:
+
+- **Thêm món còn thiếu**: chọn món khách mang tới. Ticket quay về chờ nhận hàng, có phiếu nhập trả bổ sung. Kho nhận, kiểm món thêm rồi Tiếp nhận tính lại cả Ticket.
+- **Khách không trả đủ**: ghi lý do, không hoàn tiền. Người duyệt trả hàng đang giữ và đóng Ticket, giống Ticket bị từ chối.
+
+Chưa làm: món đã có trong Ticket nhưng thiếu số lượng (ví dụ mua 2, mới trả 1) thì không tăng số lượng được, chọn **Khách không trả đủ** rồi tạo Ticket mới đủ số lượng. Món bổ sung sai sê-ri thì Kho không nhận.
+
+## Quản lý duyệt và từ chối (ITCP-212)
+
+- Quản lý duyệt mọi khoản hoàn.
+- Ở bước **Chờ phê duyệt**, Quản lý có nút **Từ chối**, bắt buộc ghi lý do. Ticket về **Đã kiểm hàng**, không chi; Tiếp nhận chọn cách trả hàng rồi Quản lý đóng Ticket.
+- Khi khách và Kho ghi khác nhau, Quản lý tự từ chối được, không cần quyền Tiếp nhận.
+- Khách báo hỏng mà Kho không thấy lỗi: Quản lý có nút **Từ chối, không thấy lỗi** khi khách không bổ sung được bằng chứng. Phải ghi lý do, sau đó trả hàng rồi đóng như Ticket bị từ chối.
+- Số lượng, số tiền hoặc cách hoàn đổi sau khi khách đồng ý: trang khách và Ticket hiện phương án cũ, mới (ITCP-235). Khách đồng ý lại thì mới duyệt được. Chưa gửi email.
+
+## Việc cần làm theo vai (Hoạt động của Odoo)
+
+Ticket đến lượt vai nào thì mỗi người thuộc vai đó (cùng công ty) có một "Xử lý Ticket hoàn tiền" ở biểu tượng hoạt động trên thanh trên cùng. Xong bước thì việc tự gỡ, không gửi email.
+
+| Quy tắc | Cách làm |
+| --- | --- |
+| Ai được giao | Cùng nguồn với dòng "Đến lượt bạn / Đang chờ" trên màn hình Ticket |
+| Lượt của khách, Ticket đóng hoặc hủy | Không giao ai |
+| Chi hoàn | Bỏ người đã duyệt khoản đó |
+| Nâng cấp | `-u refund_agent` (19.0.1.7.0 giao việc cho Ticket đang mở), addon cần thêm `mail` |

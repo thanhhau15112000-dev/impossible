@@ -1,10 +1,14 @@
 """Việc khách tự làm trên trang trả hàng, và phần Quản lý xử lý yêu cầu hủy."""
+import logging
 import re
+import unicodedata
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.addons.refund_agent.services.settlement import SettlementState
 from odoo.addons.refund_agent.wizard.return_shipping import METHODS
+
+_logger = logging.getLogger(__name__)
 
 MAX_COMPLAINTS = 3
 PICKUP_FIELDS = ("pickup_name", "pickup_phone", "pickup_address", "pickup_ward", "pickup_province")
@@ -81,13 +85,65 @@ class CustomerRequest(models.Model):
         """Điền sẵn cách trả khách đã chọn, tiếp nhận kiểm lại rồi mới đặt GHN."""
         if self.customer_return_method != "ghn":
             return {"default_method": "counter"}
-        return {"default_method": "ghn", **{"default_" + name: self[name] for name in PICKUP_FIELDS}}
+        # Form đặt vận đơn chọn tỉnh từ danh sách, tên khách gõ khớp thì chọn sẵn.
+        def plain(name):  # "TP Hồ Chí Minh", "Thành phố Hồ Chí Minh" và "Hồ Chí Minh" là một
+            return re.sub(r"^(tp\.?|thành phố|tỉnh)\s*", "", unicodedata.normalize("NFC", name or "").strip().casefold())
+
+        states = self.env["res.country.state"].search([("country_id.code", "=", "VN")])
+        state = states.filtered(lambda s: plain(s.name) == plain(self.pickup_province))[:1]
+        values = {"default_" + name: self[name] for name in PICKUP_FIELDS}
+        if state:
+            values.update(default_pickup_province_id=state.id, default_pickup_province=state.name)
+        return {"default_method": "ghn", **values}
 
     def _evidence_open(self) -> bool:
         return self.state in ("verified", "waiting_return", "received", *HELD_STATES) and not (
             self.checking_payment or self.customer_choice == "decline")
 
+    def _hold_from_portal(self, typed: dict[int, list[str]]) -> None:
+        """FR17: khách gửi hợp lệ thì giữ hàng ngay. Người gọi đã kiểm đúng chủ đơn và số còn trả được.
+
+        ``typed`` là sê-ri khách nhập theo id dòng bán, để trống được.
+        """
+        case = self.sudo()
+        for line in case.line_ids:
+            source = line.sale_line_id or line.pos_line_id
+            if source.product_id.tracking != "serial":
+                continue
+            spare = case._available_lots(line).mapped("name")
+            # Khách hay gõ chữ thường, nên đưa về đúng cách viết của mã trong kho trước khi đối chiếu.
+            exact = {name.casefold(): name for name in spare}
+            names = [name if name in spare else exact.get(name.casefold(), name)
+                     for name in typed.get(source.id) or []]
+            if names:
+                if len(names) != line.requested_qty or len(set(names)) != len(names) or set(names) - set(spare):
+                    raise UserError(f"{line.return_product}: sê-ri không đúng với đơn này. "
+                                    f"Nhập đủ {line.requested_qty} mã hoặc để trống.")
+            elif len(spare) == line.requested_qty:
+                names = spare
+            if names:
+                line.write({"reserved_serials": "\n".join(names)})
+        try:
+            with self.env.cr.savepoint():
+                case._prepare_receipt()
+                if case.customer_return_method == "counter":
+                    case.write({"return_method": "counter"})
+                case._transition_state("verified", "waiting_return", rule_code="D31",
+                                       reason="Khách gửi trên trang trả hàng")
+        except UserError as error:
+            # Ví dụ hàng giao nhiều đợt: giữ ở Đã xác minh để Tiếp nhận xử lý, không chặn khách gửi.
+            _logger.info("Ticket %s chưa tự giữ hàng được: %s", case.name, error)
+
+    def _needs_pickup_booking(self) -> bool:
+        """Khách chọn GHN và hàng đã giữ, còn chờ Tiếp nhận đặt vận đơn."""
+        return (self.state == "waiting_return" and self.customer_return_method == "ghn"
+                and not self.return_method and not any(self.line_ids.mapped("received_qty"))
+                and not self._serial_pending())
+
     def _fault_not_found(self) -> bool:
+        row = self.current_assessment_id
+        if row and row.route == "reject" and row.case_version == self.version:
+            return False
         return self.state == "inspected" and any(
             line.reason_code == "damaged" and line.condition_code in ("khong_loi", "fault_not_reproduced")
             for line in self.line_ids)
@@ -142,6 +198,8 @@ class CustomerRequest(models.Model):
         if self._goods_with_customer():
             self._transition_state(self.state, "cancelled", reason=f"Khách hủy · {reason}", rule_code="D31")
             return
+        # Đang chờ món bổ sung thì bỏ món đó, để Quản lý quyết định được ngay với hàng đang giữ.
+        self.sudo()._drop_waiting_lines(f"Khách xin hủy · {reason}")
         self._apply_cancel_decision("request", reason=reason, read_state=type(self)._settlement_facts,
                                     expected_version=self.version, owner_verified=True)
 
@@ -193,7 +251,7 @@ class CustomerRequest(models.Model):
         return {"type": "ir.actions.client", "tag": "reload"}
 
     def _next_step(self):
-        step = super()._next_step()
+        step = "reserve" if self._needs_pickup_booking() else super()._next_step()
         return False if step and self._cancel_blocks(step) else step
 
     def _turn_role(self):

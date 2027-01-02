@@ -89,11 +89,23 @@ class TestCloseTicket(TransactionCase):
         self.assertTrue(by_approver.can_close)
         with self.assertRaises(AccessError):
             self._close(case, self.intake)
+
+        def todo():
+            self.env.flush_all()
+            case.invalidate_recordset(["activity_ids"])
+            return case.sudo().activity_ids.user_id
+
+        # Chưa chọn cách trả lại hàng thì việc ở Tiếp nhận, chọn xong mới sang Quản lý.
+        self.assertIn(self.intake, todo())
+        self.assertNotIn(self.approver, todo())
         with self.assertRaisesRegex(UserError, "Chọn cách bàn giao"), self.env.cr.savepoint():
             self._close(case, self.approver)
         by_intake.return_channel = "counter"
+        self.assertIn(self.approver, todo())
+        self.assertNotIn(self.intake, todo())
         self._close(case, self.approver)
         self.assertEqual(case.state, "closed")
+        self.assertFalse(todo())
         self.assertFalse(case.payment_id)
         self.assertEqual(self._waiting_stock(case), (0, 0))
         handoff = case.return_picking_id.move_ids.returned_move_ids

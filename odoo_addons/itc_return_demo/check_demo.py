@@ -39,7 +39,7 @@ def check(env):
         controller.start(channel, order.id, **params)
         controller.returns()
         cases=[x['case'] for x in req.render.call_args.args[1]['cards']]
-        assert cases[0].state=='verified' and len(cases[0].line_ids) == 2
+        assert cases[0].state=='waiting_return' and len(cases[0].line_ids) == 2
         print([c.state for c in cases])
         req.env=env(user=env.ref('gocsetup_demo.portal_user_kh02').id,su=False)
         try: controller._case(cases[0].id)

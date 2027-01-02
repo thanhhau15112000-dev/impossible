@@ -74,7 +74,8 @@
     .rf_qty { grid-column: 2; display: flex; align-items: center; gap: 8px; margin: 0; input { width: 6rem; } }
     .rf_note { grid-column: 1 / -1; }
     // Chỉ hỏi thêm khi khách đã chọn lý do. Trình duyệt không hỗ trợ :has thì hiện đủ.
-    .rf_item:has(.rf_reason option[value=""]:checked) :is(.rf_qty, .rf_note) { display: none; }
+    // Ô đã có chữ thì vẫn hiện, để khách thấy món đó chưa được chọn trả.
+    .rf_item:has(.rf_reason option[value=""]:checked) :is(.rf_qty, .rf_note:placeholder-shown) { display: none; }
     form:not(:has(.rf_reason option:not([value=""]):checked)) .rf_after { display: none; }
     .rf_files { display: block; margin: 4px 0 16px; input { margin: 4px 0; } }
     .rf_method { margin: 12px 0; }

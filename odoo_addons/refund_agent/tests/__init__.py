@@ -7,3 +7,4 @@ from . import test_serial_check
 from . import test_ticket_views
 from . import test_agent
 from . import test_permissions_matrix
+from . import test_role_activity

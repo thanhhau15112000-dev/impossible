@@ -89,6 +89,8 @@ stateDiagram-v2
     received --> inspected : Kho ghi kết quả kiểm hàng (D18)
 
     inspected --> received : Kiểm lại hàng (bắt buộc lý do)
+    inspected --> waiting_return : Thêm món còn thiếu của nhóm ưu đãi (bắt buộc ghi món thêm, D21a)
+    waiting_return --> inspected : Khách không mang món bổ sung (bắt buộc lý do, D21a)
     inspected --> waiting_confirm : Đủ căn cứ tính tiền, tạo refund.assessment (D18, Q05, Q07; chặn nếu D11c)
     inspected --> closed : Từ chối / đơn COD chưa thu đã xử lý xong hàng & hết nghĩa vụ (D13, D20, D33)
     inspected --> cancelled : Hủy hợp lệ khi không còn giữ hàng của khách (bắt buộc lý do, giải phóng SL)
@@ -140,6 +142,8 @@ stateDiagram-v2
 | `waiting_return` (chờ xác minh sê-ri) | Nút **Chuyển Quản lý xác minh** trên bước nhận hàng | Nhân viên kho / kiểm định (`D28`) | Đủ số lượng, thiếu ít nhất một sê-ri đã giữ, có ảnh và ghi chú (`CS-3.4`). Nhập mã lạ mà không chọn chuyển Quản lý thì chỉ báo lỗi, không lưu. | Giữ nguyên trạng thái, ghi `serial_status` = `unreadable` hoặc `mismatched`, cửa hàng tạm giữ hàng và chưa nhập kho. Khóa nhận hàng và hủy cho tới khi Quản lý quyết định, chưa lập đề xuất tiền. |
 | `received → inspected` | `action_mark_inspected()` | Nhân viên kho / kiểm định (`D28`) | Mọi dòng của Ticket đã ghi `eligible_qty`, `condition_code`, `inspection_state`, kết quả seal/phụ kiện (`D17`). | Tăng `version`; nếu chưa tái hiện lỗi đặt `refund.case.line.inspection_state = 'fault_not_reproduced'` (`D11c`), giữ ở `inspected` không trừ phí; khi khách bổ sung bằng chứng cho phép kiểm lại và lưu lịch sử từng lần kiểm vào `refund.event`. |
 | `inspected → received` | `action_recheck()` | NV tiếp nhận / kiểm định; khách yêu cầu kiểm lại trên portal | **Bắt buộc nhập lý do**; chặn nếu có `refund.payout` đang `processing`/`reconciling`. | Bỏ kết quả kiểm và đề xuất hiện hành, tăng `version`, ghi `refund.event`. |
+| `inspected → waiting_return` | Nút **Thêm món còn thiếu** | NV tiếp nhận | Bản tính báo phải trả cả nhóm; món cùng đơn, chưa thuộc Ticket khác. | Thêm dòng, lập phiếu nhập trả bổ sung để Kho nhận và kiểm (`D21a`). |
+| `waiting_return → inspected` | Nút **Khách không trả đủ** | NV tiếp nhận | **Bắt buộc nhập lý do**; chỉ khi món bổ sung chưa nhận. | Hủy phiếu nhập bổ sung, bỏ dòng chưa nhận, ghi kết luận từ chối để trả hàng và đóng. |
 | `waiting_confirm / waiting_approval / approved → inspected` | `action_reopen_inspection()` | NV tiếp nhận / kiểm định; khách trên portal (từ `waiting_confirm`) | Phương án cũ không còn dùng được (sửa dữ liệu, khách yêu cầu xem lại hoặc từ chối) **và chưa có phương án mới**. **Bắt buộc nhập lý do**; chặn nếu có `refund.payout` đang `processing`/`reconciling`. | Vô hiệu hóa xác nhận khách và `approved_assessment_id` cũ, tăng `version`, ghi `refund.event`. |
 | `waiting_return → verified` | `action_shipping_cancel()` | NV tiếp nhận | GHN xác nhận hủy vận đơn trước khi lấy hàng (`D15`). | Giải phóng SL/serial đang giữ (`D31`), ghi `refund.event`. |
 | `inspected → waiting_confirm` | `action_propose()` | NV tiếp nhận / hệ thống gọi `Q05` + `Q07` | Đã kiểm kê xong (`D18`), `inspection_state != 'fault_not_reproduced'` (`D11c`), `amount_status == 'known'` (không thiếu căn cứ thu/giá/chính sách), không vi phạm trả cả nhóm `D21a`. | Tạo bản ghi `refund.assessment` mới gắn `case_version` hiện tại, cập nhật `current_assessment_id`, ghi `refund.event`. |

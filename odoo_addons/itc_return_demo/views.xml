@@ -1,4 +1,21 @@
 <odoo>
+    <record id="view_approval_reject" model="ir.ui.view">
+        <field name="name">refund.approval.reject.form</field>
+        <field name="model">refund.approval.reject</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="case_id" invisible="1"/>
+                <field name="revision" invisible="1"/>
+                <field name="assessment_id" invisible="1"/>
+                <p>Từ chối thì không chi tiền. Hàng đã nhận được trả lại khách rồi mới đóng Ticket.</p>
+                <group><field name="reason" placeholder="Ghi lý do từ chối"/></group>
+                <footer>
+                    <button name="action_apply" type="object" string="Xác nhận từ chối" class="btn-danger"/>
+                    <button special="cancel" string="Quay lại" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
     <record id="view_return_flow_prefill" model="ir.ui.view">
         <field name="name">refund.flow.form.demo</field>
         <field name="model">refund.flow</field>
@@ -43,6 +60,9 @@
                     <field name="pickup_display" invisible="customer_return_method != 'ghn'"/>
                     <field name="complaint_count" invisible="not complaint_count"/>
                 </group>
+                <div class="alert alert-warning" role="alert" invisible="not offer_change">
+                    <field name="offer_change" nolabel="1" class="mb-0"/>
+                </div>
                 <group>
                     <field name="approval_level" invisible="not approval_level or amount_breakdown or customer_choice == 'decline'"/>
                     <field name="customer_choice" invisible="not customer_choice"/>
@@ -86,6 +106,12 @@
                     <button name="action_demo_approve" string="Duyệt phương án" type="object"
                             groups="refund_agent.group_refund_manager" invisible="state != 'waiting_approval' or not turn_mine or cancel_hold == 'requested'"
                             class="btn-primary" confirm="Duyệt đúng phương án khách đã xác nhận?"/>
+                    <button name="action_open_reject" string="Từ chối" type="object"
+                            groups="refund_agent.group_refund_manager" invisible="state != 'waiting_approval' or not turn_mine or cancel_hold == 'requested'"
+                            class="btn-outline-danger"/>
+                    <field name="can_reject_unproven" invisible="1"/>
+                    <button name="action_open_reject" string="Từ chối, không thấy lỗi" type="object"
+                            invisible="not can_reject_unproven" class="btn-outline-danger"/>
                     <button name="action_demo_pay" string="Ghi nhận chi mô phỏng" type="object"
                             groups="refund_agent.group_refund_payout" invisible="state != 'approved' or checking_payment or not turn_mine or cancel_hold != 'none'"
                             class="btn-primary" confirm="Lập chứng từ hoàn trong database thử?"/>
@@ -101,6 +127,14 @@
                 </div>
             </xpath>
         </field>
+    </record>
+    <record id="approval_reject_access" model="ir.model.access">
+        <field name="name">refund.approval.reject manager</field>
+        <field name="model_id" ref="model_refund_approval_reject"/>
+        <field name="group_id" ref="refund_agent.group_refund_manager"/>
+        <field name="perm_read" eval="1"/>
+        <field name="perm_write" eval="1"/>
+        <field name="perm_create" eval="1"/>
     </record>
     <record id="compensation_edit_access" model="ir.model.access">
         <field name="name">Sửa bồi thường</field>
@@ -189,6 +223,7 @@
                             t-att-class="'done' if card['done'] or step_index &lt; card['step'] else ('current' if step_index == card['step'] else '')"
                             t-att-aria-current="'step' if step_index == card['step'] else None"><t t-out="step_index + 1"/>. <t t-out="step"/></li>
                     </ol>
+                    <div t-if="c.offer_change" class="alert alert-warning" role="alert" t-out="c.offer_change"/>
                     <div t-if="card['amount']" class="rf_money">
                         <span class="rf_label d-inline" t-out="card['amount_label']"/><t t-if="card['amount_label'] != 'Số tiền đã hoàn'"><span class="rf_help" tabindex="0">?<span role="tooltip">Số tiền cửa hàng dự kiến trả lại. Chỉ được chi sau khi bạn đồng ý và cửa hàng duyệt.</span></span></t>
                         <strong class="d-block" t-out="card['amount']"/>
@@ -241,7 +276,7 @@
                             <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                             <input type="file" name="evidence" multiple="multiple" required="required" class="form-control mb-2"
                                    accept=".jpg,.jpeg,.png,.webp,.mp4,.mov" aria-label="Ảnh hoặc video"/>
-                            <span class="rf_label mb-2">Cả yêu cầu tối đa 6 ảnh và 1 video</span>
+                            <span class="rf_label mb-2">Cả yêu cầu tối đa 6 ảnh và 1 video. Có video thì cần ít nhất 1 ảnh</span>
                             <button class="btn rf_secondary">Gửi</button>
                         </form>
                     </details>
@@ -277,22 +312,25 @@
                     <form t-att-action="'/my/returns/request/%s/%s' % (it[0],it[1].id)" method="post" enctype="multipart/form-data">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                         <input type="hidden" name="request_key" t-att-value="it[3]"/>
+                        <t t-set="form" t-value="typed if open_order == '%s-%s' % (it[0], it[1].id) else {}"/>
                         <div t-foreach="it[2]" t-as="entry" class="rf_item">
                             <t t-set="lid" t-value="entry[0].line_ref.line_id"/>
                             <span class="rf_name" t-out="entry[0].product_name"/>
                             <select class="form-select rf_reason" t-att-name="'reason_%s' % lid"
                                     t-att-aria-label="'Trả ' + entry[0].product_name">
                                 <option value="">Không trả</option>
-                                <option value="damaged">Trả: hỏng hoặc lỗi</option>
-                                <option value="wrong_item">Trả: giao sai hàng</option>
-                                <option value="not_as_described">Trả: khác mô tả</option>
-                                <option value="change_of_mind">Trả: đổi ý</option>
+                                <option value="damaged" t-att-selected="'selected' if form.get('reason_%s' % lid) == 'damaged' else None">Trả: hỏng hoặc lỗi</option>
+                                <option value="wrong_item" t-att-selected="'selected' if form.get('reason_%s' % lid) == 'wrong_item' else None">Trả: giao sai hàng</option>
+                                <option value="not_as_described" t-att-selected="'selected' if form.get('reason_%s' % lid) == 'not_as_described' else None">Trả: khác mô tả</option>
+                                <option value="change_of_mind" t-att-selected="'selected' if form.get('reason_%s' % lid) == 'change_of_mind' else None">Trả: đổi ý</option>
                             </select>
                             <label t-if="entry[1] &gt; 1" class="rf_qty">Số lượng
-                                <input type="number" t-att-name="'qty_%s' % lid" value="1" min="1" t-att-max="entry[1]" class="form-control"/>
+                                <input type="number" t-att-name="'qty_%s' % lid" t-att-value="form.get('qty_%s' % lid, '1')" min="1" t-att-max="entry[1]" class="form-control"/>
                             </label>
                             <input t-else="" type="hidden" t-att-name="'qty_%s' % lid" value="1"/>
-                            <input type="text" t-att-name="'note_%s' % lid" maxlength="500" class="form-control rf_note"
+                            <input t-if="lid in it[4]" type="text" t-att-name="'serial_%s' % lid" t-att-value="form.get('serial_%s' % lid)" maxlength="500" class="form-control rf_note"
+                                   aria-label="Số sê-ri" placeholder="Số sê-ri trên máy, nhiều chiếc thì cách nhau dấu phẩy (không bắt buộc)"/>
+                            <input type="text" t-att-name="'note_%s' % lid" t-att-value="form.get('note_%s' % lid)" maxlength="500" class="form-control rf_note"
                                    aria-label="Mô tả tình trạng" placeholder="Mô tả tình trạng (không bắt buộc)"/>
                         </div>
                         <div class="rf_after">
@@ -300,20 +338,20 @@
                                 <legend class="fs-6">Bạn trả hàng bằng cách nào?</legend>
                                 <label t-foreach="methods" t-as="method" class="d-block">
                                     <input type="radio" name="return_method" t-att-value="method[0]"
-                                           t-att-checked="'checked' if method_index == 0 else None"/> <t t-out="method[1]"/>
+                                           t-att-checked="'checked' if (method[0] == form['return_method'] if form.get('return_method') else method_index == 0) else None"/> <t t-out="method[1]"/>
                                 </label>
                                 <div class="rf_pickup">
-                                    <input type="text" name="pickup_name" t-att-value="pickup['pickup_name']" maxlength="200" class="form-control" aria-label="Người gửi" placeholder="Người gửi"/>
-                                    <input type="tel" name="pickup_phone" t-att-value="pickup['pickup_phone']" maxlength="20" class="form-control" aria-label="Điện thoại" placeholder="Điện thoại"/>
-                                    <input type="text" name="pickup_address" t-att-value="pickup['pickup_address']" maxlength="200" class="form-control" aria-label="Số nhà, đường" placeholder="Số nhà, đường"/>
-                                    <input type="text" name="pickup_ward" t-att-value="pickup['pickup_ward']" maxlength="200" class="form-control" aria-label="Phường / xã" placeholder="Phường / xã"/>
-                                    <input type="text" name="pickup_province" t-att-value="pickup['pickup_province']" maxlength="200" class="form-control" aria-label="Tỉnh / thành phố" placeholder="Tỉnh / thành phố"/>
+                                    <input type="text" name="pickup_name" t-att-value="form.get('pickup_name', pickup['pickup_name'])" maxlength="200" class="form-control" aria-label="Người gửi" placeholder="Người gửi"/>
+                                    <input type="tel" name="pickup_phone" t-att-value="form.get('pickup_phone', pickup['pickup_phone'])" maxlength="20" class="form-control" aria-label="Điện thoại" placeholder="Điện thoại"/>
+                                    <input type="text" name="pickup_address" t-att-value="form.get('pickup_address', pickup['pickup_address'])" maxlength="200" class="form-control" aria-label="Số nhà, đường" placeholder="Số nhà, đường"/>
+                                    <input type="text" name="pickup_ward" t-att-value="form.get('pickup_ward', pickup['pickup_ward'])" maxlength="200" class="form-control" aria-label="Phường / xã" placeholder="Phường / xã"/>
+                                    <input type="text" name="pickup_province" t-att-value="form.get('pickup_province', pickup['pickup_province'])" maxlength="200" class="form-control" aria-label="Tỉnh / thành phố" placeholder="Tỉnh / thành phố"/>
                                 </div>
                             </fieldset>
                             <label class="rf_files">Ảnh hoặc video (không bắt buộc)
                                 <input type="file" name="evidence" multiple="multiple" class="form-control"
                                        accept=".jpg,.jpeg,.png,.webp,.mp4,.mov"/>
-                                <span class="rf_label">Tối đa 6 ảnh (mỗi ảnh 5 MB) và 1 video 50 MB</span>
+                                <span class="rf_label">Tối đa 6 ảnh (mỗi ảnh 5 MB) và 1 video 50 MB, có video thì cần ít nhất 1 ảnh</span>
                             </label>
                             <button class="btn rf_secondary">Gửi yêu cầu</button>
                         </div>

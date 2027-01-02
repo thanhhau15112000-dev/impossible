@@ -7,6 +7,9 @@ from odoo.exceptions import UserError, ValidationError
 
 from .refund_case import serialize_event_value
 
+# Chỉ bước thêm món còn thiếu (D21a) được thêm dòng sau khi đã tạo Ticket.
+_ADD_LINES = object()
+
 # Các trường đầu vào ảnh hưởng xét điều kiện / tính tiền -> đổi sẽ tăng version trên refund.case
 LINE_VERSION_TRIGGER_FIELDS: frozenset[str] = frozenset(
     {
@@ -231,6 +234,8 @@ class RefundCaseLine(models.Model):
             if qty is None or qty <= 0:
                 raise ValidationError("Số lượng yêu cầu (requested_qty) phải lớn hơn 0.")
         records = super().create(vals_list)
+        if self.env.context.get("refund_add_lines") is _ADD_LINES:
+            return records
         for case in records.case_id:
             if case.state != "draft" or case.line_ids - records:
                 raise ValidationError("Chỉ thêm dòng khi tạo Ticket.")

@@ -530,10 +530,12 @@ class RefundOrderSource(models.AbstractModel):
     @api.model
     def _stock_returned_qty(self, line: Any, ticket_moves: Any) -> float:
         moves = self._stock_return_moves(line) - ticket_moves
-        closed = self.env["refund.case"].search([
-            # Ticket đã hủy cũng có thể đã trả hàng lại cho khách.
-            ("return_picking_id", "in", moves.picking_id.ids), ("state", "in", ("closed", "cancelled")),
-        ]).return_picking_id
+        # Ticket đã hủy cũng có thể đã trả hàng lại cho khách.
+        tickets = self.env["refund.case"].search([
+            ("state", "in", ("closed", "cancelled")), "|", ("return_picking_id", "in", moves.picking_id.ids),
+            ("added_picking_ids", "in", moves.picking_id.ids),
+        ])
+        closed = tickets.return_picking_id | tickets.added_picking_ids
         # Hàng bị từ chối đã bàn giao lại cho khách thì không tính là đã trả.
         return sum(
             move.product_uom._compute_quantity(move.quantity, line.product_uom_id, round=False)

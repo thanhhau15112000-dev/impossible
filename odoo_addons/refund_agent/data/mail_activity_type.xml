@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mail_activity_role_turn" model="mail.activity.type">
+        <field name="name">Xử lý Ticket hoàn tiền</field>
+        <field name="res_model">refund.case</field>
+        <field name="icon">fa-tasks</field>
+    </record>
+</odoo>
