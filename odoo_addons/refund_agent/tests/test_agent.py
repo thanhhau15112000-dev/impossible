@@ -282,5 +282,34 @@ class TestAgent(HttpCase):
         self.assertEqual(params.get_param(key + "api_key"), "sk-test", "Để trống thì giữ key")
         with self.assertRaises(UserError):
             model.with_user(admin).create({"provider": "openai", "model": "m"}).action_save()
+        with self.assertRaises(UserError):
+            model.with_user(admin).create({
+                "provider": "anthropic", "api_key": "sk-test", "base_url": "http://example.com",
+            }).action_save()
+        model.with_user(admin).create({
+            "provider": "anthropic", "api_key": "sk-proxy", "model": "nghi/claude-sonnet-5.6",
+            "base_url": "https://api.example.com/",
+        }).action_save()
+        self.assertEqual(params.get_param(key + "base_url"), "https://api.example.com")
+        # Đổi base_url mà không nhập lại key thì phải chặn để khỏi gửi key cũ sang host khác.
+        with self.assertRaises(UserError):
+            model.with_user(admin).create({
+                "provider": "anthropic", "base_url": "https://other.example.com",
+            }).action_save()
+        seen: list[tuple[str, dict[str, str], dict[str, Any]]] = []
+
+        def fake_post(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float) -> tuple[int, Any]:
+            seen.append((url, headers, body))
+            return 200, {"stop_reason": "end_turn", "content": [{"type": "text", "text": "OK"}]}
+
+        with patch("odoo.addons.refund_agent.wizard.ai_settings._post", fake_post):
+            model.with_user(admin).create({
+                "provider": "anthropic", "model": "nghi/claude-sonnet-5.6",
+                "base_url": "https://api.example.com",
+            }).action_check()
+        self.assertEqual(seen[0][0], "https://api.example.com/v1/messages")
+        self.assertNotIn("anthropic-beta", seen[0][1])
+        self.assertNotIn("fallbacks", seen[0][2])
         model.with_user(admin).create({"provider": "off"}).action_save()
         self.assertFalse(params.get_param(key + "api_key"))
+        self.assertFalse(params.get_param(key + "base_url"))

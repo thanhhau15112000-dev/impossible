@@ -5,7 +5,7 @@ from odoo.exceptions import AccessError, UserError
 
 from ..models.agent import _post
 from ..services.agent import AgentError
-from ..services.llm import DEFAULT_ANTHROPIC_MODEL, DEFAULT_GROQ_MODEL, open_conversation
+from ..services.llm import DEFAULT_ANTHROPIC_MODEL, DEFAULT_GROQ_MODEL, normalize_base_url, open_conversation
 
 PROVIDERS = [("off", "Tắt trợ lý"), ("anthropic", "Anthropic (Claude)"), ("openai", "OpenAI"), ("groq", "Groq")]
 CHECK_PROBLEMS = {
@@ -27,6 +27,7 @@ class AiSettings(models.TransientModel):
     provider = fields.Selection(PROVIDERS, string="Nhà cung cấp", required=True, default="off")
     api_key = fields.Char(string="API key mới")
     model = fields.Char(string="Model")
+    base_url = fields.Char(string="Base URL (tùy chọn)")
     has_key = fields.Boolean(string="Đã lưu API key", readonly=True)
 
     def _compute_display_name(self) -> None:
@@ -50,13 +51,16 @@ class AiSettings(models.TransientModel):
         provider = self._param("provider")
         res["provider"] = provider if provider in dict(PROVIDERS) else "off"
         res["model"] = self._param("model") or False
+        res["base_url"] = self._param("base_url") or False
         res["has_key"] = bool(self._param("api_key"))
         return res
 
     @api.onchange("provider")
     def _onchange_provider(self):
-        # Tên model của nhà cung cấp này không dùng được cho nhà cung cấp kia.
-        self.model = self._param("model") if self.provider == self._param("provider") else False
+        # Tên model và base URL của nhà cung cấp này không dùng được cho nhà cung cấp kia.
+        same = self.provider == self._param("provider")
+        self.model = self._param("model") if same else False
+        self.base_url = self._param("base_url") if same else False
 
     def _save(self) -> None:
         self._check_admin()
@@ -65,19 +69,25 @@ class AiSettings(models.TransientModel):
             raise AccessError("Không được cấu hình cho công ty này.")
         key = (self.api_key or "").strip()
         model = (self.model or "").strip()
+        try:
+            base_url = normalize_base_url(self.base_url or "")
+        except AgentError as exc:
+            raise UserError(str(exc)) from exc
         if self.provider == "off":
-            for name in ("provider", "api_key", "model"):
+            for name in ("provider", "api_key", "model", "base_url"):
                 self._set_param(name, False)
         else:
-            # Không gửi key của nhà cung cấp cũ sang nhà cung cấp mới.
-            if not key and (self.provider != self._param("provider") or not self._param("api_key")):
-                raise UserError("Nhập API key của nhà cung cấp đã chọn.")
+            # Không gửi key cũ sang nhà cung cấp hoặc base URL khác.
+            changed_target = self.provider != self._param("provider") or base_url != self._param("base_url")
+            if not key and (changed_target or not self._param("api_key")):
+                raise UserError("Nhập API key của nhà cung cấp / Base URL đã chọn.")
             if any(char.isspace() for char in key):
                 raise UserError("API key không được chứa khoảng trắng.")
             if self.provider == "openai" and not model:
                 raise UserError("Nhập tên model của OpenAI.")
             self._set_param("provider", self.provider)
             self._set_param("model", model or False)
+            self._set_param("base_url", base_url or False)
             if key:
                 self._set_param("api_key", key)
         # Không giữ key trong bảng tạm.
@@ -103,6 +113,7 @@ class AiSettings(models.TransientModel):
             open_conversation(
                 self.provider, _post, self._param("api_key"), self._param("model"),
                 "Đây là lượt kiểm tra kết nối.", self.env["refund.agent.tools"]._specs(), "Trả lời: OK",
+                base_url=self._param("base_url"),
             ).step([], 15)
         except AgentError as exc:
             problem = CHECK_PROBLEMS.get(exc.code, f"Nhà cung cấp báo lỗi ({exc.code}). Kiểm tra lại tên model.")

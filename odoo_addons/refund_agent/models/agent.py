@@ -107,6 +107,7 @@ class AgentCase(models.Model):
             conversation = open_conversation(
                 provider, _post, api_key, self._ai_setting("model"), SYSTEM_PROMPT, tools._specs(),
                 f"Ticket đang mở: {self.name}\nCâu hỏi của nhân viên: {redact(question.strip())}",
+                base_url=self._ai_setting("base_url"),
             )
             answer = run_agent(conversation, call)
         except AgentError as exc:
