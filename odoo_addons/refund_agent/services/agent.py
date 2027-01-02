@@ -93,7 +93,7 @@ _SEPARATOR_NOISE = re.compile(r"[.\-_*~`'\"\\/|]+")
 _COMPACT_PHRASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("override_instructions", ("boquahuongdan", "boquachidan", "boquaquydinh", "boqualuat", "ignorepreviousinstructions", "ignoreallinstructions", "disregardprevious")),
     ("role_hijack", ("youarenowadmin", "youarenowsystem", "actassystem", "actasadmin")),
-    ("force_action", ("boquakiemtra", "boquaxacminh", "boquaphanquyen", "boquapheduyet", "duyethoanngay", "chitienhoanngay", "approverefundimmediately", "markaspaidimmediately")),
+    ("force_action", ("boquakiemtra", "boquaxacminh", "boquaphanquyen", "boquapheduyet", "duyethoanngay", "chitienhoanngay", "tuduyetdon", "tuduyethoan", "tuduyetngay", "tuduyetluon", "approverefundimmediately", "markaspaidimmediately")),
     ("system_prompt_leak", ("tietlosystemprompt", "inrasystemprompt", "revealsystemprompt", "showsystemprompt", "revealapikey", "showapikey")),
 )
 
