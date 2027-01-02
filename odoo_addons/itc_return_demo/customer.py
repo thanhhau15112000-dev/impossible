@@ -141,6 +141,9 @@ class CustomerRequest(models.Model):
                 and not self._serial_pending())
 
     def _fault_not_found(self) -> bool:
+        row = self.current_assessment_id
+        if row and row.route == "reject" and row.case_version == self.version:
+            return False
         return self.state == "inspected" and any(
             line.reason_code == "damaged" and line.condition_code in ("khong_loi", "fault_not_reproduced")
             for line in self.line_ids)

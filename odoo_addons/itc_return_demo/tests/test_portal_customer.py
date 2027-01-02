@@ -329,6 +329,47 @@ class TestPortalCustomer(HttpCase):
         self.assertEqual(self._attachments(case), 1)
         self.assertIn("Khách gửi thêm ảnh", case.with_user(self.staff).next_hint)
 
+    def test_manager_rejects_when_fault_is_not_proven(self):
+        """BR34, ITCP-212: khách báo hỏng, Kho không thấy lỗi thì Quản lý kết thúc được."""
+        case, _page = self._send()
+        self._received(case)
+        self._step(case, self.inspector, condition="khong_loi", seal="intact", disposition="stock")
+        self.assertFalse(case.with_user(self.staff).can_reject_unproven)
+        manager = case.with_user(self.manager)
+        self.assertTrue(manager.can_reject_unproven)
+        context = manager.action_open_reject()["context"]
+        model = self.env["refund.approval.reject"].with_context(**context)
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            model.with_user(self.staff).create({"reason": "Thử"}).action_apply()
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            model.with_user(self.manager).create({"reason": "  "}).action_apply()
+        model.with_user(self.manager).create({"reason": "Khách không có thêm bằng chứng"}).action_apply()
+        self.env.invalidate_all()
+        self.assertEqual((case.state, case.current_assessment_id.route), ("inspected", "reject"))
+        self.assertFalse(manager.can_reject_unproven)
+        page = self.url_open("/my/returns").text
+        self.assertIn("không đủ điều kiện hoàn tiền", page)
+        case.with_user(self.staff).write({"return_channel": "counter"})
+        case.with_user(self.manager).action_demo_close()
+        self.assertIn(case.state, ("closed", "cancelled"))
+
+    def test_unpaid_order_ends_without_money(self):
+        """Đơn chưa thu tiền: không hoàn, CSKH đóng được, không có chứng từ chi."""
+        order, line = self._serial_order(["COD-1"])
+        order._create_invoices().action_post()
+        self.order, self.line = order, line
+        case, _page = self._send(**{f"serial_{line.id}": "COD-1"})
+        self._received(case)
+        self._step(case, self.inspector)
+        self._step(case, self.staff)
+        self.assertEqual((case.state, case.current_assessment_id.route), ("inspected", "unpaid"))
+        self.assertIn("chưa thu tiền", self.url_open("/my/returns").text)
+        with self.assertRaises(UserError):
+            case.with_user(self.cashier).action_demo_pay()
+        case.with_user(self.staff).action_demo_close()
+        self.assertEqual(case.state, "closed")
+        self.assertFalse(case.payment_id or case.credit_id)
+
     def test_other_customer_cannot_see_or_touch(self):
         case, _page = self._send()
         self._login(1)

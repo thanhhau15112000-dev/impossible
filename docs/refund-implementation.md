@@ -116,6 +116,8 @@ Chưa làm: món đã có trong Ticket nhưng thiếu số lượng (ví dụ mu
 - Quản lý duyệt mọi khoản hoàn.
 - Ở bước **Chờ phê duyệt**, Quản lý có nút **Từ chối**, bắt buộc ghi lý do. Ticket về **Đã kiểm hàng**, không chi; Tiếp nhận chọn cách trả hàng rồi Quản lý đóng Ticket.
 - Khi khách và Kho ghi khác nhau, Quản lý tự từ chối được, không cần quyền Tiếp nhận.
+- Khách báo hỏng mà Kho không thấy lỗi: Quản lý có nút **Từ chối, không thấy lỗi** khi khách không bổ sung được bằng chứng. Phải ghi lý do, sau đó trả hàng rồi đóng như Ticket bị từ chối.
+- Số lượng, số tiền hoặc cách hoàn đổi sau khi khách đồng ý: trang khách và Ticket hiện phương án cũ, mới (ITCP-235). Khách đồng ý lại thì mới duyệt được. Chưa gửi email.
 
 ## Việc cần làm theo vai (Hoạt động của Odoo)
 

@@ -109,6 +109,9 @@
                     <button name="action_open_reject" string="Từ chối" type="object"
                             groups="refund_agent.group_refund_manager" invisible="state != 'waiting_approval' or not turn_mine or cancel_hold == 'requested'"
                             class="btn-outline-danger"/>
+                    <field name="can_reject_unproven" invisible="1"/>
+                    <button name="action_open_reject" string="Từ chối, không thấy lỗi" type="object"
+                            invisible="not can_reject_unproven" class="btn-outline-danger"/>
                     <button name="action_demo_pay" string="Ghi nhận chi mô phỏng" type="object"
                             groups="refund_agent.group_refund_payout" invisible="state != 'approved' or checking_payment or not turn_mine or cancel_hold != 'none'"
                             class="btn-primary" confirm="Lập chứng từ hoàn trong database thử?"/>

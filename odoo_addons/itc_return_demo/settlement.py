@@ -46,13 +46,16 @@ class ApprovalReject(models.TransientModel):
 
     case_id = fields.Many2one("refund.case", string="Ticket", required=True, readonly=True)
     revision = fields.Integer(required=True, readonly=True)
-    assessment_id = fields.Many2one("refund.assessment", required=True, readonly=True)
+    assessment_id = fields.Many2one("refund.assessment", readonly=True)
     reason = fields.Text(string="Lý do từ chối", required=True)
 
     def action_apply(self) -> dict:
         self.ensure_one()
         self.check_access("read")
-        self.case_id._reject_approval(self.assessment_id, self.revision, self.reason)
+        if self.case_id.state == "inspected":
+            self.case_id._reject_unproven(self.revision, self.reason)
+        else:
+            self.case_id._reject_approval(self.assessment_id, self.revision, self.reason)
         return {"type": "ir.actions.client", "tag": "reload"}
 
 
@@ -91,6 +94,7 @@ class Settlement(models.Model):
     agreed_offer_id = fields.Many2one("refund.assessment", readonly=True, copy=False)
     offer_change = fields.Char(string="Phương án thay đổi", compute="_offer_change", compute_sudo=True)
     demo_unpaid = fields.Boolean(compute="_is_unpaid")
+    can_reject_unproven = fields.Boolean(compute="_can_reject_unproven")
     can_close = fields.Boolean(compute="_can_close")
     waiting_approver_close = fields.Boolean(compute="_can_close")
     can_choose_return = fields.Boolean(compute="_can_close")
@@ -111,6 +115,13 @@ class Settlement(models.Model):
             case.evidence_ids = self.env["ir.attachment"].search([
                 ("res_model", "=", case._name), ("res_id", "=", case.id), ("res_field", "=", False),
             ])
+
+    @api.depends("state", "version", "current_assessment_id", "cancel_hold", "line_ids.condition_code")
+    @api.depends_context("uid")
+    def _can_reject_unproven(self):
+        manager = self.env.user.has_group("refund_agent.group_refund_manager")
+        for case in self:
+            case.can_reject_unproven = manager and case.cancel_hold == "none" and case._fault_not_found()
 
     @api.depends("state", "version", "current_assessment_id", "agreed_offer_id")
     def _offer_change(self):
@@ -344,16 +355,36 @@ class Settlement(models.Model):
         reason = (reason or "").strip()
         if not reason or len(reason) > 500:
             raise UserError("Cần ghi lý do từ chối trong 500 ký tự.")
-        result = self.env["refund.assessment"].sudo().create({
-            "company_id": self.company_id.id, "case_id": self.id, "case_name": self.name,
-            "case_version": self.version, "evaluated_at": fields.Datetime.now(),
-            "route": "reject", "amount_status": "not_applicable",
-            "explanation": "Từ chối duyệt · " + reason,
-            "evidence": {"previous": row.id, "collected": row.evidence.get("collected"),
-                         "settlement": {"total": 0, "methods": [], "approver": None}},
-        })
+        result = self._rejection("Từ chối duyệt · " + reason, row)
         self._transition_state("waiting_approval", "inspected", reason=reason, rule_code="D28")
         self.sudo().write({"customer_choice": False, "customer_feedback": False, "demo_confirmed_id": False})
+        result._attach_to_case(self)
+
+    def _rejection(self, explanation, previous):
+        """Bản đánh giá kết luận không hoàn, do Quản lý quyết định."""
+        return self.env["refund.assessment"].sudo().create({
+            "company_id": self.company_id.id, "case_id": self.id, "case_name": self.name,
+            "case_version": self.version, "evaluated_at": fields.Datetime.now(),
+            "route": "reject", "amount_status": "not_applicable", "explanation": explanation,
+            "evidence": {"previous": previous.id, "collected": (previous.sudo().evidence or {}).get("collected"),
+                         "settlement": {"total": 0, "methods": [], "approver": None}},
+        })
+
+    def _reject_unproven(self, revision, reason):
+        """BR34: Kho chưa thấy lỗi, khách không bổ sung được bằng chứng thì Quản lý từ chối."""
+        self.ensure_one()
+        if self.env.cr.dbname != DEMO_DATABASE:
+            raise UserError("Chức năng mô phỏng chỉ dùng trong gocsetup_demo.")
+        if not self.env.user.has_group("refund_agent.group_refund_manager"):
+            raise AccessError("Thiếu quyền xử lý.")
+        self._lock_decision()
+        if revision != self.version or self.cancel_hold != "none" or not self._fault_not_found():
+            raise UserError("Ticket đã thay đổi. Mở lại Ticket.")
+        reason = (reason or "").strip()
+        if not reason or len(reason) > 500:
+            raise UserError("Cần ghi lý do từ chối trong 500 ký tự.")
+        result = self._rejection("Từ chối, thiếu bằng chứng lỗi · " + reason, self.current_assessment_id)
+        self._log_event("manager_rejected", reason=reason, rule_code="D14")
         result._attach_to_case(self)
 
     def _allocations(self, amount):
