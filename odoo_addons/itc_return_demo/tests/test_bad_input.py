@@ -40,6 +40,23 @@ class TestBadInput(base.TestPortalCustomer):
         case, page = self._send(**{**GHN, "pickup_phone": "+84 901.234-567"})
         self.assertEqual(case.pickup_phone, "+84901234567", page[:200])
 
+    def test_form_keeps_what_the_customer_typed(self):
+        lid = self.line.id
+        case, page = self._send(**{**GHN, f"qty_{lid}": "99", f"note_{lid}": "Vỡ góc trái"})
+        self.assertFalse(case)
+        for kept in ('value="Vỡ góc trái"', 'value="1 Lê Lợi"', 'value="Bến Thành"'):
+            self.assertIn(kept, page)
+        self.assertRegex(page, r'<option value="damaged" selected="selected"')
+        self.assertRegex(page, r'value="ghn"[^>]*checked="checked"')
+
+    def test_note_without_reason_is_not_silently_dropped(self):
+        lid = self.line.id
+        for field in ("note", "serial"):
+            case, page = self._send(**{f"reason_{lid}": "", f"{field}_{lid}": "Vỡ góc trái"})
+            with self.subTest(field):
+                self.assertFalse(case)
+                self.assertIn("chưa chọn lý do trả", page)
+
     def test_wrong_files(self):
         for label, files in (
                 ("tệp chữ đổi đuôi jpg", [("a.jpg", b"xin chao")]),

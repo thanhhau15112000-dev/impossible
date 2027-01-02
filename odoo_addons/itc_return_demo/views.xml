@@ -309,24 +309,25 @@
                     <form t-att-action="'/my/returns/request/%s/%s' % (it[0],it[1].id)" method="post" enctype="multipart/form-data">
                         <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                         <input type="hidden" name="request_key" t-att-value="it[3]"/>
+                        <t t-set="form" t-value="typed if open_order == '%s-%s' % (it[0], it[1].id) else {}"/>
                         <div t-foreach="it[2]" t-as="entry" class="rf_item">
                             <t t-set="lid" t-value="entry[0].line_ref.line_id"/>
                             <span class="rf_name" t-out="entry[0].product_name"/>
                             <select class="form-select rf_reason" t-att-name="'reason_%s' % lid"
                                     t-att-aria-label="'Trả ' + entry[0].product_name">
                                 <option value="">Không trả</option>
-                                <option value="damaged">Trả: hỏng hoặc lỗi</option>
-                                <option value="wrong_item">Trả: giao sai hàng</option>
-                                <option value="not_as_described">Trả: khác mô tả</option>
-                                <option value="change_of_mind">Trả: đổi ý</option>
+                                <option value="damaged" t-att-selected="'selected' if form.get('reason_%s' % lid) == 'damaged' else None">Trả: hỏng hoặc lỗi</option>
+                                <option value="wrong_item" t-att-selected="'selected' if form.get('reason_%s' % lid) == 'wrong_item' else None">Trả: giao sai hàng</option>
+                                <option value="not_as_described" t-att-selected="'selected' if form.get('reason_%s' % lid) == 'not_as_described' else None">Trả: khác mô tả</option>
+                                <option value="change_of_mind" t-att-selected="'selected' if form.get('reason_%s' % lid) == 'change_of_mind' else None">Trả: đổi ý</option>
                             </select>
                             <label t-if="entry[1] &gt; 1" class="rf_qty">Số lượng
-                                <input type="number" t-att-name="'qty_%s' % lid" value="1" min="1" t-att-max="entry[1]" class="form-control"/>
+                                <input type="number" t-att-name="'qty_%s' % lid" t-att-value="form.get('qty_%s' % lid, '1')" min="1" t-att-max="entry[1]" class="form-control"/>
                             </label>
                             <input t-else="" type="hidden" t-att-name="'qty_%s' % lid" value="1"/>
-                            <input t-if="lid in it[4]" type="text" t-att-name="'serial_%s' % lid" maxlength="500" class="form-control rf_note"
+                            <input t-if="lid in it[4]" type="text" t-att-name="'serial_%s' % lid" t-att-value="form.get('serial_%s' % lid)" maxlength="500" class="form-control rf_note"
                                    aria-label="Số sê-ri" placeholder="Số sê-ri trên máy, nhiều chiếc thì cách nhau dấu phẩy (không bắt buộc)"/>
-                            <input type="text" t-att-name="'note_%s' % lid" maxlength="500" class="form-control rf_note"
+                            <input type="text" t-att-name="'note_%s' % lid" t-att-value="form.get('note_%s' % lid)" maxlength="500" class="form-control rf_note"
                                    aria-label="Mô tả tình trạng" placeholder="Mô tả tình trạng (không bắt buộc)"/>
                         </div>
                         <div class="rf_after">
@@ -334,14 +335,14 @@
                                 <legend class="fs-6">Bạn trả hàng bằng cách nào?</legend>
                                 <label t-foreach="methods" t-as="method" class="d-block">
                                     <input type="radio" name="return_method" t-att-value="method[0]"
-                                           t-att-checked="'checked' if method_index == 0 else None"/> <t t-out="method[1]"/>
+                                           t-att-checked="'checked' if (method[0] == form['return_method'] if form.get('return_method') else method_index == 0) else None"/> <t t-out="method[1]"/>
                                 </label>
                                 <div class="rf_pickup">
-                                    <input type="text" name="pickup_name" t-att-value="pickup['pickup_name']" maxlength="200" class="form-control" aria-label="Người gửi" placeholder="Người gửi"/>
-                                    <input type="tel" name="pickup_phone" t-att-value="pickup['pickup_phone']" maxlength="20" class="form-control" aria-label="Điện thoại" placeholder="Điện thoại"/>
-                                    <input type="text" name="pickup_address" t-att-value="pickup['pickup_address']" maxlength="200" class="form-control" aria-label="Số nhà, đường" placeholder="Số nhà, đường"/>
-                                    <input type="text" name="pickup_ward" t-att-value="pickup['pickup_ward']" maxlength="200" class="form-control" aria-label="Phường / xã" placeholder="Phường / xã"/>
-                                    <input type="text" name="pickup_province" t-att-value="pickup['pickup_province']" maxlength="200" class="form-control" aria-label="Tỉnh / thành phố" placeholder="Tỉnh / thành phố"/>
+                                    <input type="text" name="pickup_name" t-att-value="form.get('pickup_name', pickup['pickup_name'])" maxlength="200" class="form-control" aria-label="Người gửi" placeholder="Người gửi"/>
+                                    <input type="tel" name="pickup_phone" t-att-value="form.get('pickup_phone', pickup['pickup_phone'])" maxlength="20" class="form-control" aria-label="Điện thoại" placeholder="Điện thoại"/>
+                                    <input type="text" name="pickup_address" t-att-value="form.get('pickup_address', pickup['pickup_address'])" maxlength="200" class="form-control" aria-label="Số nhà, đường" placeholder="Số nhà, đường"/>
+                                    <input type="text" name="pickup_ward" t-att-value="form.get('pickup_ward', pickup['pickup_ward'])" maxlength="200" class="form-control" aria-label="Phường / xã" placeholder="Phường / xã"/>
+                                    <input type="text" name="pickup_province" t-att-value="form.get('pickup_province', pickup['pickup_province'])" maxlength="200" class="form-control" aria-label="Tỉnh / thành phố" placeholder="Tỉnh / thành phố"/>
                                 </div>
                             </fieldset>
                             <label class="rf_files">Ảnh hoặc video (không bắt buộc)
