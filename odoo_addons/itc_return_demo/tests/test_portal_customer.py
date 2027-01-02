@@ -179,6 +179,29 @@ class TestPortalCustomer(HttpCase):
         with self.assertRaises(AccessError):
             case.with_user(self.staff).write({"pickup_address": "Sửa thay khách"})
 
+    def test_changed_offer_is_shown_to_customer_before_approval(self):
+        """ITCP-235: đổi số tiền sau khi đã duyệt thì khách thấy cũ, mới và phải đồng ý lại."""
+        case, _page = self._send()
+        self._proposal(case)
+        self._approve(case)
+        old = case.current_assessment_id
+        self.assertNotIn("Phương án đã đổi", self.url_open("/my/returns").text)
+        staff = case.with_user(self.staff)
+        action = staff.action_correct_compensation()
+        staff.env[action["res_model"]].with_context(**action["context"]).create(
+            {"amount": 20000, "reason": "Giao trễ"}).action_apply()
+        self.env.invalidate_all()
+        self._step(case, self.staff)
+        self.assertEqual(case.state, "waiting_confirm", case.assessment_details)
+        self.assertIn("Phương án đã đổi", self.url_open("/my/returns").text)
+        with self.assertRaises(UserError):
+            case.with_user(self.manager).action_demo_approve()
+        page = self._post(f"/my/returns/confirm/{case.id}/{old.id}", choice="accept")
+        self.assertIn("Phương án đã thay đổi", page)
+        self.assertEqual(case.state, "waiting_confirm")
+        self._approve(case)
+        self.assertNotIn("Phương án đã đổi", self.url_open("/my/returns").text)
+
     def test_counter_request_holds_goods_at_once(self):
         """FR17: khách gửi hợp lệ thì giữ hàng ngay, Kho nhận được luôn."""
         case, _page = self._send(return_method="counter")

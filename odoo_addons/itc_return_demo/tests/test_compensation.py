@@ -182,9 +182,19 @@ class TestCompensation(TransactionCase):
         with self.assertRaises(UserError):
             payer.action_demo_pay()
         case.with_user(self.staff).action_flow()
+        # ITCP-235: phương án khách đã đồng ý bị đổi thì nêu cả cũ lẫn mới, chưa duyệt được.
+        totals = [f"{x.evidence['settlement']['total']:,}đ".replace(",", ".")
+                  for x in (original, case.current_assessment_id)]
+        self.assertNotEqual(*totals)
+        change = case.with_user(self.staff).offer_change
+        self.assertIn(f"Đã đồng ý: {totals[0]}", change)
+        self.assertIn(f"Mới: {totals[1]}", change)
+        with self.assertRaises(UserError):
+            case.with_user(self.manager).action_demo_approve()
         with self.assertRaises(UserError):
             case._confirm_customer(original.id)
         case._confirm_customer(case.current_assessment_id.id)
+        self.assertFalse(case.offer_change)
         case.with_user(self.manager).action_demo_approve()
         payer.action_demo_uncertain()
         with self.assertRaises(UserError):

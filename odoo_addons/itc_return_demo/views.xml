@@ -60,6 +60,9 @@
                     <field name="pickup_display" invisible="customer_return_method != 'ghn'"/>
                     <field name="complaint_count" invisible="not complaint_count"/>
                 </group>
+                <div class="alert alert-warning" role="alert" invisible="not offer_change">
+                    <field name="offer_change" nolabel="1" class="mb-0"/>
+                </div>
                 <group>
                     <field name="approval_level" invisible="not approval_level or amount_breakdown or customer_choice == 'decline'"/>
                     <field name="customer_choice" invisible="not customer_choice"/>
@@ -217,6 +220,7 @@
                             t-att-class="'done' if card['done'] or step_index &lt; card['step'] else ('current' if step_index == card['step'] else '')"
                             t-att-aria-current="'step' if step_index == card['step'] else None"><t t-out="step_index + 1"/>. <t t-out="step"/></li>
                     </ol>
+                    <div t-if="c.offer_change" class="alert alert-warning" role="alert" t-out="c.offer_change"/>
                     <div t-if="card['amount']" class="rf_money">
                         <span class="rf_label d-inline" t-out="card['amount_label']"/><t t-if="card['amount_label'] != 'Số tiền đã hoàn'"><span class="rf_help" tabindex="0">?<span role="tooltip">Số tiền cửa hàng dự kiến trả lại. Chỉ được chi sau khi bạn đồng ý và cửa hàng duyệt.</span></span></t>
                         <strong class="d-block" t-out="card['amount']"/>

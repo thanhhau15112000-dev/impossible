@@ -87,6 +87,9 @@ class Settlement(models.Model):
     )
     demo_approver_id = fields.Many2one("res.users", readonly=True, copy=False)
     demo_confirmed_id = fields.Many2one("refund.assessment", readonly=True, copy=False)
+    # Phương án khách đã đồng ý gần nhất, giữ lại khi phải lập lại để so cũ và mới (ITCP-235).
+    agreed_offer_id = fields.Many2one("refund.assessment", readonly=True, copy=False)
+    offer_change = fields.Char(string="Phương án thay đổi", compute="_offer_change", compute_sudo=True)
     demo_unpaid = fields.Boolean(compute="_is_unpaid")
     can_close = fields.Boolean(compute="_can_close")
     waiting_approver_close = fields.Boolean(compute="_can_close")
@@ -108,6 +111,23 @@ class Settlement(models.Model):
             case.evidence_ids = self.env["ir.attachment"].search([
                 ("res_model", "=", case._name), ("res_id", "=", case.id), ("res_field", "=", False),
             ])
+
+    @api.depends("state", "version", "current_assessment_id", "agreed_offer_id")
+    def _offer_change(self):
+        names = {"bank_transfer": "chuyển khoản", "cash": "tiền mặt"}
+        for case in self:
+            case.offer_change = False
+            old, new = case.agreed_offer_id, case.current_assessment_id
+            if (case.state not in ("inspected", "waiting_confirm") or not old or not new
+                    or old == new or new.case_version != case.version):
+                continue
+            plans = []
+            for row in (old, new):
+                methods = ", ".join(names.get(x, x) for x in row.evidence["settlement"]["methods"])
+                plans.append(row._customer_total_display() + (f" ({methods})" if methods else ""))
+            if plans[0] != plans[1]:
+                case.offer_change = (f"Phương án đã đổi. Đã đồng ý: {plans[0]}. Mới: {plans[1]}. "
+                                     "Cần khách xác nhận lại.")
 
     @api.depends("current_assessment_id", "customer_choice")
     def _is_unpaid(self):
@@ -158,7 +178,8 @@ class Settlement(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         protected = {"checking_payment", "customer_choice", "customer_feedback",
-                     "demo_approver_id", "demo_confirmed_id", "compensation_payment_id"} | CUSTOMER_FIELDS
+                     "demo_approver_id", "demo_confirmed_id", "agreed_offer_id",
+                     "compensation_payment_id"} | CUSTOMER_FIELDS
         if not self.env.su and any(protected & v.keys() or any(self.env.context.get("default_" + k)
                                                             for k in protected) for v in vals_list):
             raise AccessError("Không đặt trước kết quả xử lý.")
@@ -171,7 +192,8 @@ class Settlement(models.Model):
                 raise AccessError("Chỉ chọn bàn giao cho hàng bị từ chối trước khi đóng.")
         if not self.env.su and ({"checking_payment", "customer_choice", "customer_feedback"} | CUSTOMER_FIELDS) & vals.keys():
             raise AccessError("Không sửa trực tiếp phản hồi hoặc trạng thái đối soát.")
-        if not self.env.su and {"demo_approver_id", "demo_confirmed_id", "compensation_payment_id"} & vals.keys():
+        if not self.env.su and {"demo_approver_id", "demo_confirmed_id", "agreed_offer_id",
+                                "compensation_payment_id"} & vals.keys():
             raise AccessError("Không sửa trực tiếp xác nhận.")
         return super().write(vals)
 
@@ -293,7 +315,7 @@ class Settlement(models.Model):
         self._verify_vouchers()
         if row.id != assessment_id or "bank_transfer" not in row.evidence["settlement"]["methods"]:
             raise UserError("Phương án đã thay đổi. Vui lòng kiểm tra lại.")
-        self.write({"demo_confirmed_id": row.id, "customer_choice": "accept"})
+        self.write({"demo_confirmed_id": row.id, "agreed_offer_id": row.id, "customer_choice": "accept"})
         self._transition_state("waiting_confirm", "waiting_approval", reason="Khách đồng ý chuyển khoản trên portal", rule_code="D26")
 
     def action_demo_approve(self):
