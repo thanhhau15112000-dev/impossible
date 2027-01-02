@@ -21,6 +21,8 @@ const PROBLEMS = {
     bad_response: "Trợ lý trả về nội dung không đọc được.",
     too_many_steps: "Trợ lý tra cứu quá nhiều bước mà chưa có câu trả lời.",
     unverified_amount: "Câu trả lời có số tiền không khớp dữ liệu Odoo nên đã bị bỏ. Đối chiếu số liệu bên dưới.",
+    unverified_figure: "Câu trả lời có tỷ lệ hoặc số ngày không khớp dữ liệu Odoo nên đã bị bỏ. Đối chiếu dữ liệu bên dưới.",
+    injection_blocked: "Câu hỏi có dấu hiệu vượt quyền hoặc chèn lệnh nên trợ lý không xử lý.",
     rpc: "Chưa gửi được câu hỏi.",
 };
 
@@ -54,6 +56,10 @@ export class RefundAgent extends Component {
                         <t t-else="">
                             <div t-if="isStale(turn)" class="alert alert-warning" role="status">
                                 Ticket đã thay đổi sau câu trả lời này. Hỏi lại để đọc dữ liệu mới.
+                            </div>
+                            <div t-if="turn.status === 'ok' and turn.injection_flags and turn.injection_flags.length"
+                                 class="alert alert-warning" role="status">
+                                Dữ liệu Ticket có mẫu lệnh đáng ngờ. Trợ lý chỉ xem đây là dữ liệu tham khảo.
                             </div>
                             <div t-if="turn.status === 'ok'" class="ra_answer" t-att-class="{ 'text-muted': isStale(turn) }" t-esc="turn.answer"/>
                             <div t-else="" class="alert alert-warning" role="alert">

@@ -9,8 +9,18 @@ import requests
 from odoo import models
 from odoo.exceptions import AccessError, UserError
 
-from ..services.agent import SYSTEM_PROMPT, AgentError, ToolCall, ToolResult, redact, run_agent
+from ..services.agent import (
+    SYSTEM_PROMPT,
+    AgentError,
+    ToolCall,
+    ToolResult,
+    detect_injection,
+    detect_injection_in_data,
+    redact,
+    run_agent,
+)
 from ..services.llm import open_conversation
+from .agent_tools import ROLES, TOOL_ROLES
 
 _logger = logging.getLogger(__name__)
 # Chỉ chuyển sang dự phòng khi lỗi hạ tầng/provider; không chuyển khi refusal hoặc số liệu không khớp.
@@ -131,6 +141,24 @@ class AgentCase(models.Model):
         if not isinstance(question, str) or not 0 < len(question.strip()) <= 1000:
             raise UserError("Câu hỏi cần từ 1 đến 1000 ký tự.")
         results: list[ToolResult] = []
+        active_roles = [
+            role for role in ROLES
+            if self.env.user.has_group("refund_agent.group_refund_" + role)
+        ]
+
+        def log_audit(status: str, injection_flags: list[str], used_fallback: bool = False) -> None:
+            """Ghi metadata kiểm toán an toàn: không log câu hỏi, câu trả lời hay PII."""
+            payload = {
+                "company_id": self.env.company.id,
+                "user_id": self.env.uid,
+                "roles": active_roles,
+                "case": self.name,
+                "tools": [item.call.name for item in results],
+                "status": status,
+                "injection_flags": injection_flags,
+                "used_fallback": used_fallback,
+            }
+            _logger.info("refund_agent.audit %s", json.dumps(payload, ensure_ascii=False, sort_keys=True))
 
         def call(name: str, arguments: Any) -> dict[str, Any]:
             data = tools._call(name, arguments)
@@ -148,6 +176,14 @@ class AgentCase(models.Model):
             return run_agent(conversation, call)
 
         reply: dict[str, Any] = {"version": self.version, "answer": "", "sources": []}
+        direct_flags = detect_injection(question)
+        if direct_flags:
+            reply.update(status="injection_blocked", injection_flags=direct_flags)
+            log_audit("injection_blocked", direct_flags)
+            return reply
+
+        injection_flags: set[str] = set()
+        used_fallback = False
         try:
             try:
                 answer = run_cfg(
@@ -166,6 +202,7 @@ class AgentCase(models.Model):
                     try:
                         answer = run_cfg(fb["provider"], fb["api_key"], fb["model"], fb["base_url"])
                         reply["used_fallback"] = True
+                        used_fallback = True
                         break
                     except AgentError as fb_exc:
                         last_exc = fb_exc
@@ -176,10 +213,20 @@ class AgentCase(models.Model):
         except AgentError as exc:
             _logger.warning("Trợ lý dừng lượt hỏi: %s (%s)", exc.code, exc)
             reply["status"] = exc.code
-            if exc.code == "unverified_amount" and not any(x.call.name == "doc_de_xuat" for x in results):
-                # Bỏ câu trả lời, vẫn cho nhân viên xem số liệu gốc của Odoo.
+            if (
+                exc.code in ("unverified_amount", "unverified_figure")
+                and not any(x.call.name == "doc_de_xuat" for x in results)
+                and tools._allowed(TOOL_ROLES["doc_de_xuat"])
+            ):
+                # Bỏ câu trả lời, vẫn cho nhân viên đủ quyền xem số liệu gốc của Odoo.
                 call("doc_de_xuat", {"ma_ticket": self.name})
         else:
             reply.update(status="ok", answer=answer.text)
+        for item in results:
+            injection_flags.update(detect_injection_in_data(item.data))
+        flags = sorted(injection_flags)
+        if flags:
+            reply["injection_flags"] = flags
         reply["sources"] = [_source(result) for result in results]
+        log_audit(reply["status"], flags, used_fallback=used_fallback)
         return reply
