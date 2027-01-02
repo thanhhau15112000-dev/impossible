@@ -65,3 +65,10 @@ access_refund_email_challenge_system,refund.email.challenge system,model_refund_
 access_pos_order_payout,pos.order payout,point_of_sale.model_pos_order,group_refund_payout,1,0,0,0
 access_pos_order_line_payout,pos.order.line payout,point_of_sale.model_pos_order_line,group_refund_payout,1,0,0,0
 access_pos_payment_payout,pos.payment payout,point_of_sale.model_pos_payment,group_refund_payout,1,0,0,0
+access_late_manager,late return manager,model_refund_late_return,group_refund_manager,1,1,1,1
+access_question_admin,question admin,model_refund_policy_question,group_refund_admin,1,1,1,1
+access_question_manager,question manager,model_refund_policy_question,group_refund_manager,1,1,1,1
+access_question_intake,question intake,model_refund_policy_question,group_refund_intake,1,1,1,1
+access_question_inspection,question inspection,model_refund_policy_question,group_refund_inspection,1,1,1,1
+access_question_report,question report,model_refund_policy_question,group_refund_report,1,1,1,1
+access_question_payout,question payout,model_refund_policy_question,group_refund_payout,1,1,1,1

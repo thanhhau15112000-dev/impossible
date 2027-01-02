@@ -56,9 +56,9 @@
                                    invisible="use_custom_url or provider != 'openai'"/>
                             <field name="model_groq" readonly="not enabled" class="w-100 mb-0"
                                    invisible="use_custom_url or provider != 'groq'"/>
-                            <field name="model" readonly="not enabled" required="enabled and is_custom_model"
+                            <field name="model" readonly="not enabled" required="enabled and (use_custom_url or is_custom_model)"
                                    class="w-100 mb-0"
-                                   invisible="not is_custom_model"
+                                   invisible="not use_custom_url and not is_custom_model"
                                    placeholder="Nhập tên model"/>
                         </div>
                     </div>
@@ -75,6 +75,16 @@
                                    required="enabled and use_custom_url"
                                    class="w-100 mb-0"
                                    placeholder="https://api.example.com"/>
+                        </div>
+                    </div>
+
+                    <div class="row g-0 align-items-center px-3 py-2 border-top"
+                         invisible="not enabled or provider != 'anthropic'">
+                        <div class="col-4 col-sm-3"><label for="policy_suggestions"/></div>
+                        <div class="col-8 col-sm-9">
+                            <field name="policy_suggestions" widget="boolean_toggle" class="mb-0"/>
+                            <span class="text-muted">Khi tra cứu chưa có kết quả, Claude có thể gợi ý một điều khoản
+                                liên quan. Tối đa một lượt mỗi câu hỏi. Trang khách hàng không gọi AI.</span>
                         </div>
                     </div>
 

@@ -154,6 +154,7 @@ class AiSettings(models.TransientModel):
         "res.company", string="Công ty", required=True, readonly=True,
         default=lambda self: self.env.company,
     )
+    policy_suggestions = fields.Boolean(string="Gợi ý điều khoản cho nhân viên", default=False)
     enabled = fields.Boolean(string="Bật trợ lý AI", default=True)
     api_key = fields.Char(string="API key mới")
     has_key = fields.Boolean(string="Đã lưu API key", readonly=True)
@@ -209,6 +210,7 @@ class AiSettings(models.TransientModel):
         active_provider = provider if is_enabled else "anthropic"
         res.update({
             "enabled": is_enabled,
+            "policy_suggestions": provider == "anthropic" and self._param("policy_suggestions") == "1",
             "provider": active_provider,
             "model": model or (DEFAULT_MODELS.get(active_provider, "") if is_enabled else False),
             f"model_{active_provider}": _choice_for(active_provider, model),
@@ -291,7 +293,7 @@ class AiSettings(models.TransientModel):
         if self.company_id not in self.env.companies:
             raise AccessError("Không được cấu hình cho công ty này.")
         if not self.enabled:
-            for name in (*LEGACY_KEYS, "fallbacks"):
+            for name in (*LEGACY_KEYS, "fallbacks", "policy_suggestions"):
                 self._set_param(name, False)
             self.fallback_ids.write({"api_key": False, "has_key": False})
             self.write({"api_key": False, "has_key": False, "change_key": True})
@@ -315,6 +317,8 @@ class AiSettings(models.TransientModel):
             new_fallbacks.append(saved)
             row.write({"slot_key": slot_key, "api_key": False, "has_key": True})
 
+        suggest = main["provider"] == "anthropic" and self.policy_suggestions
+        self._set_param("policy_suggestions", "1" if suggest else False)
         self._set_param("provider", main["provider"])
         self._set_param("model", main["model"] or False)
         self._set_param("base_url", main["base_url"] or False)

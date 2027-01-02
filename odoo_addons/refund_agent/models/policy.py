@@ -29,6 +29,22 @@ CLAUSE_TOPICS = {
 }
 
 
+OPTION_DEFAULTS = {
+    "frequency_alert_max_count": 3,
+    "frequency_alert_window_days": 30,
+    "days_draft": 3,
+    "days_verified": 3,
+    "return_handover_days": 7,
+    "days_received": 3,
+    "days_inspected": 3,
+    "days_waiting_confirm": 3,
+    "days_waiting_approval": 3,
+    "days_approved": 3,
+    "days_paid": 3,
+    "days_reopened": 3,
+}
+
+
 class RefundPolicy(models.Model):
     _name = "refund.policy"
     _description = "Phiên bản chính sách hoàn tiền"
@@ -91,7 +107,22 @@ class RefundPolicy(models.Model):
         [("both", "Cả hai"), ("bank_transfer", "Chuyển khoản"), ("cash_counter", "Tiền mặt tại quầy")],
         string="Phương thức hoàn", compute="_compute_options", readonly=False,
     )
+    frequency_alert_enabled = fields.Boolean("Bật cảnh báo", compute="_compute_options", readonly=False)
+    frequency_alert_max_count = fields.Integer("Cảnh báo từ lần hoàn", compute="_compute_options", readonly=False)
+    frequency_alert_window_days = fields.Integer("Khoảng theo dõi", compute="_compute_options", readonly=False)
+    days_draft = fields.Integer("Tiếp nhận", compute="_compute_options", readonly=False)
+    days_verified = fields.Integer("Chuẩn bị nhận hàng", compute="_compute_options", readonly=False)
+    return_handover_days = fields.Integer("Khách gửi hàng", compute="_compute_options", readonly=False)
+    days_received = fields.Integer("Kiểm hàng", compute="_compute_options", readonly=False)
+    days_inspected = fields.Integer("Lập phương án", compute="_compute_options", readonly=False)
+    days_waiting_confirm = fields.Integer("Khách xác nhận", compute="_compute_options", readonly=False)
+    days_waiting_approval = fields.Integer("Duyệt hoàn", compute="_compute_options", readonly=False)
+    days_approved = fields.Integer("Chi hoàn", compute="_compute_options", readonly=False)
+    days_paid = fields.Integer("Đóng hồ sơ", compute="_compute_options", readonly=False)
+    days_reopened = fields.Integer("Xử lý khiếu nại", compute="_compute_options", readonly=False)
     _options: ClassVar[dict[str, str]] = {
+        **{key: key for key in OPTION_DEFAULTS},
+        "frequency_alert_enabled": "frequency_alert_enabled",
         "box_on_defect": "missing_box_applies_to_defect",
         "accessory_on_defect": "missing_accessory_applies_to_defect",
         "cash_limit": "cash_counter_max_amount_vnd",
@@ -130,6 +161,8 @@ class RefundPolicy(models.Model):
                 ("2.3", "Đổi ý và đã mở hộp"), ("2.4", "Xét bảo hành sau hạn đổi"),
                 ("4.1", "Thiếu hộp"), ("4.2", "Thiếu phụ kiện"),
                 ("4.3", "Khách giữ quà tặng"), ("4.5", "Trả một phần nhóm ưu đãi"),
+                ("6.1", "Phương thức hoàn"), ("6.2", "Hạn mức tiền mặt"),
+                ("7.1", "Cảnh báo tần suất hoàn"),
             )
         ],
     )
@@ -140,7 +173,7 @@ class RefundPolicy(models.Model):
         for rec in self:
             params = json.loads(rec.parameters or "{}")
             for field, key in self._options.items():
-                rec[field] = params.get(key)
+                rec[field] = params.get(key, OPTION_DEFAULTS.get(key))
             methods = params.get("allowed_refund_methods") or []
             rec.refund_methods = "both" if len(methods) > 1 else next(iter(methods), False)
 
@@ -155,6 +188,9 @@ class RefundPolicy(models.Model):
                 if field == "cash_limit":
                     if type(value) is not int or value < 0:
                         raise UserError("Hạn mức phải là số nguyên không âm.")
+                elif key in OPTION_DEFAULTS:
+                    if type(value) is not int or not 1 <= value <= 3650:
+                        raise UserError("Số lần và số ngày phải là số nguyên từ 1 đến 3650.")
                 elif type(value) is not bool:
                     raise UserError("Lựa chọn áp dụng phí không hợp lệ.")
                 params[key] = value
@@ -167,6 +203,20 @@ class RefundPolicy(models.Model):
             )
         vals["parameters"] = json.dumps(params, ensure_ascii=False)
         return vals
+
+    @api.constrains("parameters")
+    def _check_limits(self):
+        for rec in self:
+            try:
+                params = json.loads(rec.parameters)
+            except (TypeError, ValueError) as exc:
+                raise UserError("Cấu hình chính sách không hợp lệ.") from exc
+            if not isinstance(params, dict):
+                raise UserError("Cấu hình chính sách không hợp lệ.")
+            for key, default in OPTION_DEFAULTS.items():
+                value = params.get(key, default)
+                if type(value) is not int or not 1 <= value <= 3650:
+                    raise UserError("Số lần và số ngày phải là số nguyên từ 1 đến 3650.")
 
     @api.constrains("refund_days", "exchange_days", "opened_pct", "box_pct", "accessory_pct", "retention")
     def _check_clause_values(self):
@@ -552,6 +602,11 @@ class RefundPolicyClause(models.Model):
     policy_id = fields.Many2one("refund.policy", required=True, ondelete="cascade")
     code = fields.Char(required=True)
     summary = fields.Text(required=True)
+    publish_text = fields.Boolean(
+        "Công khai văn bản bổ sung", default=False, copy=False,
+        help="Cho phép khách tìm nguyên văn điều khoản bổ sung sau khi duyệt. "
+             "Các điều khoản chuẩn vẫn dùng số liệu cấu hình. Không nhập thông tin nội bộ.",
+    )
 
     @api.model_create_multi
     def create(self, vals_list):

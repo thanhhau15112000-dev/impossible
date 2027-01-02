@@ -1,7 +1,7 @@
 """Q07. Append-only evidence with links maintained by trusted Ticket services."""
 
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 
 from odoo import api, fields, models
@@ -69,12 +69,17 @@ class RefundAssessment(models.Model):
             ticket.reason_code,
             order.purchased_at,
         )
+        case = self.env["refund.case"].browse(ticket.ticket_id).exists()
+        if case and case.partner_id and case.partner_id.id == ticket.partner_id and case.company_id == self.env.company:
+            count = case._refund_number(policy.parameters.get("frequency_alert_window_days", 30))
+            ticket = replace(ticket, recent_refunds=count)
         now = datetime.now(UTC)
         eligibility = check_eligibility(ticket, order, policy, now)
         result = calculate_refund(ticket, order, policy, eligibility)
         settlement = plan(ticket, policy, result, cash_balance)
         source = {
             "line": asdict(ticket.line_ref),
+            "recent_refunds": ticket.recent_refunds,
             "quantity": ticket.requested_qty,
             "received_qty": ticket.received_qty,
             "reason": ticket.reason_code,
@@ -138,7 +143,8 @@ class RefundAssessment(models.Model):
                 "Trình quản lý"
             )
         if settlement.warning == "frequency":
-            details.append("Cảnh báo tần suất hoàn")
+            details.append(f"Cảnh báo tần suất hoàn · Lần {ticket.recent_refunds} "
+                           f"trong {policy.parameters['frequency_alert_window_days']} ngày (tính cả lần này)")
         # No group has public create/write access. Only server-computed amounts enter this row.
         route = eligibility.route
         if result.blocked_reason == "unpaid":
@@ -181,10 +187,12 @@ class RefundAssessment(models.Model):
         methods = None
         total = 0
         blocked = False
+        warning = None
         for line, row in rows:
             if row.sudo().evidence.get("promotion") and row.route != "refund":
                 blocked = True
             plan = row.sudo().evidence["settlement"]
+            warning = plan.get("warning") or warning
             amount = plan["total"] or 0
             if row.route == "refund" and row.amount_status == "known" and amount > 0 and plan["approver"]:
                 total += amount
@@ -210,7 +218,7 @@ class RefundAssessment(models.Model):
             "amount_display": "—" if route == "review" else f"{total:,}đ",
             "explanation": "\n".join(notes),
             "evidence": {"parts": parts, "settlement": {"total": total, "methods": sorted(methods or []),
-                                                       "approver": approver}},
+                                                       "approver": approver, "warning": warning}},
         }
         return self.browse(self.sudo().create(values).id)
 

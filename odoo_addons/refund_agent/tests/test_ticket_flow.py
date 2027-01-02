@@ -1,5 +1,7 @@
 """Kiểm thử chuyển trạng thái Ticket trên Odoo (T04)."""
 
+from datetime import timedelta
+from unittest.mock import patch
 from typing import Any
 
 from psycopg2.errors import LockNotAvailable
@@ -56,6 +58,58 @@ class TestTicketFlow(TransactionCase):
             },
             **values,
         })
+
+    def test_late_handover(self):
+        self.env["refund.policy"].create({
+            "name": "Trễ hạn", "code": "LATE", "effective_from": fields.Datetime.now() - timedelta(days=2),
+            "return_handover_days": 2,
+            "clauses": [fields.Command.create({"code": "CS-2.1", "summary": "Thử"})],
+        }).action_approve()
+        self._go_to("waiting_return")
+        case = self.case.with_user(self.users["manager"])
+        self.assertFalse(case.is_overdue)
+        due = case.step_deadline
+        self.assertTrue(due)
+        self.assertEqual(due.strftime("%H:%M:%S"), "16:59:59")
+        with patch.object(fields.Datetime, "now", return_value=due):
+            case.invalidate_recordset()
+            self.assertFalse(case.is_overdue)
+        with patch.object(fields.Datetime, "now", return_value=due + timedelta(hours=1)):
+            case.invalidate_recordset()
+            self.assertIn(case, case.search([("is_overdue", "=", True)]))
+            self.assertIn(case, case.search(case.action_open_role_home("manager")["domain"]))
+            self.assertEqual(case.state, "waiting_return")
+            with self.assertRaises(UserError):
+                case.sudo()._validate_receipt()
+            with self.assertRaises(AccessError):
+                self._move("intake", "cancelled", "Quá hạn")
+            with self.assertRaises(AccessError):
+                self.case.action_late_return()
+            wizard = case.env["refund.late.return"].create({"case_id": case.id, "reason": " "})
+            for action in ("extend", "cancel"):
+                wizard.decision = action
+                with self.assertRaises(UserError):
+                    wizard.action_apply()
+            wizard.write({"decision": "extend", "reason": "Khách hẹn lại", "days": 2})
+            wizard.action_apply()
+            self.assertFalse(case.is_overdue)
+            self.assertEqual(case.step_deadline, due + timedelta(days=3))
+        with patch.object(fields.Datetime, "now", return_value=due + timedelta(days=4)):
+            wizard.write({"decision": "cancel", "reason": "Khách không gửi"})
+            wizard.action_apply()
+            self.assertEqual(case.state, "cancelled")
+            self.assertFalse(case.step_deadline)
+
+    def test_frequency_counts_paid_cases_once(self):
+        partner = self.sale_line.order_id.partner_id.id
+        self.case = self._create(partner_id=partner)
+        for _ in range(2):
+            other = self._create(partner_id=partner)
+            for _ in range(2):
+                other._log_event("state_changed", {"state": {"old": "approved", "new": "paid"}})
+        self.assertEqual(self.case._refund_number(30), 3)
+        with patch.object(fields.Datetime, "now", return_value=fields.Datetime.now() + timedelta(days=31)):
+            self.assertEqual(self.case._refund_number(30), 1)
 
     def _move(
         self, role: str, new_state: str, reason: str = "", settlement: SettlementState | None = None

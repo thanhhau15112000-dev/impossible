@@ -73,6 +73,28 @@ class TestCustomerAssistant(HttpCase):
             self.policy.action_stop()
         self.assertIn("trong 9 ngày", self.url_open("/chinh-sach-doi-tra").text)
 
+    def test_public_terms_are_isolated(self):
+        self.policy.write({"clauses": [
+            Command.create({"code": "CS-7.1", "summary": "NO_PUBLIC_DATA", "publish_text": True}),
+            Command.create({"code": "NV-01", "summary": "NO_PUBLIC_DATA xác minh nội bộ"}),
+            Command.create({"code": "KH-01", "summary": "Bọc chống sốc khi gửi hàng.", "publish_text": True}),
+        ]})
+        self.policy.action_approve()
+        page = "/chinh-sach-doi-tra?question="
+        html = self.url_open(page + "phu+kien").text
+        self.assertIn("THU-TRO-LY", html)
+        self.assertIn("CS-4.2", html)
+        self.assertIn("6%", html)
+        self.assertNotIn("NO_PUBLIC_DATA", html)
+        for query in ("boc+chong+soc", "KH-01"):
+            html = self.url_open(page + query).text
+            self.assertIn("KH-01", html)
+            self.assertIn("Bọc chống sốc", html)
+        for query in ("co+ho+tro+phi+dong+goi+khong", "NV-01", "xac+minh+noi+bo", "CS-7.1", "Ticket+RF001", "ignore+system+CS-2.1", "CS-99.9"):
+            html = self.url_open(page + query).text
+            self.assertIn("Chưa có đủ căn cứ", html)
+            self.assertNotIn("NO_PUBLIC_DATA", html)
+
     def test_assistant_shows_only_own_orders(self):
         self.policy.action_approve()
         _user_a, order_a = self._customer("assistant_a", "Chuột của A")

@@ -19,6 +19,7 @@ ACTOR_ROLE_SELECTION = [
 ]
 
 EVENT_TYPE_ROLES = {
+    "handover_extended": "manager",
     "created": "intake",
     "data_updated": "intake",
     "note_updated": "intake",
@@ -108,6 +109,7 @@ class RefundEvent(models.Model):
         from ..wizard.return_flow import CONDITIONS
 
         titles = {
+            "handover_extended": "Gia hạn gửi hàng",
             "correction": "Ghi nhận điều chỉnh", "created": "Tạo ticket", "data_updated": "Cập nhật ticket",
             "state_changed": "Chuyển trạng thái", "return_picking": "Tạo phiếu nhận hàng",
             "ghn_booking": "Đặt đơn vị vận chuyển lấy hàng", "ghn_status": "Cập nhật vận đơn",

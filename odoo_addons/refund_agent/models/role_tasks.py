@@ -186,6 +186,7 @@ class RefundRoleTasks(models.Model):
                 ctx["search_default_task_todo_payout"] = 1
             elif selected_role == "manager":
                 domain = [
+                    "|", ("late_handover", "=", True),
                     "|",
                     ("turn_role", "=", "manager"),
                     ("task_exception", "!=", "none"),
@@ -226,6 +227,9 @@ class RefundRoleTasks(models.Model):
                     "&", ("turn_role", "in", sorted(allowed_roles - {"payout"})), ("state", "not in", ("closed", "cancelled")),
                     "&", "&", ("turn_role", "=", "payout"), ("cancel_hold", "=", "none"), ("refund_approver_id", "!=", user.id),
                 ]
+
+            if "manager" in allowed_roles:
+                domain = ["|", ("late_handover", "=", True), *domain]
 
         # Trả dict act_window mới (không mang id/xml_id của action_refund_case) để Odoo 19
         # hiển thị đúng tiêu đề, domain và bộ lọc mặc định theo role thay vì dùng cache action cũ.

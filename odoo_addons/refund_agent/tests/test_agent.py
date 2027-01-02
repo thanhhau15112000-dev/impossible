@@ -280,6 +280,10 @@ class TestAgent(HttpCase):
         settings.action_save()
         self.assertEqual(params.get_param(key + "api_key"), "sk-test")
         self.assertFalse(settings.api_key, "Key không được nằm lại trong bảng tạm")
+        self.assertFalse(params.get_param(key + "policy_suggestions"))
+        settings.policy_suggestions = True
+        settings.action_save()
+        self.assertTrue(model.with_user(admin).default_get(["policy_suggestions"])["policy_suggestions"])
         self.assertTrue(settings.has_key)
         self.assertFalse(settings.change_key)
         settings.action_change_key()
@@ -343,6 +347,7 @@ class TestAgent(HttpCase):
         self.assertFalse(params.get_param(key + "provider"))
         self.assertFalse(params.get_param(key + "api_key"))
         self.assertFalse(params.get_param(key + "base_url"))
+        self.assertFalse(params.get_param(key + "policy_suggestions"))
         self.assertFalse(agent.read_fallbacks(self.env, self.env.company.id))
         defaults = model.with_user(admin).default_get(["enabled", "use_custom_url", "fallback_ids", "has_key", "change_key"])
         self.assertFalse(defaults["enabled"])

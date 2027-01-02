@@ -10,6 +10,7 @@ from odoo import api, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext
 
+from .policy_answers import current_terms, lookup_terms
 from ..services import get_policy, lookup_order
 from ..services.agent import redact_data
 from ..services.contracts import OrderLineRef, RefundServiceError
@@ -35,6 +36,9 @@ TOOLS = [
     {"name": "doc_ho_so",
      "description": "Đọc một Ticket: trạng thái, dòng hàng, kết quả kiểm, lịch sử và bước tiếp theo.",
      "input_schema": _schema(ma_ticket=TICKET)},
+    {"name": "tra_chinh_sach_chung",
+     "description": "Tra chính sách chung hiện hành theo câu hỏi hoặc mã điều khoản, không cần Ticket.",
+     "input_schema": _schema(cau_hoi=_text_input("Câu hỏi chính sách tối đa 100 ký tự"))},
     {"name": "tra_chinh_sach",
      "description": "Đọc phiên bản chính sách và điều khoản áp dụng cho các dòng hàng của Ticket.",
      "input_schema": _schema(ma_ticket=TICKET)},
@@ -172,6 +176,9 @@ class RefundAgentTools(models.AbstractModel):
             if row and row.has_access("read") and row.policy_id:
                 return row.policy_id
             raise
+
+    def _tool_tra_chinh_sach_chung(self, cau_hoi: str) -> dict[str, Any]:
+        return lookup_terms(current_terms(self.env["refund.policy"], internal=True), cau_hoi)
 
     def _tool_tra_chinh_sach(self, ma_ticket: str) -> dict[str, Any]:
         case = self._case(ma_ticket)

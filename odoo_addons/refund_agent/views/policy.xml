@@ -172,6 +172,61 @@
                                     <button type="object" name="action_view_clauses" class="btn-link rp_link"
                                             context="{'policy_topic': 'retention'}" string="Liên kết văn bản"/>
                                 </div>
+                                <div class="rp_heading"><span>05</span><h4>Tần suất hoàn tiền</h4><small>Tính cả yêu cầu đang xét. Cảnh báo để Quản lý kiểm tra.</small></div>
+                                <div class="rp_row">
+                                    <div><label for="frequency_alert_enabled"/></div>
+                                    <div class="rp_value"><field name="frequency_alert_enabled" readonly="state != 'draft'"/></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="frequency_alert_max_count"/></div>
+                                    <div class="rp_value"><field name="frequency_alert_max_count" readonly="state != 'draft'"/><span>lần</span></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="frequency_alert_window_days"/></div>
+                                    <div class="rp_value"><field name="frequency_alert_window_days" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
+                                <div class="rp_heading"><span>06</span><h4>Thời hạn từng bước</h4><small>Tính từ khi vào bước. Quá hạn không tự hủy.</small></div>
+                                <div class="rp_row">
+                                    <div><label for="days_draft"/></div>
+                                    <div class="rp_value"><field name="days_draft" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="days_verified"/></div>
+                                    <div class="rp_value"><field name="days_verified" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="return_handover_days"/></div>
+                                    <div class="rp_value"><field name="return_handover_days" readonly="state != 'draft'"/><span>ngày</span></div>
+                                    <div class="rp_hint">Ngày hướng dẫn trả là ngày 0. Tính hết ngày cuối theo giờ Việt Nam.</div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="days_received"/></div>
+                                    <div class="rp_value"><field name="days_received" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="days_inspected"/></div>
+                                    <div class="rp_value"><field name="days_inspected" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="days_waiting_confirm"/></div>
+                                    <div class="rp_value"><field name="days_waiting_confirm" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="days_waiting_approval"/></div>
+                                    <div class="rp_value"><field name="days_waiting_approval" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="days_approved"/></div>
+                                    <div class="rp_value"><field name="days_approved" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="days_paid"/></div>
+                                    <div class="rp_value"><field name="days_paid" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
+                                <div class="rp_row">
+                                    <div><label for="days_reopened"/></div>
+                                    <div class="rp_value"><field name="days_reopened" readonly="state != 'draft'"/><span>ngày</span></div>
+                                </div>
                             </div>
                             <field name="parameters" invisible="1"/>
                         </page>
@@ -186,6 +241,7 @@
                                     <field name="code" string="Mã điều khoản" width="150px"/>
                                     <field name="link_summary" readonly="1" width="220px"/>
                                     <field name="summary" string="Nội dung gốc"/>
+                                    <field name="publish_text" string="Công khai bổ sung" width="160px"/>
                                 </list>
                             </field>
                         </page>
@@ -225,4 +281,28 @@
     </record>
     <menuitem id="menu_policy_import" parent="menu_refund_config" name="Nhập mẫu"
               groups="group_refund_admin" action="policy_import_action" sequence="12"/>
+    <record id="policy_question_form" model="ir.ui.view">
+        <field name="name">refund.policy.question.form</field>
+        <field name="model">refund.policy.question</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="question" placeholder="Hạn mức tiền mặt, số lần hoàn hoặc CS-2.1"/>
+                    <field name="answer" invisible="not answer"/>
+                </group>
+                <footer>
+                    <button type="object" name="action_lookup" string="Tra cứu" class="btn-primary"/>
+                    <button special="cancel" string="Đóng"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="policy_question_action" model="ir.actions.act_window">
+        <field name="name">Tra chính sách chung</field>
+        <field name="res_model">refund.policy.question</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <menuitem id="menu_policy_question" parent="menu_refund_root" name="Tra chính sách"
+              action="policy_question_action" sequence="35"/>
 </odoo>

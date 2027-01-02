@@ -706,12 +706,19 @@ class RefundCase(models.Model):
         self.line_ids.invalidate_recordset()
 
         prefix = f"{self.name}, {labels[expected_state]} → {labels[new_state]}: "
+        roles = self._current_roles()
+        if expected_state == "waiting_return" and self.late_handover:
+            if new_state != "cancelled":
+                raise UserError("Khách gửi hàng trễ. Cần Quản lý gia hạn trước khi tiếp tục.")
+            if roles is not None and "manager" not in roles:
+                raise AccessError("Chỉ Quản lý được hủy khi khách gửi hàng trễ.")
         try:
             step = check_step(
                 expected_state,
                 new_state,
-                self._current_roles(),
+                roles,
                 reason or "",
+                late_handover=expected_state == "waiting_return" and self.late_handover,
                 was_approved=bool(self.sudo()._events_entering("approved")),
             )
         except contracts.PermissionDeniedError as error:
