@@ -195,9 +195,12 @@ class TestPolicy(TransactionCase):
             result = policy_answers.lookup_terms(data, "Máy bị hỏng", suggest=suggest)
             self.assertEqual(result["dieu_khoan"][0]["noi_dung"], data["answers"]["CS-2.1"])
 
-    def test_manager_limits(self):
+    def test_admin_limits_and_manager_read_only(self):
         manager = new_test_user(self.env, login="policy_manager", groups="base.group_user,refund_agent.group_refund_manager")
-        policy = self.draft().with_user(manager)
+        admin = new_test_user(self.env, login="policy_limits_admin", groups="base.group_user,refund_agent.group_refund_admin")
+        policy = self.draft().with_user(admin)
+        with self.assertRaises(AccessError):
+            policy.with_user(manager).write({"days_received": 5})
         for key in ("cash_limit", "frequency_alert_max_count", "days_received"):
             for bad in (-1, "abc"):
                 with self.assertRaises(UserError):

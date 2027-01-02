@@ -9,13 +9,13 @@ access_policy_import_admin,import policies,model_refund_policy_import,group_refu
 access_policy_admin,policy admin,model_refund_policy,group_refund_admin,1,1,1,1
 access_policy_intake,policy intake,model_refund_policy,group_refund_intake,1,0,0,0
 access_policy_inspection,policy inspection,model_refund_policy,group_refund_inspection,1,0,0,0
-access_policy_manager,policy manager,model_refund_policy,group_refund_manager,1,1,1,1
+access_policy_manager,policy manager,model_refund_policy,group_refund_manager,1,0,0,0
 access_policy_payout,policy payout,model_refund_policy,group_refund_payout,1,0,0,0
 access_policy_report,policy report,model_refund_policy,group_refund_report,1,0,0,0
 access_policy_clause_admin,policy_clause admin,model_refund_policy_clause,group_refund_admin,1,1,1,1
 access_policy_clause_intake,policy_clause intake,model_refund_policy_clause,group_refund_intake,1,0,0,0
 access_policy_clause_inspection,policy_clause inspection,model_refund_policy_clause,group_refund_inspection,1,0,0,0
-access_policy_clause_manager,policy_clause manager,model_refund_policy_clause,group_refund_manager,1,1,1,1
+access_policy_clause_manager,policy_clause manager,model_refund_policy_clause,group_refund_manager,1,0,0,0
 access_policy_clause_payout,policy_clause payout,model_refund_policy_clause,group_refund_payout,1,0,0,0
 access_policy_clause_report,policy_clause report,model_refund_policy_clause,group_refund_report,1,0,0,0
 access_refund_case_intake,refund.case intake,model_refund_case,group_refund_intake,1,1,1,0
@@ -53,7 +53,7 @@ access_inspection_report_report,inspection_report report,model_refund_inspection
 access_inspection_rule_admin,inspection_rule admin,model_refund_inspection_rule,group_refund_admin,1,1,1,1
 access_inspection_rule_intake,inspection_rule intake,model_refund_inspection_rule,group_refund_intake,1,0,0,0
 access_inspection_rule_inspection,inspection_rule inspection,model_refund_inspection_rule,group_refund_inspection,1,0,0,0
-access_inspection_rule_manager,inspection_rule manager,model_refund_inspection_rule,group_refund_manager,1,1,1,1
+access_inspection_rule_manager,inspection_rule manager,model_refund_inspection_rule,group_refund_manager,1,0,0,0
 access_inspection_rule_payout,inspection_rule payout,model_refund_inspection_rule,group_refund_payout,1,0,0,0
 access_inspection_rule_report,inspection_rule report,model_refund_inspection_rule,group_refund_report,1,0,0,0
 access_ai_settings_admin,refund.ai.settings admin,model_refund_ai_settings,group_refund_admin,1,1,1,1

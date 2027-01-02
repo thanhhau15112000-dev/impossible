@@ -23,16 +23,16 @@
             <form>
                 <header>
                     <button name="action_approve" type="object" string="Duyệt" class="btn-primary"
-                            groups="refund_agent.group_refund_admin,refund_agent.group_refund_manager" invisible="state != 'draft'"
+                            groups="refund_agent.group_refund_admin" invisible="state != 'draft'"
                             confirm="Sau khi duyệt không thể sửa nội dung. Tiếp tục?"/>
                     <button name="action_replace_now" type="object" string="Duyệt và thay thế ngay"
-                            groups="refund_agent.group_refund_admin,refund_agent.group_refund_manager"
+                            groups="refund_agent.group_refund_admin"
                             invisible="state != 'draft' or not previous_policy_id"
                             confirm="Bản mới sẽ áp dụng ngay từ lúc xác nhận, thay cho ngày bắt đầu đã nhập. Bản trước ngừng cùng lúc. Đơn cũ giữ nguyên chính sách. Tiếp tục?"/>
                     <button name="action_stop" type="object" string="Ngừng áp dụng"
-                            groups="refund_agent.group_refund_admin,refund_agent.group_refund_manager" invisible="state != 'approved'"/>
+                            groups="refund_agent.group_refund_admin" invisible="state != 'approved'"/>
                     <button name="action_create_next_version" type="object" string="Tạo phiên bản kế tiếp"
-                            groups="refund_agent.group_refund_admin,refund_agent.group_refund_manager" invisible="state == 'draft'"
+                            groups="refund_agent.group_refund_admin" invisible="state == 'draft'"
                             class="btn-secondary"/>
                     <field name="state" widget="statusbar"/>
                 </header>
