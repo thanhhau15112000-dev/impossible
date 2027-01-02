@@ -1,5 +1,6 @@
 """Hỏi trợ lý ngay trên Ticket. Lượt hỏi chỉ đọc, không ghi vào hồ sơ."""
 
+import json
 import logging
 from typing import Any
 
@@ -12,6 +13,8 @@ from ..services.agent import SYSTEM_PROMPT, AgentError, ToolCall, ToolResult, re
 from ..services.llm import open_conversation
 
 _logger = logging.getLogger(__name__)
+# Chỉ chuyển sang dự phòng khi lỗi hạ tầng/provider; không chuyển khi refusal hoặc số liệu không khớp.
+FALLBACK_CODES = ("timeout", "network", "rate_limit", "provider", "auth")
 
 SOURCE_LABELS = {
     "tim_don_hang": "Kết quả tìm đơn",
@@ -77,6 +80,41 @@ def _post(url: str, headers: dict[str, str], body: dict[str, Any], timeout: floa
         raise AgentError("network") from exc
 
 
+def read_fallbacks(env: Any, company_id: int) -> list[dict[str, str]]:
+    """Đọc danh sách mô hình dự phòng theo thứ tự. Tương thích ngược khóa fallback_* đơn cũ."""
+    params = env["ir.config_parameter"].sudo()
+    prefix = f"refund.ai.{company_id}."
+    raw = (params.get_param(prefix + "fallbacks") or "").strip()
+    if raw:
+        try:
+            items = json.loads(raw)
+        except ValueError:
+            items = []
+        if isinstance(items, list):
+            return [
+                {
+                    "id": str(row.get("id") or ""),
+                    "provider": str(row.get("provider") or "").strip(),
+                    "api_key": str(row.get("api_key") or "").strip(),
+                    "model": str(row.get("model") or "").strip(),
+                    "base_url": str(row.get("base_url") or "").strip(),
+                }
+                for row in items
+                if isinstance(row, dict) and row.get("provider") and row.get("api_key")
+            ]
+    fb_provider = (params.get_param(prefix + "fallback_provider") or "").strip()
+    fb_key = (params.get_param(prefix + "fallback_api_key") or "").strip()
+    if fb_provider and fb_key:
+        return [{
+            "id": "legacy",
+            "provider": fb_provider,
+            "api_key": fb_key,
+            "model": (params.get_param(prefix + "fallback_model") or "").strip(),
+            "base_url": (params.get_param(prefix + "fallback_base_url") or "").strip(),
+        }]
+    return []
+
+
 class AgentCase(models.Model):
     _inherit = "refund.case"
 
@@ -99,17 +137,42 @@ class AgentCase(models.Model):
             results.append(ToolResult(ToolCall("", name, arguments), data))
             return data
 
-        reply: dict[str, Any] = {"version": self.version, "answer": "", "sources": []}
-        try:
-            provider, api_key = self._ai_setting("provider"), self._ai_setting("api_key")
-            if not api_key:
+        def run_cfg(provider: str, api_key: str, model: str, base_url: str) -> Any:
+            if not provider or not api_key:
                 raise AgentError("not_configured")
             conversation = open_conversation(
-                provider, _post, api_key, self._ai_setting("model"), SYSTEM_PROMPT, tools._specs(),
+                provider, _post, api_key, model, SYSTEM_PROMPT, tools._specs(),
                 f"Ticket đang mở: {self.name}\nCâu hỏi của nhân viên: {redact(question.strip())}",
-                base_url=self._ai_setting("base_url"),
+                base_url=base_url,
             )
-            answer = run_agent(conversation, call)
+            return run_agent(conversation, call)
+
+        reply: dict[str, Any] = {"version": self.version, "answer": "", "sources": []}
+        try:
+            try:
+                answer = run_cfg(
+                    self._ai_setting("provider"), self._ai_setting("api_key"),
+                    self._ai_setting("model"), self._ai_setting("base_url"),
+                )
+            except AgentError as exc:
+                fallbacks = read_fallbacks(self.env, self.env.company.id)
+                if exc.code not in FALLBACK_CODES or not fallbacks:
+                    raise
+                last_exc = exc
+                answer = None
+                for index, fb in enumerate(fallbacks, 1):
+                    _logger.warning("Trợ lý chính lỗi (%s), thử dự phòng #%s.", last_exc.code, index)
+                    results.clear()
+                    try:
+                        answer = run_cfg(fb["provider"], fb["api_key"], fb["model"], fb["base_url"])
+                        reply["used_fallback"] = True
+                        break
+                    except AgentError as fb_exc:
+                        last_exc = fb_exc
+                        if fb_exc.code not in FALLBACK_CODES:
+                            raise
+                if answer is None:
+                    raise last_exc
         except AgentError as exc:
             _logger.warning("Trợ lý dừng lượt hỏi: %s (%s)", exc.code, exc)
             reply["status"] = exc.code

@@ -4,24 +4,151 @@
         <field name="model">refund.ai.settings</field>
         <field name="arch" type="xml">
             <form string="Trợ lý AI">
-                <div class="alert alert-info ra_notice" role="status" invisible="has_key">
-                    Trợ lý đang tắt. Chọn nhà cung cấp và nhập API key để bật.
+                <field name="company_id" invisible="1"/>
+                <field name="has_key" invisible="1"/>
+                <field name="change_key" invisible="1"/>
+                <field name="is_custom_model" invisible="1"/>
+                <div class="d-flex align-items-center gap-3 pb-3 mb-3 border-bottom">
+                    <field name="enabled" widget="boolean_toggle" class="oe_inline mb-0"/>
+                    <span class="fw-semibold fs-5">Trợ lý AI</span>
                 </div>
-                <group>
-                    <field name="company_id" options="{'no_open': True}"/>
-                    <field name="provider" widget="radio"/>
-                    <field name="has_key" invisible="not has_key"/>
-                    <field name="api_key" password="True" invisible="provider == 'off'"
-                           placeholder="Dán API key; để trống nếu giữ key đã lưu"/>
-                    <field name="model" invisible="provider == 'off'" required="provider == 'openai'"
-                           placeholder="Để trống dùng model mặc định (Claude, Groq)"/>
-                    <field name="base_url" invisible="provider == 'off'"
-                           placeholder="Để trống dùng endpoint chính hãng (chỉ nhận https://)"/>
-                </group>
-                <p class="text-muted" invisible="provider == 'off'">Key này dùng cho trợ lý trên Ticket và ô chat của khách trên web, chung một hạn mức.</p>
+
+                <div class="alert alert-secondary border mb-3 py-2" role="status" invisible="enabled">
+                    Đang tắt — toàn bộ cấu hình bị khóa. Bấm <strong>Lưu</strong> để ngừng gọi AI và xóa khóa đang lưu.
+                </div>
+
+                <div class="rp_policy">
+                    <div class="rp_heading">
+                        <span>01</span>
+                        <h4>Cấu hình chính</h4>
+                    </div>
+                    <div class="row g-0 align-items-center px-3 py-2 border-top">
+                        <div class="col-4 col-sm-3"><label for="provider" string="Nhà cung cấp" class="mb-0 fw-semibold"/></div>
+                        <div class="col-8 col-sm-9">
+                            <field name="provider" widget="radio" options="{'horizontal': true}" readonly="not enabled" class="mb-0"/>
+                        </div>
+                    </div>
+                    <div class="row g-0 align-items-center px-3 py-2 border-top">
+                        <div class="col-4 col-sm-3"><label for="api_key" string="API key" class="mb-0 fw-semibold"/></div>
+                        <div class="col-8 col-sm-9">
+                            <div class="d-flex align-items-center justify-content-between gap-2"
+                                 invisible="not has_key or change_key">
+                                <span class="text-muted">Đã lưu key · ••••••••••••</span>
+                                <button name="action_change_key" type="object" string="Đổi key"
+                                        class="btn btn-outline-secondary btn-sm" invisible="not enabled"/>
+                            </div>
+                            <div class="d-flex align-items-center gap-2"
+                                 invisible="has_key and not change_key">
+                                <field name="api_key" password="True" readonly="not enabled" class="w-100 mb-0"
+                                       placeholder="Dán API key mới"/>
+                                <button name="action_cancel_change_key" type="object" string="Hủy"
+                                        class="btn btn-link btn-sm text-nowrap p-0"
+                                        invisible="not has_key or not change_key or not enabled"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-0 align-items-center px-3 py-2 border-top">
+                        <div class="col-4 col-sm-3"><label for="model" string="Model" class="mb-0 fw-semibold"/></div>
+                        <div class="col-8 col-sm-9 d-flex flex-column gap-2">
+                            <field name="model_anthropic" readonly="not enabled" class="w-100 mb-0"
+                                   invisible="use_custom_url or provider != 'anthropic'"/>
+                            <field name="model_openai" readonly="not enabled" class="w-100 mb-0"
+                                   invisible="use_custom_url or provider != 'openai'"/>
+                            <field name="model_groq" readonly="not enabled" class="w-100 mb-0"
+                                   invisible="use_custom_url or provider != 'groq'"/>
+                            <field name="model" readonly="not enabled" required="enabled and is_custom_model"
+                                   class="w-100 mb-0"
+                                   invisible="not is_custom_model"
+                                   placeholder="Nhập tên model"/>
+                        </div>
+                    </div>
+                    <div class="row g-0 align-items-center px-3 py-2 border-top">
+                        <div class="col-4 col-sm-3"><label for="use_custom_url" string="API bên thứ 3" class="mb-0 fw-semibold"/></div>
+                        <div class="col-8 col-sm-9 d-flex align-items-center">
+                            <field name="use_custom_url" widget="boolean_toggle" class="oe_inline mb-0" readonly="not enabled"/>
+                        </div>
+                    </div>
+                    <div class="row g-0 align-items-center px-3 py-2 border-top" invisible="not use_custom_url">
+                        <div class="col-4 col-sm-3"><label for="base_url" string="Link provider" class="mb-0 fw-semibold"/></div>
+                        <div class="col-8 col-sm-9">
+                            <field name="base_url" readonly="not enabled or not use_custom_url"
+                                   required="enabled and use_custom_url"
+                                   class="w-100 mb-0"
+                                   placeholder="https://api.example.com"/>
+                        </div>
+                    </div>
+
+                    <div class="rp_heading border-top">
+                        <span>02</span>
+                        <h4>Mô hình dự phòng</h4>
+                    </div>
+                    <div class="rp_rules">
+                        <field name="fallback_ids" readonly="not enabled" nolabel="1">
+                            <list>
+                                <field name="sequence" widget="handle"/>
+                                <field name="slot_key" column_invisible="1"/>
+                                <field name="has_key" column_invisible="1"/>
+                                <field name="provider"/>
+                                <field name="model" placeholder="Mặc định"/>
+                                <field name="use_custom_url" widget="boolean_toggle" string="Bên thứ 3"/>
+                                <field name="key_status"/>
+                                <control>
+                                    <create name="add_fallback" string="Thêm mô hình dự phòng"/>
+                                </control>
+                            </list>
+                            <form string="Mô hình dự phòng">
+                                <field name="slot_key" invisible="1"/>
+                                <field name="has_key" invisible="1"/>
+                                <field name="is_custom_model" invisible="1"/>
+                                <div class="row g-0 align-items-center px-2 py-2">
+                                    <div class="col-4"><label for="provider" string="Nhà cung cấp" class="mb-0 fw-semibold"/></div>
+                                    <div class="col-8">
+                                        <field name="provider" widget="radio" options="{'horizontal': true}" class="mb-0"/>
+                                    </div>
+                                </div>
+                                <div class="row g-0 align-items-center px-2 py-2 border-top">
+                                    <div class="col-4"><label for="model" string="Model" class="mb-0 fw-semibold"/></div>
+                                    <div class="col-8 d-flex flex-column gap-2">
+                                        <field name="model_anthropic" class="w-100 mb-0"
+                                               invisible="use_custom_url or provider != 'anthropic'"/>
+                                        <field name="model_openai" class="w-100 mb-0"
+                                               invisible="use_custom_url or provider != 'openai'"/>
+                                        <field name="model_groq" class="w-100 mb-0"
+                                               invisible="use_custom_url or provider != 'groq'"/>
+                                        <field name="model" required="is_custom_model" class="w-100 mb-0"
+                                               invisible="not is_custom_model"
+                                               placeholder="Nhập tên model"/>
+                                    </div>
+                                </div>
+                                <div class="row g-0 align-items-center px-2 py-2 border-top">
+                                    <div class="col-4"><label for="api_key" string="API key" class="mb-0 fw-semibold"/></div>
+                                    <div class="col-8">
+                                        <field name="api_key" password="True" class="w-100 mb-0"
+                                               placeholder="Dán API key mới"/>
+                                        <div class="text-muted small mt-1" invisible="not has_key">Đã lưu key.</div>
+                                    </div>
+                                </div>
+                                <div class="row g-0 align-items-center px-2 py-2 border-top">
+                                    <div class="col-4"><label for="use_custom_url" string="API bên thứ 3" class="mb-0 fw-semibold"/></div>
+                                    <div class="col-8">
+                                        <field name="use_custom_url" widget="boolean_toggle" class="oe_inline mb-0"/>
+                                    </div>
+                                </div>
+                                <div class="row g-0 align-items-center px-2 py-2 border-top" invisible="not use_custom_url">
+                                    <div class="col-4"><label for="base_url" string="Link provider" class="mb-0 fw-semibold"/></div>
+                                    <div class="col-8">
+                                        <field name="base_url" required="use_custom_url" class="w-100 mb-0"
+                                               placeholder="https://api.example.com"/>
+                                    </div>
+                                </div>
+                            </form>
+                        </field>
+                    </div>
+                </div>
+
                 <footer>
                     <button name="action_check" type="object" string="Lưu và kiểm tra kết nối"
-                            class="btn-primary" invisible="provider == 'off'"/>
+                            class="btn-primary" invisible="not enabled"/>
                     <button name="action_save" type="object" string="Lưu" class="btn-secondary"/>
                     <button special="cancel" string="Hủy" class="btn-secondary"/>
                 </footer>
