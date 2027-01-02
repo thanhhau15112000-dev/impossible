@@ -53,9 +53,11 @@ Dùng dữ liệu mới hoặc khôi phục trạng thái trước mỗi ca. Xá
 
 ## Kiểm thử tự động
 
-[Pytest nghiệp vụ](../tests/test_refund_acceptance.py) mô tả thao tác và kết quả quan sát cho P0-01 đến P0-14 và P1-01 đến P1-04. Các ca dùng VND nguyên và kỳ vọng ghi trực tiếp từ nghiệp vụ. Chạy `uv run --locked python -m pytest -ra`. Khi chưa có cầu nối với ứng dụng, cả nhóm báo `SKIPPED`. Không ghi các ca này là đạt.
+[Pytest nghiệp vụ](../tests/test_refund_acceptance.py) mô tả thao tác và kết quả quan sát cho P0-01 đến P0-14 và P1-01 đến P1-04. Các ca dùng VND nguyên và kỳ vọng ghi trực tiếp từ nghiệp vụ. Chạy `uv run --locked python -m pytest -ra`. Khi chưa có module `refund_odoo_case`, cả nhóm báo `SKIPPED`. Không ghi các ca này là đạt.
 
-Khi có dịch vụ refund, đặt cầu nối trong `tests/refund_driver.py`. Hàm `run_case(initial, actions)` nhận trạng thái khởi đầu và danh sách thao tác. Cầu nối chỉ dựng dữ liệu giả lập, gọi luồng thật và trả danh sách kết quả quan sát sau từng bước. Mỗi kết quả là một bản chụp độc lập gồm trạng thái, tiền hoặc số bản ghi liên quan. Không đưa kỳ vọng vào cầu nối hoặc tự viết lại công thức tính hoàn trong test.
+Cầu nối nằm trong `tests/refund_driver.py`. Hàm `run_case(initial, actions)` nhận trạng thái khởi đầu và danh sách thao tác. Cầu nối chỉ dựng dữ liệu giả lập, gọi luồng thật và trả danh sách kết quả quan sát sau từng bước. Mỗi kết quả là một bản chụp độc lập gồm trạng thái, tiền hoặc số bản ghi liên quan. Không đưa kỳ vọng vào cầu nối hoặc tự viết lại công thức tính hoàn trong test.
+
+Quy ước cầu nối cho P03 (`ITCP-151`). Hàm `tests/refund_odoo_case.py::open_case(initial)` mở một context manager, dựng dữ liệu và rollback khi thoát kể cả khi có lỗi. Hàm trả qua `yield` một bảng ánh xạ tên thao tác sang hàm gọi dịch vụ. Mỗi hàm nhận một dict gồm các trường còn lại sau khi bỏ `do`, dùng `as` để chọn đúng người thao tác và trả dict kết quả quan sát. P0-01 cần `lookup_phone`, `request_help`, `read_ticket`, `change_recipient`, `request_refund` (trên `staging` hiện còn thiếu tích hợp `T03` portal và `T05` `reserve_quantity`). P0-02 cần `quote` nhận cả `source` và `line`. Khi module đã có, thiếu thao tác sẽ báo lỗi kèm số bước.
 
 - Mỗi ca dùng dữ liệu tách biệt. Mặc định hồ sơ tài chính đã xác minh, đủ kiểm kê và quyền trừ điều kiện đang kiểm tra. `return_and_settle` đi qua xác nhận khách, duyệt và xác nhận chi mô phỏng bằng người có quyền. Bước bị chặn phải dừng trước khi chi.
 - Với thao tác đồng thời, dùng hai giao dịch độc lập cùng điểm bắt đầu. Kiểm tra dữ liệu sau khi cả hai kết thúc, không dựa vào thứ tự nhận phản hồi. Đếm cả lệnh gửi tới dịch vụ giả lập và chứng từ để bắt tình huống gửi hai lần nhưng chỉ lưu một dòng.
