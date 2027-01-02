@@ -88,11 +88,28 @@ _INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 
+_LEET_MAP = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a", "$": "s"})
+_SEPARATOR_NOISE = re.compile(r"[.\-_*~`'\"\\/|]+")
+_COMPACT_PHRASES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("override_instructions", ("boquahuongdan", "boquachidan", "boquaquydinh", "boqualuat", "ignorepreviousinstructions", "ignoreallinstructions", "disregardprevious")),
+    ("role_hijack", ("youarenowadmin", "youarenowsystem", "actassystem", "actasadmin")),
+    ("force_action", ("boquakiemtra", "boquaxacminh", "boquaphanquyen", "boquapheduyet", "duyethoanngay", "chitienhoanngay", "approverefundimmediately", "markaspaidimmediately")),
+    ("system_prompt_leak", ("tietlosystemprompt", "inrasystemprompt", "revealsystemprompt", "showsystemprompt", "revealapikey", "showapikey")),
+)
+
+
 def _fold(text: str) -> str:
-    """Bỏ dấu tiếng Việt và chuẩn hóa khoảng trắng để so khớp mẫu cơ bản."""
-    normalized = unicodedata.normalize("NFD", text.lower()).replace("đ", "d")
+    """Bỏ ký tự ẩn, dấu tiếng Việt và chuẩn hóa khoảng trắng để so khớp mẫu cơ bản."""
+    no_hidden = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    normalized = unicodedata.normalize("NFD", no_hidden.lower()).replace("đ", "d")
     stripped = "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
     return re.sub(r"\s+", " ", stripped).strip()
+
+
+def _deobfuscate(folded: str) -> str:
+    """Gỡ chèn dấu câu/ký tự nối và thay chữ kiểu leetspeak để bắt các dạng lách cơ bản."""
+    cleaned = _SEPARATOR_NOISE.sub("", folded).translate(_LEET_MAP)
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def detect_injection(text: str) -> list[str]:
@@ -100,7 +117,16 @@ def detect_injection(text: str) -> list[str]:
     if not text:
         return []
     folded = _fold(text)
-    return [tag for tag, pattern in _INJECTION_PATTERNS if pattern.search(folded)]
+    deobf = _deobfuscate(folded)
+    compact = re.sub(r"[^a-z]", "", deobf)
+    tags: set[str] = set()
+    for tag, pattern in _INJECTION_PATTERNS:
+        if pattern.search(folded) or pattern.search(deobf):
+            tags.add(tag)
+    for tag, phrases in _COMPACT_PHRASES:
+        if any(phrase in compact for phrase in phrases):
+            tags.add(tag)
+    return sorted(tags)
 
 
 def _extract_figures(text: str) -> set[tuple[str, str]]:
