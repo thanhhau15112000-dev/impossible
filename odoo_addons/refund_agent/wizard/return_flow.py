@@ -1182,10 +1182,12 @@ class ReturnFlow(models.TransientModel):
         self.check_access("read")
         case = self.case_id
         case.check_access("read")
-        # Từ chối khi khách và Kho ghi khác nhau là quyết định của Quản lý, không cần quyền Tiếp nhận.
-        rejecting = self.step == "resolve" and self.resolution == "reject"
-        role = "manager" if rejecting else STEPS[self.step][1]
-        if not self.env.user.has_group("refund_agent.group_refund_" + role):
+        required_role = (
+            "manager"
+            if (self.step == "resolve" and self.resolution == "reject")
+            else STEPS[self.step][1]
+        )
+        if not self.env.user.has_group("refund_agent.group_refund_" + required_role):
             raise AccessError("Thiếu quyền thực hiện bước này.")
         self.env.cr.execute("SELECT id FROM refund_case WHERE id=%s FOR UPDATE", [case.id])
         case.invalidate_recordset()
@@ -1199,7 +1201,7 @@ class ReturnFlow(models.TransientModel):
             return self._cancel_shipping(case)
         if self.step == "serial":
             return self._decide_serial(case)
-        if rejecting:
+        if self.step == "resolve" and self.resolution == "reject":
             return self._resolve(case)
         line = self.inspection_line
         line.check_access("read")
@@ -1450,15 +1452,19 @@ class ReturnFlow(models.TransientModel):
 
     def _resolve(self, case):
         rejected = self.resolution == "reject"
-        if not rejected:
+        if rejected:
+            case.check_access("read")
+            if not self.env.user.has_group("refund_agent.group_refund_manager"):
+                raise AccessError("Cần quyền duyệt để từ chối yêu cầu.")
+        else:
             case.check_access("write")
+            if not self.env.user.has_group("refund_agent.group_refund_intake"):
+                raise AccessError("Cần quyền tiếp nhận để xử lý chênh lệch.")
         row = case.current_assessment_id
         if row.id != self.assessment or case.state != "inspected" or row.case_version != case.version:
             raise UserError("Kết quả đã thay đổi. Mở lại Ticket.")
         if self.resolution == "accept" and case._needs_rule_review():
             raise UserError("Cần kiểm lại điều khoản đã đánh dấu trước khi tính tiền.")
-        if rejected and not self.env.user.has_group("refund_agent.group_refund_manager"):
-            raise AccessError("Chỉ Quản lý được từ chối yêu cầu.")
         note = (self.decision_note or "").strip()
         if not self.resolution or (rejected and not note):
             raise UserError("Cần ghi lý do từ chối.")

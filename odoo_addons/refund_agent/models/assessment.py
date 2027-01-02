@@ -225,7 +225,11 @@ class RefundAssessment(models.Model):
         case = case.with_env(self.env)
         if approved and not self.env.user.has_group("refund_agent.group_refund_manager"):
             raise AccessError("Thiếu quyền duyệt.")
-        case.check_access("read" if approved else "write")
+        manager_reject = (
+            self.route == "reject"
+            and self.env.user.has_group("refund_agent.group_refund_manager")
+        )
+        case.check_access("read" if (approved or manager_reject) else "write")
         case._lock_decision()
         if (
             case.company_id != self.company_id

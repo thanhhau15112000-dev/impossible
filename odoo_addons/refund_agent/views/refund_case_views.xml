@@ -195,9 +195,12 @@
                         </div>
                     </div>
                     <field name="turn_mine" invisible="1"/>
-                    <div class="d-flex flex-wrap mb-2" invisible="not turn_hint">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2" invisible="not turn_hint">
                         <field name="turn_hint" class="oe_inline badge rounded-pill text-bg-primary fs-6 mb-0" invisible="not turn_mine"/>
                         <field name="turn_hint" class="oe_inline badge rounded-pill text-bg-secondary fs-6 mb-0" invisible="turn_mine"/>
+                    </div>
+                    <div class="alert alert-secondary py-2 mb-2" role="status" invisible="turn_mine">
+                        Chế độ chỉ xem
                     </div>
                     <div class="fs-5 mb-2" invisible="not next_hint">Tiếp theo: <field name="next_hint" class="oe_inline fw-bold"/></div>
                     <field name="no_collection" invisible="not no_collection" class="fw-bold text-primary w-100 mb-2"/>
@@ -245,7 +248,7 @@
                                 </span>
                                 <button name="action_shipping_cancel" string="Hủy vận đơn" type="object" class="btn-outline-danger" invisible="shipping_status not in ('ready','failed')"/>
                             </div>
-                        <div invisible="flow_step != 'resolve'" class="d-flex flex-wrap gap-2" groups="refund_agent.group_refund_intake,refund_agent.group_refund_manager">
+                        <div invisible="flow_step != 'resolve'" class="d-flex flex-wrap gap-2">
                             <button name="action_flow" type="object" context="{'resolution': 'accept'}" string="Xác nhận theo kết quả kho" invisible="rule_review" class="btn-primary" groups="refund_agent.group_refund_intake"/>
                             <button name="action_flow" type="object" context="{'resolution': 'recheck'}" string="Yêu cầu kiểm tra lại" class="btn-secondary" groups="refund_agent.group_refund_intake"/>
                             <button name="action_flow" type="object" context="{'resolution': 'reject'}" string="Từ chối yêu cầu" class="btn-outline-danger" groups="refund_agent.group_refund_manager"/>
@@ -394,10 +397,14 @@
                 <page string="Bồi thường và lịch sử" name="assessment"
                       groups="refund_agent.group_refund_intake,refund_agent.group_refund_manager,refund_agent.group_refund_inspection,refund_agent.group_refund_payout,refund_agent.group_refund_admin,refund_agent.group_refund_report">
                     <group>
-                        <group string="Bồi thường">
+                        <group string="Bồi thường" groups="refund_agent.group_refund_intake">
                             <field name="extra_refund" readonly="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id"/>
                             <field name="extra_refund_reason" readonly="state != 'inspected' or cancel_hold == 'requested' or approved_assessment_id"
                                    required="extra_refund > 0"/>
+                        </group>
+                        <group string="Bồi thường" groups="!refund_agent.group_refund_intake">
+                            <field name="extra_refund" readonly="1"/>
+                            <field name="extra_refund_reason" readonly="1"/>
                         </group>
                         <group string="Đánh giá hiện tại" invisible="not current_assessment_id">
                             <field name="assessment_route"/>
