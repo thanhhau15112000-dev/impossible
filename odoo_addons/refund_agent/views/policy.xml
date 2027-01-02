@@ -37,6 +37,9 @@
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
+                    <div class="alert alert-secondary py-2 mb-2" role="status" groups="!refund_agent.group_refund_admin">
+                        Chế độ chỉ xem
+                    </div>
                     <div invisible="not gap_warning" class="alert alert-warning" role="alert">
                         <field name="gap_warning" nolabel="1"/>
                     </div>

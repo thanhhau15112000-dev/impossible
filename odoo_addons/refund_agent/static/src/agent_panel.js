@@ -2,7 +2,7 @@ import { Component, onWillStart, reactive, useEffect, useRef, useState, xml } fr
 import { user } from "@web/core/user";
 
 // Khớp ROLES trong models/agent_tools.py.
-const ROLES = ["intake", "inspection", "approval", "manager", "payout", "admin", "report"];
+const ROLES = ["intake", "inspection", "manager", "payout", "admin", "report"];
 
 const SUGGESTIONS = [
     "Ticket này còn thiếu gì?",
